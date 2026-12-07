@@ -1,5 +1,5 @@
 import DashboardLoader from '../../DashboardLoader';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 
 interface AdminAttributionPanelProps {
   apiBase: string;
@@ -10,6 +10,7 @@ export default function AdminAttributionPanel({ apiBase, token }: AdminAttributi
   const [loading, setLoading] = useState(Boolean(token));
   const [data, setData] = useState<any>(null);
   const [error, setError] = useState<string | null>(null);
+  const activeRead = useRef<AbortController | null>(null);
   const [activeTab, setActiveTab] = useState<'registrations' | 'viewers' | 'builder'>('registrations');
 
   // Campaign URL Builder State
@@ -20,29 +21,53 @@ export default function AdminAttributionPanel({ apiBase, token }: AdminAttributi
   const [builderRef, setBuilderRef] = useState('');
   const [copied, setCopied] = useState(false);
 
-  useEffect(() => {
-    fetchAttribution();
-  }, [token]);
-
   const fetchAttribution = async () => {
-    if (!token) { setLoading(false); return; }
+    if (!token) {
+      setLoading(false);
+      setError('Sign in again to load attribution analytics.');
+      return;
+    }
+    if (activeRead.current) return;
+    const request = new AbortController();
+    activeRead.current = request;
+    const timeout = setTimeout(() => request.abort(), 12000);
     setLoading(true);
     setError(null);
     try {
       const res = await fetch(`${apiBase}/api/admin/attribution/summary`, {
         headers: { Authorization: `Bearer ${token}` },
+        cache: 'no-store', signal: request.signal,
       });
       const result = await res.json();
-      if (!res.ok || !result.success) {
-        throw new Error(result.error || 'Failed to fetch attribution analytics.');
+      const counts = [result?.registrations?.total, result?.registrations?.confirmed,
+        result?.viewers?.totalViews, result?.viewers?.liveStreamViews];
+      if (!res.ok || result?.success !== true ||
+        !counts.every(value => typeof value === 'number' && Number.isInteger(value) && value >= 0) ||
+        !Array.isArray(result.viewers.topPages) || !Array.isArray(result.viewers.topSources)) {
+        throw new Error(result?.error || 'Failed to fetch attribution analytics.');
       }
-      setData(result);
-    } catch (err: any) {
-      setError(err.message || 'Error loading attribution data');
+      if (activeRead.current === request) setData(result);
+    } catch (err) {
+      if (activeRead.current === request) {
+        setError(err instanceof Error && !request.signal.aborted ? err.message : 'Error loading attribution data');
+      }
     } finally {
-      setLoading(false);
+      clearTimeout(timeout);
+      if (activeRead.current === request) {
+        activeRead.current = null;
+        setLoading(false);
+      }
     }
   };
+
+  useEffect(() => {
+    setData(null);
+    void fetchAttribution();
+    return () => {
+      activeRead.current?.abort();
+      activeRead.current = null;
+    };
+  }, [apiBase, token]);
 
   const generatedUrl = () => {
     const origin = typeof window !== 'undefined' ? window.location.origin : 'https://vayuthon.genmitra.com';
@@ -98,8 +123,8 @@ export default function AdminAttributionPanel({ apiBase, token }: AdminAttributi
       </div>
 
       {error && (
-        <div style={{ padding: '12px 16px', background: '#FEE2E2', border: '1.5px solid #EF4444', borderRadius: 8, color: '#991B1B', marginBottom: 20, fontSize: 13 }}>
-          {error}
+        <div role="alert" style={{ padding: '12px 16px', background: '#FEE2E2', border: '1.5px solid #EF4444', borderRadius: 8, color: '#991B1B', marginBottom: 20, fontSize: 13 }}>
+          {error}{data ? ' Showing the last verified report.' : ''}
         </div>
       )}
 
@@ -107,27 +132,27 @@ export default function AdminAttributionPanel({ apiBase, token }: AdminAttributi
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 14, marginBottom: 24 }}>
         <div style={{ background: '#FFFFFF', border: '1.5px solid #0B0F19', borderRadius: 12, padding: '14px 18px', boxShadow: '3px 3px 0 #0B0F19' }}>
           <div style={{ fontSize: 11, fontFamily: 'monospace', color: '#64748B', fontWeight: 700 }}>TOTAL REGISTERED SQUADS</div>
-          <div style={{ fontSize: 28, fontWeight: 900, color: '#0B0F19', marginTop: 4 }}>{reg.total ?? 0}</div>
-          <div style={{ fontSize: 12, color: '#047857', fontWeight: 700, marginTop: 4 }}>{reg.confirmed ?? 0} Confirmed Paid</div>
+          <div style={{ fontSize: 28, fontWeight: 900, color: '#0B0F19', marginTop: 4 }}>{reg.total ?? '—'}</div>
+          <div style={{ fontSize: 12, color: '#047857', fontWeight: 700, marginTop: 4 }}>{reg.confirmed ?? '—'} Confirmed Paid</div>
         </div>
 
         <div style={{ background: '#FFFFFF', border: '1.5px solid #0B0F19', borderRadius: 12, padding: '14px 18px', boxShadow: '3px 3px 0 #0B0F19' }}>
           <div style={{ fontSize: 11, fontFamily: 'monospace', color: '#64748B', fontWeight: 700 }}>PAID CONVERSION RATE</div>
           <div style={{ fontSize: 28, fontWeight: 900, color: '#0B0F19', marginTop: 4 }}>
-            {reg.total ? `${Math.round(((reg.confirmed || 0) / reg.total) * 100)}%` : '0%'}
+            {!data ? '—' : reg.total ? `${Math.round(((reg.confirmed || 0) / reg.total) * 100)}%` : '0%'}
           </div>
           <div style={{ fontSize: 12, color: '#64748B', marginTop: 4 }}>Across all marketing channels</div>
         </div>
 
         <div style={{ background: '#FFFFFF', border: '1.5px solid #0B0F19', borderRadius: 12, padding: '14px 18px', boxShadow: '3px 3px 0 #0B0F19' }}>
           <div style={{ fontSize: 11, fontFamily: 'monospace', color: '#64748B', fontWeight: 700 }}>TOTAL WEBSITE PAGEVIEWS</div>
-          <div style={{ fontSize: 28, fontWeight: 900, color: '#0B0F19', marginTop: 4 }}>{viewers.totalViews ?? 0}</div>
+          <div style={{ fontSize: 28, fontWeight: 900, color: '#0B0F19', marginTop: 4 }}>{viewers.totalViews ?? '—'}</div>
           <div style={{ fontSize: 12, color: '#64748B', marginTop: 4 }}>First-party privacy tracking</div>
         </div>
 
         <div style={{ background: '#FFFFFF', border: '1.5px solid #0B0F19', borderRadius: 12, padding: '14px 18px', boxShadow: '3px 3px 0 #0B0F19' }}>
           <div style={{ fontSize: 11, fontFamily: 'monospace', color: '#64748B', fontWeight: 700 }}>LIVE STREAM VIEWS</div>
-          <div style={{ fontSize: 28, fontWeight: 900, color: '#DC2626', marginTop: 4 }}>{viewers.liveStreamViews ?? 0}</div>
+          <div style={{ fontSize: 28, fontWeight: 900, color: '#DC2626', marginTop: 4 }}>{viewers.liveStreamViews ?? '—'}</div>
           <div style={{ fontSize: 12, color: '#DC2626', fontWeight: 700, marginTop: 4 }}>Dais Broadcast Page</div>
         </div>
       </div>
@@ -185,7 +210,7 @@ export default function AdminAttributionPanel({ apiBase, token }: AdminAttributi
       </div>
 
       {/* TAB 1: REGISTRATIONS */}
-      {activeTab === 'registrations' && (
+      {data && activeTab === 'registrations' && (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: 20 }}>
           {/* UTM Source Breakdown */}
           <div style={{ background: '#FFFFFF', border: '1.5px solid #0B0F19', borderRadius: 12, padding: 18, boxShadow: '3px 3px 0 #0B0F19' }}>
@@ -298,7 +323,7 @@ export default function AdminAttributionPanel({ apiBase, token }: AdminAttributi
       )}
 
       {/* TAB 2: VIEWERS */}
-      {activeTab === 'viewers' && (
+      {data && activeTab === 'viewers' && (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: 20 }}>
           {/* Top Viewed Pages */}
           <div style={{ background: '#FFFFFF', border: '1.5px solid #0B0F19', borderRadius: 12, padding: 18, boxShadow: '3px 3px 0 #0B0F19' }}>

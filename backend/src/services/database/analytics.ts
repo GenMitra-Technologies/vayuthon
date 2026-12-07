@@ -54,41 +54,60 @@ export class AnalyticsService {
     return { success: true };
   }
 
+  private async *readAttributionRows(
+    table: 'teams' | 'analytics_pageviews',
+    columns: string,
+    editionSlug: string,
+  ) {
+    const client = this.connection.client;
+    if (!client) throw new Error('Unable to load attribution summary.');
+    let cursor: string | undefined;
+    while (true) {
+      let query = client.from(table).select(columns).eq('edition_slug', editionSlug).order('id', { ascending: true });
+      if (cursor) query = query.gt('id', cursor);
+      const { data, error } = await query.limit(500);
+      if (error || !Array.isArray(data)) throw new Error('Unable to load attribution summary.');
+      if (data.length === 0) break;
+      for (const result of data) {
+        const row = result as unknown as Record<string, any>;
+        if (typeof row.id !== 'string' || !row.id || (cursor && row.id <= cursor)) {
+          throw new Error('Unable to load attribution summary.');
+        }
+        cursor = row.id;
+        yield row;
+      }
+    }
+  }
+
   async getAttributionSummary(editionSlug: string = '2026') {
-    let teams: any[] = [];
-    let pageviews: any[] = [];
+    const teams: any[] = [];
+    let pageviews: AsyncIterable<Record<string, any>> | any[];
 
     if (this.connection.isLive && this.connection.client) {
-      const { data: teamData } = await this.connection.client
-        .from('teams')
-        .select('id, team_name, status, utm_source, utm_medium, utm_campaign, initial_referrer, referred_by_code, referrer_type, created_at')
-        .eq('edition_slug', editionSlug);
-      teams = teamData || [];
-
-      const { data: pvData } = await this.connection.client
-        .from('analytics_pageviews')
-        .select('path, referrer, utm_source, utm_medium, utm_campaign, is_live_stream, created_at')
-        .eq('edition_slug', editionSlug);
-      pageviews = pvData || [];
+      for await (const row of this.readAttributionRows(
+        'teams', 'id, status, utm_source, utm_medium, utm_campaign, initial_referrer, referred_by_code', editionSlug,
+      )) {
+        teams.push(row);
+      }
+      pageviews = this.readAttributionRows('analytics_pageviews', 'id, path, referrer, utm_source, is_live_stream', editionSlug);
     } else {
-      teams = mockStorage.teams.filter((t: any) => t.edition_slug === editionSlug);
+      teams.push(...mockStorage.teams.filter((t: any) => t.edition_slug === editionSlug));
       pageviews = mockStorage.pageviews.filter((p: any) => p.edition_slug === editionSlug);
     }
 
     const countBy = (arr: any[], key: string, fallback: string = 'direct / untagged') => {
-      const counts: Record<string, { total: number; confirmed: number }> = {};
+      const counts = new Map<string, { total: number; confirmed: number }>();
       for (const item of arr) {
         const val = (item[key] ? String(item[key]).trim().toLowerCase() : fallback) || fallback;
-        if (!counts[val]) counts[val] = { total: 0, confirmed: 0 };
-        counts[val].total += 1;
-        if (['confirmed', 'checked_in'].includes(item.status)) {
-          counts[val].confirmed += 1;
-        }
+        const entry = counts.get(val) ?? { total: 0, confirmed: 0 };
+        entry.total++;
+        if (['confirmed', 'checked_in'].includes(item.status)) entry.confirmed++;
+        counts.set(val, entry);
       }
-      return counts;
+      return Object.fromEntries(counts);
     };
 
-    const referrerDomains: Record<string, { total: number; confirmed: number }> = {};
+    const referrerDomains = new Map<string, { total: number; confirmed: number }>();
     for (const t of teams) {
       let domain = 'direct / none';
       if (t.initial_referrer) {
@@ -98,22 +117,23 @@ export class AnalyticsService {
           domain = t.initial_referrer.slice(0, 50);
         }
       }
-      if (!referrerDomains[domain]) referrerDomains[domain] = { total: 0, confirmed: 0 };
-      referrerDomains[domain].total += 1;
-      if (['confirmed', 'checked_in'].includes(t.status)) {
-        referrerDomains[domain].confirmed += 1;
-      }
+      const entry = referrerDomains.get(domain) ?? { total: 0, confirmed: 0 };
+      entry.total++;
+      if (['confirmed', 'checked_in'].includes(t.status)) entry.confirmed++;
+      referrerDomains.set(domain, entry);
     }
 
-    const pageviewPaths: Record<string, number> = {};
-    const pageviewSources: Record<string, number> = {};
+    const pageviewPaths = new Map<string, number>();
+    const pageviewSources = new Map<string, number>();
     let liveStreamViews = 0;
+    let totalViews = 0;
 
-    for (const pv of pageviews) {
+    for await (const pv of pageviews) {
+      totalViews++;
       const p = pv.path || '/';
-      pageviewPaths[p] = (pageviewPaths[p] || 0) + 1;
+      pageviewPaths.set(p, (pageviewPaths.get(p) || 0) + 1);
       const s = pv.utm_source ? String(pv.utm_source).trim().toLowerCase() : (pv.referrer ? 'referrer' : 'direct');
-      pageviewSources[s] = (pageviewSources[s] || 0) + 1;
+      pageviewSources.set(s, (pageviewSources.get(s) || 0) + 1);
       if (pv.is_live_stream || p.includes('/live')) {
         liveStreamViews += 1;
       }
@@ -127,16 +147,16 @@ export class AnalyticsService {
         byMedium: countBy(teams, 'utm_medium'),
         byCampaign: countBy(teams, 'utm_campaign'),
         byReferralCode: countBy(teams, 'referred_by_code', 'none'),
-        byReferrerDomain: referrerDomains,
+        byReferrerDomain: Object.fromEntries(referrerDomains),
       },
       viewers: {
-        totalViews: pageviews.length,
+        totalViews,
         liveStreamViews,
-        topPages: Object.entries(pageviewPaths)
+        topPages: Array.from(pageviewPaths)
           .map(([path, views]) => ({ path, views }))
           .sort((a, b) => b.views - a.views)
           .slice(0, 20),
-        topSources: Object.entries(pageviewSources)
+        topSources: Array.from(pageviewSources)
           .map(([source, views]) => ({ source, views }))
           .sort((a, b) => b.views - a.views)
           .slice(0, 20),
