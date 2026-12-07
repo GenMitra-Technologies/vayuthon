@@ -20,24 +20,28 @@ export class ShowcaseService {
   // ==========================================
   async getShowcaseSquads(editionSlug: string) {
     if (this.connection.client) {
-      const { data: teamsData, error } = await this.connection.client
+      const client = this.connection.client;
+      const teamsQuery = () => client
         .from('teams')
         .select('id, team_name, solution_medium, problem_statement_title, repo_url, demo_video_url, table_number, status, submissions(title, summary, github_url, demo_video_url, live_demo_url, status)')
         .in('status', ['confirmed', 'checked_in'])
         .eq('edition_slug', editionSlug);
-      if (error) throw new Error(`Failed to load showcase: ${error.message}`);
-
-      const { data: votesData } = await this.connection.client
+      const votesQuery = () => client
         .from('community_votes')
-        .select('squad_id')
+        .select('id, squad_id')
         .eq('edition_slug', editionSlug);
 
-      const voteMap: Record<string, number> = {};
-      (votesData || []).forEach((v: any) => {
-        voteMap[v.squad_id] = (voteMap[v.squad_id] || 0) + 1;
-      });
+      const teamsData: any[] = [];
+      for await (const team of this.readPages(teamsQuery, 'showcase projects')) teamsData.push(team);
+      const voteMap = new Map<string, number>();
+      for await (const vote of this.readPages(votesQuery, 'showcase votes')) {
+        if (typeof vote.squad_id !== 'string' || !vote.squad_id) {
+          throw new Error('Unable to load showcase votes.');
+        }
+        voteMap.set(vote.squad_id, (voteMap.get(vote.squad_id) ?? 0) + 1);
+      }
 
-      return (teamsData || []).map((team: any) => {
+      return teamsData.map((team) => {
         const submissions = Array.isArray(team.submissions) ? team.submissions : (team.submissions ? [team.submissions] : []);
         const submission = submissions.find((item: any) => ['submitted', 'evaluated'].includes(item.status));
         return {
@@ -50,7 +54,7 @@ export class ShowcaseService {
           repo_url: submission?.github_url || team.repo_url || null,
           video_url: submission?.demo_video_url || team.demo_video_url || null,
           table_number: team.table_number || null,
-          votes: voteMap[team.id] || 0,
+          votes: voteMap.get(team.id) ?? 0,
         };
       });
     }
@@ -81,6 +85,31 @@ export class ShowcaseService {
         votes: voteMap[t.id] || 0,
       };
     });
+  }
+
+  private async *readPages<T extends { id: string }>(
+    buildQuery: () => {
+      order(column: string, options: { ascending: boolean }): ReturnType<typeof buildQuery>;
+      gt(column: string, value: string): ReturnType<typeof buildQuery>;
+      limit(size: number): PromiseLike<{ data: T[] | null; error: unknown }>;
+    },
+    description: string,
+  ): AsyncGenerator<T> {
+    let cursor: string | undefined;
+    while (true) {
+      let query = buildQuery().order('id', { ascending: true });
+      if (cursor !== undefined) query = query.gt('id', cursor);
+      const { data, error } = await query.limit(250);
+      if (error || !Array.isArray(data)) throw new Error(`Unable to load ${description}.`);
+      if (data.length === 0) return;
+      for (const row of data) {
+        if (!row || typeof row.id !== 'string' || !row.id || (cursor !== undefined && row.id <= cursor)) {
+          throw new Error(`Unable to load ${description}.`);
+        }
+        cursor = row.id;
+        yield row;
+      }
+    }
   }
 
   async castCommunityVote(editionSlug: string, voterToken: string, squadId: string, voterRole = 'attendee') {

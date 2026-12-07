@@ -7,12 +7,16 @@ function fixture({ draft = false, error = null, relation = 'array' } = {}) {
   const calls = [];
   const submission = { title: 'Submission title', summary: 'Submitted summary', github_url: 'https://example.com/repo', live_demo_url: 'https://example.com/demo', demo_video_url: null, status: draft ? 'draft' : 'submitted' };
   db.client = { from(table) {
+    let after;
     const query = {
       select(columns) { calls.push({ table, columns }); return query; },
       in(column, values) { calls.push({ table, column, values }); return query; },
-      async eq(column, value) {
-        calls.push({ table, column, value });
-        if (table === 'community_votes') return { data: [{ squad_id: 'one' }, { squad_id: 'one' }], error: null };
+      eq(column, value) { calls.push({ table, column, value }); return query; },
+      order() { return query; },
+      gt(column, value) { assert.equal(column, 'id'); after = value; return query; },
+      async limit() {
+        if (after) return { data: [], error: null };
+        if (table === 'community_votes') return { data: [{ id: 'vote-1', squad_id: 'one' }, { id: 'vote-2', squad_id: 'one' }], error: null };
         return { data: [{ id: 'one', team_name: 'Real Squad', solution_medium: 'hardware', problem_statement_title: 'Team idea', repo_url: null, demo_video_url: null, table_number: 'B12', submissions: relation === 'object' ? submission : relation === 'null' ? null : [submission] }], error };
       },
     };
@@ -29,7 +33,9 @@ test('showcase uses real schema fields, edition/status filters and public respon
   assert.match(columns, /submissions\(title, summary/);
   assert.doesNotMatch(columns, /(?:^|,\s*)(?:name|track|project_title|project_description|demo_url|video_url)(?:,|$)/);
   assert.ok(calls.some(call => call.column === 'status' && call.values.join(',') === 'confirmed,checked_in'));
-  assert.equal(calls.filter(call => call.column === 'edition_slug' && call.value === '2026').length, 2);
+  for (const table of ['teams', 'community_votes']) {
+    assert.equal(calls.filter(call => call.table === table && call.column === 'edition_slug' && call.value === '2026').length, 2);
+  }
 });
 test('draft submissions are not exposed in public showcase', async () => {
   const { db } = fixture({ draft: true });
@@ -41,7 +47,7 @@ test('draft submissions are not exposed in public showcase', async () => {
 });
 test('query failures remain failures instead of empty successful galleries', async () => {
   const { db } = fixture({ error: { message: 'database failure' } });
-  await assert.rejects(db.getShowcaseSquads('2026'), /Failed to load showcase/);
+  await assert.rejects(db.getShowcaseSquads('2026'), /Unable to load showcase projects/);
 });
 
 test('supports one-to-one submission objects and teams without submissions', async () => {
