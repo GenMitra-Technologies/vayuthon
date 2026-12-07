@@ -576,7 +576,7 @@ export default function ProfileWorkspace({
 
       {user && renderRoleBanner()}
 
-      {isBuilder && !isSystemToken && !user?.isAdminImpersonation && token && (
+      {user && isBuilder && !isSystemToken && !user.isAdminImpersonation && token && (
         <ModalPortal isOpen={isEmailDialogOpen} onClose={() => setIsEmailDialogOpen(false)} maxWidth="460px" labelledBy="change-login-email-title">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '16px 20px', borderBottom: '1px solid #E2E8F0', flexShrink: 0 }}>
             <h3 id="change-login-email-title" style={{ margin: 0, fontSize: '17px', fontWeight: 800 }}>Change login email</h3>
