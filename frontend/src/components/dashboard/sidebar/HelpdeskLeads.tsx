@@ -12,6 +12,7 @@ export default function HelpdeskLeads({ apiBase, token }: Props) {
   const [activeQuery, setActiveQuery] = useState('');
   const requestId = useRef(0);
   const foregroundRequestId = useRef(0);
+  const backgroundRequestId = useRef(0);
   const editor = useRef({ open: false, generation: 0 });
   const [leads, setLeads] = useState<any[]>([]);
   const [page, setPage] = useState(1);
@@ -24,28 +25,32 @@ export default function HelpdeskLeads({ apiBase, token }: Props) {
   const [busy, setBusy] = useState(false);
   const [savingLead, setSavingLead] = useState(false);
   const saveInFlight = useRef(false);
-  const [hasLoaded, setHasLoaded] = useState(false);
-  const [loadError, setLoadError] = useState('');
+  const [loadedQuery, setLoadedQuery] = useState<string | null>(null);
+  const [loadFailure, setLoadFailure] = useState<{ query: string; page: number; message: string } | null>(null);
+  const resultsMatchFilter = loadedQuery === activeQuery;
   const [saveMessage, setSaveMessage] = useState('');
   const headers = useMemo(() => ({ Authorization: `Bearer ${token || ''}`, 'Content-Type': 'application/json' }), [token]);
   const load = useCallback(async (search = '', requestedPage = 1, silent = false) => {
-    if (editor.current.open || (silent && foregroundRequestId.current)) return;
+    if (editor.current.open || (silent && (foregroundRequestId.current || backgroundRequestId.current))) return;
     const generation = editor.current.generation;
     const id = ++requestId.current;
     const isCurrent = () => id === requestId.current && generation === editor.current.generation;
-    if (!silent) { foregroundRequestId.current = id; setBusy(true); setLoadError(''); }
+    if (silent) backgroundRequestId.current = id;
+    else { foregroundRequestId.current = id; setBusy(true); setLoadFailure(null); }
     try {
       const params = new URLSearchParams({ page: String(requestedPage), pageSize: String(pageSize) });
       if (search) params.set('q', search);
       const response = await fetch(`${apiBase}/api/helpdesk/leads?${params}`, { headers });
       const data = await response.json();
-      if (!response.ok || !data.success) throw new Error(data.error || 'Unable to load leads.');
+      if (!response.ok || !data.success || !Array.isArray(data.leads)) throw new Error(data.error || 'Unable to load leads.');
       if (!isCurrent()) return;
-      setLeads(data.leads || []); setPage(Number(data.page) || requestedPage); setTotal(Number(data.total) || 0);
-      setHasLoaded(true);
-      setLoadError('');
-    } catch (error: any) { if (isCurrent() && !silent) setLoadError(error.message || 'Unable to load leads.'); }
-    finally {
+      setLeads(data.leads); setPage(Number(data.page) || requestedPage); setTotal(Number(data.total) || 0);
+      setLoadedQuery(search);
+      setLoadFailure(failure => failure?.query === search && failure.page === requestedPage ? null : failure);
+    } catch (error: any) {
+      if (isCurrent() && !silent) setLoadFailure({ query: search, page: requestedPage, message: error.message || 'Unable to load leads.' });
+    } finally {
+      if (silent && id === backgroundRequestId.current) backgroundRequestId.current = 0;
       if (!silent && id === foregroundRequestId.current) {
         foregroundRequestId.current = 0;
         if (id === requestId.current) setBusy(false);
@@ -58,9 +63,11 @@ export default function HelpdeskLeads({ apiBase, token }: Props) {
   }, [load, activeQuery]);
   useEffect(() => {
     if (selectedId || busy) return;
-    const refresh = window.setInterval(() => { if (document.visibilityState === 'visible') void load(activeQuery, page, true); }, 30000);
+    const refresh = window.setInterval(() => {
+      if (document.visibilityState === 'visible') void load(activeQuery, resultsMatchFilter ? page : 1, true);
+    }, 30000);
     return () => window.clearInterval(refresh);
-  }, [load, activeQuery, page, selectedId, busy]);
+  }, [load, activeQuery, page, resultsMatchFilter, selectedId, busy]);
   const openLead = (id: string) => {
     // Invalidate responses started before this editor opened, even if it closes before they finish.
     editor.current.open = true;
@@ -101,23 +108,27 @@ export default function HelpdeskLeads({ apiBase, token }: Props) {
   const phone = String(selected?.captain_phone || selected?.participants?.find((person: any) => person.is_captain)?.phone || '').replace(/\D/g, '');
   const waPhone = phone.length === 10 ? `91${phone}` : phone;
   const stageLabel = (value: string) => stages.find(([key]) => key === value)?.[1] || 'New';
-  const listMessage = loadError || (hasLoaded && !busy && !leads.length
+  const visibleLeads = resultsMatchFilter ? leads : [];
+  const currentFailure = loadFailure?.query === activeQuery ? loadFailure : null;
+  const listMessage = currentFailure?.message || (resultsMatchFilter && !busy && !visibleLeads.length
     ? (activeQuery ? 'No accounts matched your search.' : 'No pending registration leads were found.')
     : '');
-  const openFollowUps = leads.filter((lead) => lead.lead?.next_follow_up_at).length;
-  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  const openFollowUps = visibleLeads.filter((lead) => lead.lead?.next_follow_up_at).length;
+  const totalPages = resultsMatchFilter ? Math.max(1, Math.ceil(total / pageSize)) : 1;
 
   return <div className="helpdesk-workspace">
     <section className="dashboard-panel dashboard-workspace-panel">
-      <div className="helpdesk-leads-hero"><div><p className="dashboard-eyebrow">// PRIVATE SUPPORT DESK</p><h1 className="dashboard-panel-title">Manage leads</h1><p className="dashboard-panel-copy">Only accounts without a squad and squads with incomplete registration.</p></div><div className="helpdesk-leads-stats"><div><strong>{leads.length}</strong><span>Accounts shown</span></div><div><strong>{openFollowUps}</strong><span>Follow-ups set</span></div></div></div>
+      <div className="helpdesk-leads-hero"><div><p className="dashboard-eyebrow">// PRIVATE SUPPORT DESK</p><h1 className="dashboard-panel-title">Manage leads</h1><p className="dashboard-panel-copy">Only accounts without a squad and squads with incomplete registration.</p></div><div className="helpdesk-leads-stats"><div><strong>{resultsMatchFilter ? visibleLeads.length : '—'}</strong><span>Accounts shown</span></div><div><strong>{resultsMatchFilter ? openFollowUps : '—'}</strong><span>Follow-ups set</span></div></div></div>
       <form className="helpdesk-search helpdesk-leads-search" onSubmit={(event) => { event.preventDefault(); setActiveQuery(query.trim()); if (activeQuery === query.trim()) void load(activeQuery, 1); }}>
         <input className="dashboard-control" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search name, email, phone, organization, or squad" aria-label="Search leads" />
         <button className="btn-builder-orange" type="submit" disabled={busy}>{busy ? 'Loading…' : 'Search'}</button>
         {(query || activeQuery) && <button className="btn-builder-white" type="button" disabled={busy} onClick={() => { setQuery(''); setActiveQuery(''); if (!activeQuery) void load('', 1); }}>Clear</button>}
       </form>
-      <div className="helpdesk-leads-list-head"><div><h2>Squad pending &amp; payment pending</h2><p>Completed registrations and linked member accounts are excluded.</p></div><span>{busy ? 'Refreshing…' : `${total} total`}</span></div>
+      <div className="helpdesk-leads-list-head"><div><h2>Squad pending &amp; payment pending</h2><p>Completed registrations and linked member accounts are excluded.</p></div><span>{busy ? 'Refreshing…' : resultsMatchFilter ? `${total} total` : '—'}</span></div>
       {listMessage && <p className="helpdesk-message" role="status">{listMessage}</p>}
-      <div className="helpdesk-leads-table-wrap"><table className="helpdesk-leads-table"><thead><tr><th>Name</th><th>Status</th><th>Squad / User</th><th>Lead Stage</th><th>Next Follow-up</th><th><span className="sr-only">Open account</span></th></tr></thead><tbody>{leads.map((lead) => <tr key={`${lead.account_type}:${lead.account_id}`} onClick={() => openLead(lead.id)} tabIndex={0} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); openLead(lead.id); } }}><td><div className="helpdesk-table-name"><span className="helpdesk-lead-avatar">{String(lead.captain_name || '?').trim().slice(0, 1).toUpperCase()}</span><strong>{lead.captain_name || 'Unnamed lead'}</strong></div></td><td>{lead.account_type === 'user' ? 'Squad pending' : lead.status === 'waitlisted' ? 'Waitlisted' : lead.status === 'draft' ? 'Squad incomplete' : 'Payment pending'}</td><td><span className={`helpdesk-type-badge ${lead.account_type}`}>{lead.account_type === 'user' ? 'User' : 'Squad'}</span><span className="helpdesk-table-squad">{lead.account_type === 'user' ? (lead.team_name === 'No squad linked' ? 'No squad' : lead.team_name || 'No squad') : (lead.team_name || '—')}</span></td><td><span className={`helpdesk-stage-badge stage-${lead.lead?.stage || 'new'}`}>{stageLabel(lead.lead?.stage || 'new')}</span></td><td>{lead.lead?.next_follow_up_at ? new Date(`${lead.lead.next_follow_up_at}T00:00:00`).toLocaleDateString() : '—'}</td><td><span className="helpdesk-lead-chevron" aria-hidden="true">›</span></td></tr>)}</tbody></table></div>
+      {currentFailure && <button className="btn-builder-white" type="button" disabled={busy}
+        onClick={() => void load(currentFailure.query, currentFailure.page)}>Retry loading leads</button>}
+      <div className="helpdesk-leads-table-wrap"><table className="helpdesk-leads-table"><thead><tr><th>Name</th><th>Status</th><th>Squad / User</th><th>Lead Stage</th><th>Next Follow-up</th><th><span className="sr-only">Open account</span></th></tr></thead><tbody>{visibleLeads.map((lead) => <tr key={`${lead.account_type}:${lead.account_id}`} onClick={() => openLead(lead.id)} tabIndex={0} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); openLead(lead.id); } }}><td><div className="helpdesk-table-name"><span className="helpdesk-lead-avatar">{String(lead.captain_name || '?').trim().slice(0, 1).toUpperCase()}</span><strong>{lead.captain_name || 'Unnamed lead'}</strong></div></td><td>{lead.account_type === 'user' ? 'Squad pending' : lead.status === 'waitlisted' ? 'Waitlisted' : lead.status === 'draft' ? 'Squad incomplete' : 'Payment pending'}</td><td><span className={`helpdesk-type-badge ${lead.account_type}`}>{lead.account_type === 'user' ? 'User' : 'Squad'}</span><span className="helpdesk-table-squad">{lead.account_type === 'user' ? (lead.team_name === 'No squad linked' ? 'No squad' : lead.team_name || 'No squad') : (lead.team_name || '—')}</span></td><td><span className={`helpdesk-stage-badge stage-${lead.lead?.stage || 'new'}`}>{stageLabel(lead.lead?.stage || 'new')}</span></td><td>{lead.lead?.next_follow_up_at ? new Date(`${lead.lead.next_follow_up_at}T00:00:00`).toLocaleDateString() : '—'}</td><td><span className="helpdesk-lead-chevron" aria-hidden="true">›</span></td></tr>)}</tbody></table></div>
       {totalPages > 1 && <nav className="helpdesk-pagination" aria-label="Lead list pages"><span>Page {page} of {totalPages}</span><div><button type="button" className="btn-builder-white" disabled={busy || page <= 1} onClick={() => void load(activeQuery, page - 1)}>Previous</button><button type="button" className="btn-builder-white" disabled={busy || page >= totalPages} onClick={() => void load(activeQuery, page + 1)}>Next</button></div></nav>}
     </section>
     <ModalPortal isOpen={Boolean(selected)} onClose={closeLead} maxWidth="640px" ariaLabel="Lead account details">
