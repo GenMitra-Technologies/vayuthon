@@ -2,6 +2,8 @@ import type { DatabaseService } from '../supabase.ts';
 import type { DatabaseConnection } from './connection.ts';
 import { mockStorage } from './mock-storage.ts';
 
+const mockMentorNotes = new WeakMap<Record<string, unknown>, string>();
+
 export class StaffAssignmentsService {
   private readonly connection: Pick<DatabaseConnection, 'assertCanExecute' | 'client' | 'isLive'>;
   private readonly db: Pick<DatabaseService, 'listAssignedTeamIds'>;
@@ -71,6 +73,38 @@ export class StaffAssignmentsService {
     return mockStorage.staffAssignments.some((assignment: any) =>
       assignment.team_id === teamId && assignment.staff_id === staffId && assignment.assignment_type === assignmentType
     );
+  }
+
+  async listMentorAdvisoryNotes(staffId: string) {
+    this.connection.assertCanExecute();
+    if (this.connection.isLive && this.connection.client) {
+      const { data, error } = await this.connection.client.from('mentor_advisory_notes')
+        .select('team_id, note').eq('staff_id', staffId);
+      if (error) throw new Error('Unable to load private mentor notes.');
+      return (data || []).map(row => ({ teamId: row.team_id as string, note: row.note as string }));
+    }
+    return mockStorage.staffAssignments
+      .filter(row => row.staff_id === staffId && row.assignment_type === 'mentor' && mockMentorNotes.has(row))
+      .map(row => ({ teamId: row.team_id as string, note: mockMentorNotes.get(row)! }));
+  }
+
+  async saveMentorAdvisoryNote(teamId: string, staffId: string, note: string) {
+    this.connection.assertCanExecute();
+    if (this.connection.isLive && this.connection.client) {
+      const { data, error } = await this.connection.client.from('mentor_advisory_notes')
+        .upsert({ team_id: teamId, staff_id: staffId, assignment_type: 'mentor', note }, { onConflict: 'staff_id,team_id' })
+        .select('team_id, note').single();
+      // The FK checks the assignment atomically, even if access changes mid-request.
+      if (error?.code === '23503') return null;
+      if (error || !data) throw new Error('Unable to save this private mentor note.');
+      return { teamId: data.team_id as string, note: data.note as string };
+    }
+    const assignment = mockStorage.staffAssignments.find(row =>
+      row.team_id === teamId && row.staff_id === staffId && row.assignment_type === 'mentor'
+    );
+    if (!assignment) return null;
+    mockMentorNotes.set(assignment, note);
+    return { teamId, note };
   }
 
   async assignStaffToTeam(teamId: string, staffId: string, assignmentType: 'mentor' | 'jury', createdBy: string) {

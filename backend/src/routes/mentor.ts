@@ -50,6 +50,40 @@ mentorRouter.get('/teams', async (c) => {
   }
 });
 
+// Never make private advisory notes available through account impersonation or
+// the general roster response. Use the authenticated mentor's ID only.
+const requireMentor = requireAuth(['mentor'], { allowStaffGrants: true });
+mentorRouter.get('/notes', requireMentor, async (c) => {
+  c.header('Cache-Control', 'private, no-store');
+  const user = c.get('user');
+  if (user.impersonation) return c.json({ success: false, error: 'Private notes require your own mentor session.' }, 403);
+  try {
+    const notes = await new DatabaseService(c.env).listMentorAdvisoryNotes(user.id);
+    return c.json({ success: true, notes });
+  } catch {
+    return c.json({ success: false, error: 'Unable to load private mentor notes.' }, 503);
+  }
+});
+
+mentorRouter.patch('/notes/:teamId', requireMentor, async (c) => {
+  c.header('Cache-Control', 'private, no-store');
+  const user = c.get('user');
+  if (user.impersonation) return c.json({ success: false, error: 'Private notes require your own mentor session.' }, 403);
+  const teamId = c.req.param('teamId');
+  const body = await c.req.json().catch(() => null);
+  if (!teamId || !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(teamId) ||
+    typeof body?.note !== 'string' || body.note.length > 2000) {
+    return c.json({ success: false, error: 'Enter a note of up to 2,000 characters for an assigned squad.' }, 400);
+  }
+  try {
+    const saved = await new DatabaseService(c.env).saveMentorAdvisoryNote(teamId, user.id, body.note.trim());
+    if (!saved) return c.json({ success: false, error: 'Mentor assignment not found.' }, 404);
+    return c.json({ success: true, ...saved });
+  } catch {
+    return c.json({ success: false, error: 'Unable to save this private mentor note.' }, 503);
+  }
+});
+
 /**
  * GET /api/mentor/tickets
  * Live ticket dispatch queue for mentors
