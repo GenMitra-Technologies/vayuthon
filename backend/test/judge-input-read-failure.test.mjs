@@ -23,6 +23,9 @@ function fixture({ failedTable, missingCheck, commonAffiliation = false } = {}) 
         select: () => builder,
         eq: () => builder,
         in: () => builder,
+        order: () => builder,
+        gt: () => ({ limit: async () => ({ data: [], error: null }) }),
+        limit: async () => payload,
         then: resolve => Promise.resolve(payload).then(resolve),
         maybeSingle: async () => missingCheck === table ? { data: null, error: {} } : {
           data: responses[table]?.[0] ?? null, error: null,
