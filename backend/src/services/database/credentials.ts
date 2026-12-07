@@ -1,4 +1,5 @@
 import { hasConsent } from '../consent.ts';
+import { readAllPages } from '../paged-query.ts';
 import { publicCredential } from '../public-data.ts';
 import type { DatabaseService } from '../supabase.ts';
 import type { DatabaseConnection } from './connection.ts';
@@ -31,26 +32,25 @@ export class CredentialsService {
     let participants: any[];
     let podiumLock: any = null;
     let podiumPrizes: any[] = [];
-    if (this.connection.client) {
-      const teamsResult = await this.connection.client.from('teams').select('id,team_name,theme')
-        .eq('edition_slug', editionSlug).in('status', ['confirmed', 'checked_in']);
-      if (teamsResult.error) throw new Error(`Failed to load confirmed squads for certificates: ${teamsResult.error.message}`);
-      confirmedTeams = teamsResult.data || [];
+    const client = this.connection.client;
+    if (client) {
+      // Load and validate the full edition inputs before issuing any certificate.
+      confirmedTeams = await readAllPages((from, to) => client.from('teams')
+        .select('id,team_name,theme', { count: 'exact' })
+        .eq('edition_slug', editionSlug).in('status', ['confirmed', 'checked_in'])
+        .order('id').range(from, to), 'confirmed squads for certificates');
+      participants = await readAllPages((from, to) => client.from('participants')
+        .select('id,name,email,team_id,confirmation_status,age_category', { count: 'exact' })
+        .eq('edition_slug', editionSlug).order('id').range(from, to), 'participants for certificates');
 
-      const participantsResult = await this.connection.client.from('participants')
-        .select('id,name,email,team_id,confirmation_status,age_category')
-        .eq('edition_slug', editionSlug);
-      if (participantsResult.error) throw new Error(`Failed to load participants for certificates: ${participantsResult.error.message}`);
-      participants = participantsResult.data || [];
-
-      const podiumResult = await this.connection.client.from('podium_locks').select('ranking_data,prize_mappings,is_published,created_at')
+      const podiumResult = await client.from('podium_locks').select('ranking_data,prize_mappings,is_published,created_at')
         .eq('edition_slug', editionSlug).order('created_at', { ascending: false }).limit(1).maybeSingle();
       if (podiumResult.error) throw new Error(`Failed to load official podium for certificates: ${podiumResult.error.message}`);
       podiumLock = podiumResult.data || null;
       if (podiumLock) {
-        const prizeResult = await this.connection.client.from('prizes').select('id,rank_or_title').eq('edition_slug', editionSlug);
-        if (prizeResult.error) throw new Error(`Failed to load winner awards for certificates: ${prizeResult.error.message}`);
-        podiumPrizes = prizeResult.data || [];
+        podiumPrizes = await readAllPages((from, to) => client.from('prizes')
+          .select('id,rank_or_title', { count: 'exact' }).eq('edition_slug', editionSlug)
+          .order('id').range(from, to), 'winner awards for certificates');
       }
     } else {
       confirmedTeams = (mockStorage.teams as any[]).filter((t) => t.status === 'confirmed' || t.status === 'checked_in');
