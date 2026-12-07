@@ -1,5 +1,5 @@
 import DashboardLoader from '../../DashboardLoader';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 
 type Tier = 'title' | 'platinum' | 'diamond' | 'gold' | 'silver' | 'associate' | 'partner' | 'technology' | 'prize' | 'hardware' | 'knowledge' | 'community';
 
@@ -89,6 +89,8 @@ export default function AdminSponsorsPanel({ apiBase, token }: { apiBase: string
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const deletePending = useRef(false);
+  const [deleting, setDeleting] = useState(false);
   const [showCategories, setShowCategories] = useState(false);
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [exportingTalent, setExportingTalent] = useState(false);
@@ -219,17 +221,28 @@ export default function AdminSponsorsPanel({ apiBase, token }: { apiBase: string
   };
 
   const remove = async (id: string) => {
-    if (!confirm('Remove this sponsor record permanently?')) return;
+    if (deletePending.current || !confirm('Remove this sponsor record permanently?')) return;
+    deletePending.current = true;
+    setDeleting(true);
+    setMessage(null);
+    const request = new AbortController();
+    const timeout = setTimeout(() => request.abort(), 12000);
     try {
-      const response = await fetch(`${apiBase}/api/admin/sponsors/${id}`, {
+      const response = await fetch(`${apiBase}/api/admin/sponsors/${encodeURIComponent(id)}`, {
         method: 'DELETE',
         headers: { Authorization: `Bearer ${auth}` },
+        signal: request.signal,
       });
-      if (!response.ok) throw new Error('Unable to remove sponsor.');
+      const data = await response.json();
+      if (!response.ok || data?.success !== true) throw new Error('Removal not confirmed');
       setSponsors((current) => current.filter((item) => item.id !== id));
       setMessage({ type: 'success', text: 'Sponsor removed.' });
-    } catch (error: any) {
-      setMessage({ type: 'error', text: error.message || 'Unable to remove sponsor.' });
+    } catch {
+      setMessage({ type: 'error', text: 'Couldn’t confirm sponsor removal. Reload the list before trying again.' });
+    } finally {
+      clearTimeout(timeout);
+      deletePending.current = false;
+      setDeleting(false);
     }
   };
 
@@ -279,7 +292,7 @@ export default function AdminSponsorsPanel({ apiBase, token }: { apiBase: string
 
   return (
     <div className="dashboard-workspace">
-      {message && <p role="status" className="dashboard-alert">{message.text}</p>}
+      {message && <p role={message.type === 'error' ? 'alert' : 'status'} className="dashboard-alert">{message.text}</p>}
 
       {/* Top action row */}
       <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, alignItems: 'center', flexWrap: 'wrap', marginBottom: 12 }}>
@@ -526,7 +539,7 @@ export default function AdminSponsorsPanel({ apiBase, token }: { apiBase: string
                         </button>
                       )}
 
-                      <button type="button" className="btn-builder-white" onClick={() => remove(sponsor.id)}>
+                      <button type="button" className="btn-builder-white" disabled={deleting} onClick={() => remove(sponsor.id)}>
                         Delete
                       </button>
                     </div>
