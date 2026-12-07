@@ -1,6 +1,6 @@
 import DashboardLoader from '../../DashboardLoader';
 import { registrationLimitError, capacityMessage, capacityPercentFilled, type RegistrationCapacity } from '../../../../../../shared/registration-capacity';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { toIstDateTimeLocal } from './ist-date-time';
 import { REGISTRATION_PLANS } from '../../../../../../shared/registration-plans';
 
@@ -15,6 +15,8 @@ interface AdminConfigPanelProps {
 
 export default function AdminConfigPanel({ apiBase, token, selectedTab }: AdminConfigPanelProps) {
   const [loading, setLoading] = useState(true);
+  const [readError, setReadError] = useState(false);
+  const activeRead = useRef<AbortController | null>(null);
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
@@ -59,7 +61,13 @@ export default function AdminConfigPanel({ apiBase, token, selectedTab }: AdminC
   const getAuthToken = () => token || (typeof window !== 'undefined' ? localStorage.getItem('vayuthon_token') : null);
 
   useEffect(() => {
-    fetchConfig();
+    setWifiSsid('');
+    setWifiPassword('');
+    void fetchConfig();
+    return () => {
+      activeRead.current?.abort();
+      activeRead.current = null;
+    };
   }, [apiBase, token]);
 
   const handleTabChange = (tabId: ConfigTab) => {
@@ -87,6 +95,7 @@ export default function AdminConfigPanel({ apiBase, token, selectedTab }: AdminC
   };
 
   const handleIncludeExistingUnpaid = async () => {
+    if (activeRead.current || loading || !capacityLoaded || !networkConfigLoaded || saving || includingExisting) return;
     if (!confirm('Include all existing unpaid squads in the automated reminder sequence?')) return;
     const activeToken = getAuthToken();
     if (!activeToken) return;
@@ -111,15 +120,29 @@ export default function AdminConfigPanel({ apiBase, token, selectedTab }: AdminC
   };
 
   const fetchConfig = async () => {
+    if (activeRead.current) return;
+    const request = new AbortController();
+    activeRead.current = request;
+    const timeout = setTimeout(() => request.abort(), 12000);
     setLoading(true);
+    setCapacityLoaded(false);
     setNetworkConfigLoaded(false);
+    setReadError(false);
     try {
-      const res = await fetch(`${apiBase}/api/config`);
-      if (res.ok) {
-        const data = await res.json();
-        const cfg = data.config || {};
-        setCapacityLoaded(Boolean(data.success && cfg.registrationCapacity));
-        setCapacity(cfg.registrationCapacity || null);
+      const res = await fetch(`${apiBase}/api/config`, { cache: 'no-store', signal: request.signal });
+      const data = await res.json();
+      const cfg = data?.config;
+      const currentCapacity = cfg?.registrationCapacity;
+      if (!res.ok || data?.success !== true || !currentCapacity ||
+        registrationLimitError(currentCapacity.limit) ||
+        !Number.isInteger(currentCapacity.confirmed) || currentCapacity.confirmed < 0 ||
+        typeof currentCapacity.full !== 'boolean' ||
+        (currentCapacity.remaining !== null && (!Number.isInteger(currentCapacity.remaining) || currentCapacity.remaining < 0))) {
+        throw new Error('Current event settings unavailable.');
+      }
+      if (activeRead.current !== request) return;
+      {
+        setCapacity(currentCapacity);
         setSquadLimit(cfg.registrationCapacity?.limit == null ? '' : String(cfg.registrationCapacity.limit));
         if (cfg.status) setStatus(cfg.status);
         if (cfg.eventDate) setEventDate(cfg.eventDate);
@@ -161,25 +184,33 @@ export default function AdminConfigPanel({ apiBase, token, selectedTab }: AdminC
       const privateConfigResponse = await fetch(`${apiBase}/api/admin/config`, {
         headers: { Authorization: `Bearer ${activeToken}` },
         cache: 'no-store',
+        signal: request.signal,
       });
       if (!privateConfigResponse.ok) throw new Error('Unable to load protected venue settings. Reload before saving.');
       const privateConfigData = await privateConfigResponse.json();
       const privateConfig = privateConfigData.config || {};
-      if (typeof privateConfig.wifi_ssid !== 'string' || typeof privateConfig.wifi_password !== 'string') {
+      if (privateConfigData.success !== true || typeof privateConfig.wifi_ssid !== 'string' || typeof privateConfig.wifi_password !== 'string') {
         throw new Error('Protected Wi-Fi settings are missing. Reload before saving.');
       }
+      if (activeRead.current !== request) return;
       setWifiSsid(privateConfig.wifi_ssid);
       setWifiPassword(privateConfig.wifi_password);
       setNetworkConfigLoaded(true);
-    } catch (e: any) {
-      setMsg({ type: 'error', text: 'Failed to load configuration: ' + e.message });
+      setCapacityLoaded(true);
+    } catch {
+      if (activeRead.current === request) setReadError(true);
     } finally {
-      setLoading(false);
+      clearTimeout(timeout);
+      if (activeRead.current === request) {
+        activeRead.current = null;
+        setLoading(false);
+      }
     }
   };
 
   const handleSave = async (e: React.SubmitEvent) => {
     e.preventDefault();
+    if (saving || loading || activeRead.current || readError) return;
     setSaving(true);
     setMsg(null);
 
@@ -334,6 +365,13 @@ export default function AdminConfigPanel({ apiBase, token, selectedTab }: AdminC
         </div>
       )}
 
+      {readError && (
+        <div role="alert">
+          <p>Couldn’t load current event settings. Retry before saving.</p>
+          <button type="button" className="btn-builder-white" onClick={() => void fetchConfig()}>Retry event settings</button>
+        </div>
+      )}
+
       <form onSubmit={handleSave} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
         {/* Top Header & Quick Action */}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px', marginBottom: '4px' }}>
@@ -347,7 +385,7 @@ export default function AdminConfigPanel({ apiBase, token, selectedTab }: AdminC
           </div>
           <button
             type="submit"
-            disabled={saving}
+            disabled={saving || readError || !capacityLoaded || !networkConfigLoaded}
             style={{
               background: '#0B0F19',
               color: '#FFFFFF',
@@ -712,7 +750,7 @@ export default function AdminConfigPanel({ apiBase, token, selectedTab }: AdminC
                       <button
                         type="button"
                         onClick={handleIncludeExistingUnpaid}
-                        disabled={includingExisting}
+                        disabled={includingExisting || saving || readError || !capacityLoaded || !networkConfigLoaded}
                         style={{
                           padding: '6px 12px',
                           fontSize: '11px',
@@ -945,7 +983,7 @@ export default function AdminConfigPanel({ apiBase, token, selectedTab }: AdminC
         <div style={{ display: 'flex', justifyContent: 'flex-end', paddingTop: '8px' }}>
           <button
             type="submit"
-            disabled={saving}
+            disabled={saving || readError || !capacityLoaded || !networkConfigLoaded}
             style={{
               background: '#0B0F19',
               color: '#FFFFFF',
