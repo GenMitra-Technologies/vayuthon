@@ -41,14 +41,14 @@ test('squad accommodation form and admin review show the same request status', a
         submissions += 1;
         expect(route.request().postDataJSON()).toEqual({
           origin: 'Hyderabad', memberIds: ['roster-traveller'], contactId: 'roster-traveller',
-          arrivalWindow: '09_12', needs: 'Step-free access',
+          arrivalWindow: 'after_18', needs: 'Step-free access',
           outstation: true, college: 'Test College', boys: 1, girls: 0, checkInDate: accommodationCheckInDate,
           hasMinors: true, guardianPermission: true, consentVersion: '2026-11-27',
           acknowledgments: { rules: true, availability: true, bringables: true, belongings: true, contact: true },
         });
         request = {
           team_id: team.id, origin: 'Hyderabad', places: 1, status: 'pending', teams: { team_name: team.teamName },
-          details: { members: [roster[1]], contactName: roster[1].name, arrivalWindow: '09_12', needs: 'Step-free access' },
+          details: { members: [roster[1]], contactName: roster[1].name, arrivalWindow: 'after_18', needs: 'Step-free access' },
         };
       }
       return reply({ eligible, teamName: team.teamName, roster, request });
@@ -104,7 +104,9 @@ test('squad accommodation form and admin review show the same request status', a
   await expect(squad.getByText('1 place requested')).toBeVisible();
   await expect(squad.getByLabel('On-site contact')).toHaveValue('roster-captain');
   await squad.getByLabel('On-site contact').selectOption('roster-traveller');
-  await squad.getByLabel('Expected arrival time').selectOption('09_12');
+  const arrival = squad.getByLabel('Expected arrival time');
+  await expect(arrival.locator('option')).toHaveText(['Select a time window', 'After 6 PM']);
+  await arrival.selectOption('after_18');
   await squad.getByLabel('Accessibility or rooming needs').fill('Step-free access');
   const review = squad.getByRole('button', { name: 'Review and agree' });
   const dialog = page.getByRole('dialog', { name: 'Accommodation consent' });
@@ -144,6 +146,7 @@ test('squad accommodation form and admin review show the same request status', a
   await expect(dialog).toBeHidden();
   await expect(squad).toContainText(accommodationReceipt);
   await expect(squad).toContainText('Awaiting review');
+  await expect(squad.getByText('After 6 PM IST', { exact: true })).toBeVisible();
   const stay = squad.getByRole('heading', { name: 'Stay details' });
   const places = squad.getByRole('heading', { name: 'Requested places' });
   await expect(squad.getByRole('list', { name: 'Members needing accommodation' })).toContainText('Travelling teammate');
@@ -211,6 +214,8 @@ test('squad accommodation form and admin review show the same request status', a
   user = captain;
   await page.evaluate((captain) => localStorage.setItem('vayuthon_user', JSON.stringify(captain)), captain);
   await page.goto(origin + '/dashboard/#accommodation');
+  request.details.arrivalWindow = '09_12';
   await page.reload();
   await expect(squad).toContainText('Approved');
+  await expect(squad.getByText('9 AM to noon IST', { exact: true })).toBeVisible();
 });
