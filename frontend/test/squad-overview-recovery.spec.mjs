@@ -19,6 +19,9 @@ async function openDashboard(page, hash, subsequentTeam) {
       if (++reads === 1) return route.fulfill({ status: 503, json: { success: false } });
       return route.fulfill({ json: { success: true, team: subsequentTeam } });
     }
+    if (url.pathname === '/api/squad/team' && subsequentTeam) {
+      return route.fulfill({ json: { success: true, team: { ...subsequentTeam, teamEditsEnabled: true, participants: [] } } });
+    }
     if (url.pathname.startsWith('/api/')) return route.fulfill({ json: { success: true } });
     return url.origin === origin ? route.continue() : route.abort();
   });

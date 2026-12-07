@@ -18,12 +18,14 @@ export default function TeamManagement({
   token,
   apiBase,
   onUpdated,
+  readOnly = false,
 }: {
   team: TeamData;
   user?: AuthUser | null;
   token?: string | null;
   apiBase: string;
   onUpdated?: (notice: string, refreshIdentity: boolean) => void;
+  readOnly?: boolean;
 }) {
   const [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
@@ -95,7 +97,7 @@ export default function TeamManagement({
     payload: Record<string, unknown>,
     success: string,
   ) {
-    if (write.current || listState !== "ready") return;
+    if (readOnly || write.current || listState !== "ready") return;
     const from = scope.current;
     write.current = true;
     setBusy(true);
@@ -253,7 +255,7 @@ export default function TeamManagement({
             </div>
           </article>
         ))}
-        {accepting && (
+        {!readOnly && accepting && (
           <ConfirmActionDialog
             title={accepting.kind === "captain" ? "Accept captaincy?" : "Accept team transfer?"}
             description={accepting.kind === "captain"

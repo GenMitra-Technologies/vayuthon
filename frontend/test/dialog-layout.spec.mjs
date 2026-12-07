@@ -6,6 +6,7 @@ const team = {
   id: 'test-squad',
   teamName: 'Test Squad',
   status: 'confirmed',
+  teamEditsEnabled: true,
   solutionMedium: 'software',
   captain: { email: user.email, isMe: true },
   participants: [{ id: 'member', name: 'Test Teammate', email: 'member@example.test', confirmationStatus: 'confirmed' }],

@@ -18,22 +18,24 @@ import {
 interface TeamWorkspaceProps {
   team: TeamData | null;
   loading?: boolean;
+  readOnly?: boolean;
   apiBase?: string;
   token?: string | null;
   user?: AuthUser | null;
   troubleshootingMode?: boolean;
   onSaveTeamName: (name: string) => Promise<void>;
   onTeamUpdated?: (notice?: string, refreshIdentity?: boolean) => void;
+  onRefreshDetails?: () => void;
 }
 
-export default function TeamWorkspace({ team, loading = false, apiBase = '', token, user, troubleshootingMode = false, onSaveTeamName, onTeamUpdated }: TeamWorkspaceProps) {
+export default function TeamWorkspace({ team, loading = false, readOnly = false, apiBase = '', token, user, troubleshootingMode = false, onSaveTeamName, onTeamUpdated, onRefreshDetails }: TeamWorkspaceProps) {
   const [teamNameDraft, setTeamNameDraft] = useState<string | null>(null);
   const [renaming, setRenaming] = useState(false);
   const [renameError, setRenameError] = useState('');
 
   async function renameTeam(event: React.SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (teamNameDraft === null || renaming) return;
+    if (readOnly || teamNameDraft === null || renaming) return;
     const name = teamNameDraft.trim();
     if (name.length < 3 || name.length > 60) {
       setRenameError('Enter a team name of 3 to 60 characters.');
@@ -60,10 +62,10 @@ export default function TeamWorkspace({ team, loading = false, apiBase = '', tok
   }, [team?.id]);
 
   useEffect(() => {
-    const refresh = () => onTeamUpdated?.();
+    const refresh = () => onRefreshDetails?.();
     window.addEventListener('focus', refresh);
     return () => window.removeEventListener('focus', refresh);
-  }, [onTeamUpdated]);
+  }, [onRefreshDetails]);
   const [editingMember, setEditingMember] = useState<TeamParticipant | null>(null);
   const [isAddingMember, setIsAddingMember] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -108,7 +110,7 @@ export default function TeamWorkspace({ team, loading = false, apiBase = '', tok
   const participants = team.participants || [];
   const cleanUserEmail = user?.email?.trim().toLowerCase();
   const cleanCaptainEmail = team.captain?.email?.trim().toLowerCase();
-  const teamEditsEnabled = team.teamEditsEnabled !== false;
+  const teamEditsEnabled = !readOnly && team.teamEditsEnabled !== false;
   const isCaptain = troubleshootingMode || Boolean(
     team.captain?.isMe ||
     user?.role === 'admin' ||
@@ -118,7 +120,7 @@ export default function TeamWorkspace({ team, loading = false, apiBase = '', tok
   const canAddMore = participants.length < 5;
 
   const withdrawTeam = async () => {
-    if (!team?.withdrawal?.canWithdraw || !isCaptain || withdrawing) return;
+    if (readOnly || !team?.withdrawal?.canWithdraw || !isCaptain || withdrawing) return;
     const paymentNotice = team.withdrawal.paid
       ? ' This squad has a successful payment. No refund will be issued.'
       : ' Any pending checkout will be closed.';
@@ -338,7 +340,7 @@ export default function TeamWorkspace({ team, loading = false, apiBase = '', tok
           <p className="dash-eyebrow">YOUR SQUAD</p>
           <h2 className="dash-panel-title">{team.teamName}</h2>
           <p className="dash-subtitle">
-            {!teamEditsEnabled ? 'Team edits are closed.' : isCaptain
+            {readOnly ? 'Editing is paused until the roster refreshes.' : !teamEditsEnabled ? 'Team edits are closed.' : isCaptain
               ? 'Keep your squad roster and details up to date.'
               : 'See your squad and update your own details. Your captain manages the roster.'}
           </p>
@@ -381,7 +383,7 @@ export default function TeamWorkspace({ team, loading = false, apiBase = '', tok
               <span>Add Teammate</span>
             </button>
           )}
-          {team.withdrawal?.canWithdraw && isCaptain && (
+          {!readOnly && team.withdrawal?.canWithdraw && isCaptain && (
             <button type="button" className="btn-builder-white" onClick={withdrawTeam} disabled={withdrawing}>
               {withdrawing ? 'Withdrawing…' : 'Withdraw squad'}
             </button>
@@ -566,12 +568,14 @@ export default function TeamWorkspace({ team, loading = false, apiBase = '', tok
         })}
       </div>
 
-      {teamEditsEnabled && (<>
+      {team.teamEditsEnabled !== false && (<>
         <div className="team-tools-heading"><h3>Squad tools</h3><p>Manage members and update squad information.</p></div>
-        <div className="team-workspace-tools">
-          <TeamJoin apiBase={apiBase} token={token} user={user} teamId={team.id} canManage={isCaptain} onUpdated={onTeamUpdated} />
-          <TeamManagement team={team} user={user} token={token} apiBase={apiBase} onUpdated={onTeamUpdated} />
-        </div>
+        <fieldset disabled={readOnly} style={{ border: 0, margin: 0, padding: 0, minWidth: 0 }}>
+          <div className="team-workspace-tools">
+            <TeamJoin apiBase={apiBase} token={token} user={user} teamId={team.id} canManage={isCaptain} onUpdated={onTeamUpdated} />
+            <TeamManagement team={team} user={user} token={token} apiBase={apiBase} readOnly={readOnly} onUpdated={onTeamUpdated} />
+          </div>
+        </fieldset>
       </>)}
       <div className="team-parent-note">
         <div><strong>Participants under 18</strong><p>Bring a signed parent or guardian permission form.</p></div>
