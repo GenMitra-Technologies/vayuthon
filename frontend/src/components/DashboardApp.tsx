@@ -114,7 +114,11 @@ export default function DashboardApp() {
   const paymentRead = useRef(0);
   const [profileComplete, setProfileComplete] = useState(false);
   const [profileCompletionLoading, setProfileCompletionLoading] = useState(true);
-  const [teamDetailsLoading, setTeamDetailsLoading] = useState(false);
+  const [teamDetailsRead, setTeamDetailsRead] = useState<{
+    authToken: string; teamId: string; status: 'loading' | 'ready' | 'error'; snapshot?: TeamData;
+  } | null>(null);
+  const teamDetailsRequest = useRef<AbortController | null>(null);
+  const teamDetails = teamDetailsRead?.authToken === token && teamDetailsRead?.teamId === team?.id ? teamDetailsRead : null;
   const [checkInPassState, setCheckInPassState] = useState<{ authToken: string; status: 'loading' | 'unavailable' | 'error' | 'ready'; pass: EventPass | null } | null>(null);
   const checkInPassRequest = useRef(0);
   const currentCheckInPass = checkInPassState?.authToken === token ? checkInPassState : null;
@@ -491,6 +495,7 @@ export default function DashboardApp() {
     details: Partial<Pick<TeamData, 'teamName' | 'problemStatementTitle' | 'solutionMedium'>>,
   ) {
     if (!token || !team) throw new Error('Sign in to edit team details.');
+    if (action === 'edit_team_name' && teamDetails?.status !== 'ready') throw new Error('Reload the team roster before saving.');
     const response = await fetch(`${apiBase}/api/team-join`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
@@ -499,13 +504,56 @@ export default function DashboardApp() {
     const data = await response.json().catch(() => null);
     if (!response.ok || !data?.success) throw new Error(data?.error || 'Could not save changes.');
     setTeam((current) => current?.id === team.id ? { ...current, ...details } : current);
+    setTeamDetailsRead(current => current?.authToken === token && current.teamId === team.id && current.snapshot
+      ? { ...current, snapshot: { ...current.snapshot, ...details } } : current);
     const updatedProblem = details.problemStatementTitle;
     if (updatedProblem && !team.submission) {
       setSubTitle((current) => current === team.problemStatementTitle ? updatedProblem : current);
     }
   }
 
-  const fetchMyTeam = async (authToken: string, scope: 'overview' | 'team' | 'payment' | 'submission' = 'overview') => {
+  const fetchTeamDetails = async (authToken: string, teamId: string) => {
+    teamDetailsRequest.current?.abort();
+    const controller = new AbortController();
+    teamDetailsRequest.current = controller;
+    const isCurrent = () => teamDetailsRequest.current === controller && activeTabRef.current === 'team'
+      && localStorage.getItem('vayuthon_token') === authToken;
+    const update = (status: 'loading' | 'ready' | 'error', snapshot?: TeamData) => {
+      if (!isCurrent()) return;
+      setTeamDetailsRead(current => ({
+        authToken, teamId, status, snapshot: snapshot ?? (current?.authToken === authToken && current?.teamId === teamId ? current.snapshot : undefined),
+      }));
+    };
+    update('loading');
+    const timeout = window.setTimeout(() => controller.abort(), 10000);
+    try {
+      const res = await fetch(`${apiBase}/api/squad/team`, {
+        headers: { Authorization: `Bearer ${authToken}` },
+        signal: controller.signal,
+      });
+      const data = await res.json();
+      if (!isCurrent()) return;
+      if (res.status === 404 || (res.ok && data?.success === true && data.team?.id !== teamId)) {
+        // A transfer or withdrawal may have changed membership. Ask the overview
+        // to determine the new squad rather than mixing records from two squads.
+        update('error');
+        void fetchMyTeam(authToken, 'overview');
+        return;
+      }
+      if (!res.ok || data?.success !== true || typeof data.team?.teamEditsEnabled !== 'boolean' || !Array.isArray(data.team?.participants) ||
+        !data.team.participants.every((member: any) => typeof member?.id === 'string'
+          && typeof member?.name === 'string' && typeof member?.email === 'string')) throw new Error();
+      update('ready', data.team);
+      setTeam(current => current?.id === teamId ? { ...current, ...data.team } : current);
+    } catch {
+      update('error');
+    } finally {
+      window.clearTimeout(timeout);
+      if (teamDetailsRequest.current === controller) teamDetailsRequest.current = null;
+    }
+  };
+
+  const fetchMyTeam = async (authToken: string, scope: 'overview' | 'payment' | 'submission' = 'overview') => {
     const overviewRead = scope === 'overview' ? ++squadOverviewRead.current : null;
     const isCurrentOverview = () => overviewRead !== null && overviewRead === squadOverviewRead.current
       && localStorage.getItem('vayuthon_token') === authToken;
@@ -524,7 +572,6 @@ export default function DashboardApp() {
       if (!paymentTeamId) return false;
       updatePayment('loading');
     }
-    if (scope === 'team') setTeamDetailsLoading(true);
     if (scope === 'submission') {
       setSubmissionLoadStatus('loading');
       setSubmissionLoadError('');
@@ -565,7 +612,6 @@ export default function DashboardApp() {
       }
       if (res.ok) {
         const data = await res.json();
-        if (scope === 'team' && activeTabRef.current !== 'team') return;
         if (data.team) setTeam((previous) => ({ ...previous, ...data.team }));
         if (scope === 'submission' && data.team) {
           setDocumentationAvailable(!legacySubmission && data.documentationAvailable !== false);
@@ -592,8 +638,6 @@ export default function DashboardApp() {
           setSubmissionLoadError('No team submission record was found for your account. Check your team registration and try again.');
         }
         setSubmissionLoadStatus('error');
-      } else if (scope === 'team' && activeTabRef.current === 'team' && res.status === 404) {
-        void fetchMyTeam(authToken, 'overview');
       }
     } catch {
       if (isCurrentOverview()) setSquadOverview({ authToken, status: 'error' });
@@ -603,7 +647,6 @@ export default function DashboardApp() {
       }
       if (scope === 'submission') setSubmissionLoadStatus('error');
     }
-    finally { if (scope === 'team' && activeTabRef.current === 'team') setTeamDetailsLoading(false); }
   };
 
   const fetchCheckInPass = async (authToken: string) => {
@@ -638,10 +681,20 @@ export default function DashboardApp() {
   // dedicated screens.
   useEffect(() => {
     if (showAmbassador || !token || (user?.role !== 'captain' && user?.role !== 'participant')) return;
-    const scope = activeTab === 'team' ? 'team' : activeTab === 'deliverables' ? 'submission' : activeTab === 'referrals' ? 'overview' : null;
+    const scope = activeTab === 'deliverables' ? 'submission' : activeTab === 'referrals' ? 'overview' : null;
     if (scope) fetchMyTeam(token, scope);
     if (activeTab === 'checkinPass') fetchCheckInPass(token);
   }, [activeTab, token, user?.role, user?.isAdminImpersonation, user?.impersonation?.mode, showAmbassador]);
+
+  useEffect(() => {
+    if (!showAmbassador && activeTab === 'team' && token && team?.id && (user?.role === 'captain' || user?.role === 'participant')) {
+      void fetchTeamDetails(token, team.id);
+    }
+    return () => {
+      teamDetailsRequest.current?.abort();
+      teamDetailsRequest.current = null;
+    };
+  }, [apiBase, activeTab, token, team?.id, user?.role, showAmbassador]);
 
   useEffect(() => {
     if (showAmbassador || activeTab !== 'payment' || !token || !team?.id || squadOverviewStatus !== 'ready'
@@ -1276,27 +1329,40 @@ export default function DashboardApp() {
           )}
 
           {effectiveTab === 'team' && (user?.role === 'captain' || user?.role === 'participant') && (
-            <TeamWorkspace
-              team={team}
-              loading={teamDetailsLoading}
-              apiBase={apiBase}
-              token={token}
-              user={user}
-              troubleshootingMode={Boolean(user?.troubleshootingMode)}
-              onSaveTeamName={(teamName) => saveTeamDetails('edit_team_name', { teamName })}
-              onTeamUpdated={(notice, refreshIdentity) => {
-                if (token) {
-                  // Keep normal request updates in-place. A captaincy handover may
-                  // change the signed-in role, so retain its notice across that reload.
-                  if (!notice || refreshIdentity) {
-                    if (notice) setStatusMsg({ type: 'success', text: notice });
-                    void fetchMe(token);
-                  }
-                  void fetchMyTeam(token, 'team');
-                  void fetchMyTeam(token, 'overview');
-                }
-              }}
-            />
+            <>
+              {team && teamDetails?.status === 'error' && (
+                <section className="dash-card">
+                  <p role="alert">Couldn’t load the team roster.{teamDetails.snapshot ? ' Showing your last loaded roster. Editing is paused.' : ''}</p>
+                  <button type="button" className="btn-builder-white" onClick={() => token && void fetchTeamDetails(token, team.id)}>Retry team roster</button>
+                </section>
+              )}
+              {team && teamDetails?.status !== 'error' && teamDetails?.status !== 'ready' && (
+                <DashboardLoader>Loading team details…</DashboardLoader>
+              )}
+              {(!team || teamDetails?.snapshot) && (
+                <TeamWorkspace
+                  key={teamDetails?.snapshot?.id ?? 'no-team'}
+                  team={teamDetails?.snapshot ?? null}
+                  readOnly={teamDetails?.status !== 'ready'}
+                  apiBase={apiBase}
+                  token={token}
+                  user={user}
+                  troubleshootingMode={Boolean(user?.troubleshootingMode)}
+                  onSaveTeamName={(teamName) => saveTeamDetails('edit_team_name', { teamName })}
+                  onRefreshDetails={() => { if (token && team?.id) void fetchTeamDetails(token, team.id); }}
+                  onTeamUpdated={(notice, refreshIdentity) => {
+                    if (token) {
+                      if (refreshIdentity) {
+                        if (notice) setStatusMsg({ type: 'success', text: notice });
+                        void fetchMe(token);
+                      }
+                      if (team?.id) void fetchTeamDetails(token, team.id);
+                      void fetchMyTeam(token, 'overview');
+                    }
+                  }}
+                />
+              )}
+            </>
           )}
 
           {effectiveTab === 'accommodation' && isTabAllowedForRole(user?.role, 'accommodation') && team && token && (

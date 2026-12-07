@@ -30,7 +30,7 @@ test('a saved team change stays acknowledged if member requests cannot refresh',
   let read = 'malformed';
   const writes = [];
   await dashboard(page, 'participant', 'team', (route, path) => {
-    if (path === '/api/squad/overview') return ok(route, { team });
+    if (path === '/api/squad/overview' || path === '/api/squad/team') return ok(route, { team });
     if (path === '/api/team-join') {
       const input = route.request().postDataJSON();
       if (input.action === 'changes') {

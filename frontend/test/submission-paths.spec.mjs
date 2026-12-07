@@ -13,7 +13,7 @@ test.use({ channel: 'chrome' });
 
 for (const { path, values, absent } of cases) {
   test(`${path} displays its fields, blocks missing evidence, and reloads saved artifacts`, async ({ page }) => {
-    const team = { id: 'team', teamName: 'Test Squad', problemStatementTitle: 'Improve campus mobility', solutionMedium: path, status: 'confirmed', participants: [], captain: { isMe: true } };
+    const team = { id: 'team', teamName: 'Test Squad', problemStatementTitle: 'Improve campus mobility', solutionMedium: path, status: 'confirmed', teamEditsEnabled: true, participants: [], captain: { isMe: true } };
     const submitted = [];
     await page.addInitScript(({ user }) => {
       localStorage.setItem('vayuthon_user', JSON.stringify(user));
