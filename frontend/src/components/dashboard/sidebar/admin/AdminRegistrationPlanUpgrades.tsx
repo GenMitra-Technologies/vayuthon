@@ -1,5 +1,5 @@
 import DashboardLoader from '../../DashboardLoader';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import DashboardStatus from '../../DashboardStatus';
 import ModalPortal from '../../ModalPortal';
 
@@ -15,9 +15,27 @@ type Registration = {
   pendingUpgrade?: PendingUpgrade | null;
 };
 
+function isPendingUpgrade(value: unknown): value is PendingUpgrade {
+  if (!value || typeof value !== 'object') return false;
+  const row = value as Record<string, unknown>;
+  return typeof row.balanceDue === 'number' && Number.isFinite(row.balanceDue) && row.balanceDue > 0 &&
+    typeof row.paymentOrderId === 'string' && Boolean(row.paymentOrderId.trim());
+}
+
+function isRegistration(value: unknown): value is Registration {
+  if (!value || typeof value !== 'object') return false;
+  const row = value as Record<string, unknown>;
+  return typeof row.id === 'string' && typeof row.teamName === 'string' && typeof row.status === 'string' &&
+    (row.pendingUpgrade == null || isPendingUpgrade(row.pendingUpgrade));
+}
+
 export default function AdminRegistrationPlanUpgrades({ apiBase, token, squadId }: { apiBase: string; token: string; squadId?: string | null }) {
   const [registrations, setRegistrations] = useState<Registration[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const [hasSnapshot, setHasSnapshot] = useState(false);
+  const activeRead = useRef<AbortController | null>(null);
+  const activeWrite = useRef<AbortController | null>(null);
   const [workingId, setWorkingId] = useState<string | null>(null);
   const [paymentDetails, setPaymentDetails] = useState<(PendingUpgrade & { teamId: string; teamName: string }) | null>(null);
   const [confirmCancel, setConfirmCancel] = useState(false);
@@ -26,18 +44,54 @@ export default function AdminRegistrationPlanUpgrades({ apiBase, token, squadId 
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   const load = useCallback(async () => {
+    if (activeRead.current || activeWrite.current) return;
+    const read = new AbortController();
+    activeRead.current = read;
+    const timeout = setTimeout(() => read.abort(), 12000);
     setLoading(true);
+    setLoadError('');
     try {
-      const response = await fetch(`${apiBase}/api/admin/registrations`, { headers: { Authorization: `Bearer ${token}` } });
+      const response = await fetch(`${apiBase}/api/admin/registrations`, {
+        headers: { Authorization: `Bearer ${token}` }, cache: 'no-store', signal: read.signal,
+      });
       const data = await response.json();
-      if (!response.ok || !data.success) throw new Error(data.error || 'Could not load registrations.');
-      setRegistrations(data.teams || []);
+      if (!response.ok || data?.success !== true || !Array.isArray(data.teams) || !data.teams.every(isRegistration)) {
+        throw new Error(data?.error || 'Could not load registrations.');
+      }
+      if (activeRead.current === read) {
+        setRegistrations(data.teams);
+        setHasSnapshot(true);
+      }
     } catch (error) {
-      setMessage({ type: 'error', text: error instanceof Error ? error.message : 'Could not load registrations.' });
-    } finally { setLoading(false); }
+      if (activeRead.current === read) setLoadError(
+        error instanceof Error && !read.signal.aborted ? error.message : 'Could not load registrations.',
+      );
+    } finally {
+      clearTimeout(timeout);
+      if (activeRead.current === read) {
+        activeRead.current = null;
+        setLoading(false);
+      }
+    }
   }, [apiBase, token]);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    setRegistrations([]);
+    setHasSnapshot(false);
+    setPaymentDetails(null);
+    setMessage(null);
+    setWorkingId(null);
+    setCancelling(false);
+    void load();
+    return () => {
+      activeRead.current?.abort();
+      activeRead.current = null;
+      activeWrite.current?.abort();
+      activeWrite.current = null;
+    };
+  }, [load]);
+
+  const writesDisabled = !hasSnapshot || loading || Boolean(loadError) || workingId !== null || cancelling;
 
   function openPaymentDetails(registration: Registration, payment: PendingUpgrade) {
     setConfirmCancel(false);
@@ -59,49 +113,87 @@ export default function AdminRegistrationPlanUpgrades({ apiBase, token, squadId 
   }
 
   async function cancelUpgrade() {
-    if (!paymentDetails || cancelling) return;
+    const pending = paymentDetails;
+    if (!pending || writesDisabled || activeRead.current || activeWrite.current) return;
+    const current = registrations.find(row => row.id === pending.teamId);
+    if (current?.pendingUpgrade?.paymentOrderId !== pending.paymentOrderId) {
+      setDialogMessage({ type: 'error', text: 'This request is no longer current. Refresh registrations before cancelling.' });
+      return;
+    }
+    const write = new AbortController();
+    activeWrite.current = write;
+    const timeout = setTimeout(() => write.abort(), 12000);
     setCancelling(true);
     setDialogMessage(null);
     setMessage(null);
     try {
-      const response = await fetch(`${apiBase}/api/admin/registrations/${paymentDetails.teamId}/upgrade-meals/cancel`, {
-        method: 'POST',
+      const response = await fetch(`${apiBase}/api/admin/registrations/${encodeURIComponent(pending.teamId)}/upgrade-meals/cancel`, {
+        method: 'POST', signal: write.signal,
         headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ paymentOrderId: paymentDetails.paymentOrderId }),
+        body: JSON.stringify({ paymentOrderId: pending.paymentOrderId }),
       });
       const data = await response.json();
-      if (!response.ok || !data.success) throw new Error(data.error || 'Could not cancel the upgrade request.');
+      if (activeWrite.current !== write) return;
+      if (!response.ok || data?.success !== true) throw new Error(data?.error || 'Could not confirm cancellation.');
+      setRegistrations(rows => rows.map(row => row.id === pending.teamId &&
+        row.pendingUpgrade?.paymentOrderId === pending.paymentOrderId ? { ...row, pendingUpgrade: null } : row));
       setPaymentDetails(null);
-      setMessage({ type: 'success', text: `${paymentDetails.teamName}: upgrade request cancelled.` });
-      await load();
+      setMessage({ type: 'success', text: `${pending.teamName}: upgrade request cancelled.` });
     } catch (error) {
-      setDialogMessage({ type: 'error', text: error instanceof Error ? error.message : 'Could not cancel the upgrade request.' });
+      if (activeWrite.current === write) setDialogMessage({
+        type: 'error', text: error instanceof Error && !write.signal.aborted ? error.message : 'Could not confirm cancellation.',
+      });
     } finally {
-      setCancelling(false);
+      clearTimeout(timeout);
+      if (activeWrite.current === write) {
+        activeWrite.current = null;
+        setCancelling(false);
+        void load();
+      }
     }
   }
 
   const upgrade = async (registration: Registration) => {
-    if (workingId) return;
+    if (writesDisabled || activeRead.current || activeWrite.current || registration.pendingUpgrade) return;
+    const write = new AbortController();
+    activeWrite.current = write;
+    const timeout = setTimeout(() => write.abort(), 12000);
     setWorkingId(registration.id);
     setMessage(null);
     try {
-      const response = await fetch(`${apiBase}/api/admin/registrations/${registration.id}/upgrade-meals`, {
-        method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: '{}',
+      const response = await fetch(`${apiBase}/api/admin/registrations/${encodeURIComponent(registration.id)}/upgrade-meals`, {
+        method: 'POST', signal: write.signal,
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: '{}',
       });
       const data = await response.json();
-      if (!response.ok || !data.success) throw new Error(data.error || 'Could not prepare the upgrade.');
-      const { balanceDue, paymentOrderId }: { balanceDue: number; paymentOrderId: string | null } = data.upgrade;
-      if (balanceDue === 0) {
-        setMessage({ type: 'success', text: `${registration.teamName}: Team Pass + Meals is active; no balance was due.` });
+      if (activeWrite.current !== write) return;
+      const confirmed = data?.upgrade;
+      if (!response.ok || data?.success !== true || !confirmed ||
+        (confirmed.teamId != null && confirmed.teamId !== registration.id) ||
+        (!(confirmed.balanceDue === 0 && confirmed.paymentOrderId === null) && !isPendingUpgrade(confirmed))) {
+        throw new Error(data?.error || 'Could not confirm the upgrade.');
       }
-      await load();
-      if (balanceDue > 0 && paymentOrderId) {
-        openPaymentDetails(registration, { balanceDue, paymentOrderId });
+      if (confirmed.balanceDue === 0) {
+        setRegistrations(rows => rows.map(row => row.id === registration.id
+          ? { ...row, plan: 'team_pass_meals', pendingUpgrade: null } : row));
+        setMessage({ type: 'success', text: `${registration.teamName}: Team Pass + Meals is active; no balance was due.` });
+      } else {
+        const pending = { balanceDue: confirmed.balanceDue, paymentOrderId: confirmed.paymentOrderId };
+        setRegistrations(rows => rows.map(row => row.id === registration.id ? { ...row, pendingUpgrade: pending } : row));
+        openPaymentDetails(registration, pending);
       }
     } catch (error) {
-      setMessage({ type: 'error', text: error instanceof Error ? error.message : 'Could not prepare the upgrade.' });
-    } finally { setWorkingId(null); }
+      if (activeWrite.current === write) setMessage({
+        type: 'error', text: error instanceof Error && !write.signal.aborted ? error.message : 'Could not confirm the upgrade.',
+      });
+    } finally {
+      clearTimeout(timeout);
+      if (activeWrite.current === write) {
+        activeWrite.current = null;
+        setWorkingId(null);
+        void load();
+      }
+    }
   };
 
   const eligible = registrations.filter((registration) => registration.plan === 'team_pass' && (!squadId || registration.id === squadId));
@@ -113,8 +205,8 @@ export default function AdminRegistrationPlanUpgrades({ apiBase, token, squadId 
           <p className="dashboard-panel-copy">Upgrade a Team Pass registration to Team Pass + Meals. Meals activate after the onboarder confirms any balance due.</p>
           {squadId && <a href="#admin/upgrades">View all plan upgrades</a>}
         </div>
-        <button className="btn-builder-white" type="button" onClick={() => void load()} disabled={loading || workingId !== null}>
-          {loading ? 'Refreshing…' : 'Refresh'}
+        <button className="btn-builder-white" type="button" onClick={() => void load()} disabled={loading || workingId !== null || cancelling}>
+          {loading ? 'Refreshing…' : loadError ? 'Retry registrations' : 'Refresh'}
         </button>
       </div>
 
@@ -126,9 +218,10 @@ export default function AdminRegistrationPlanUpgrades({ apiBase, token, squadId 
         </div>
       )}
 
-      {loading ? (
+      {loadError && <p role="alert">{loadError}</p>}
+      {loading && !hasSnapshot ? (
         <DashboardLoader>Loading registrations…</DashboardLoader>
-      ) : eligible.length === 0 ? (
+      ) : !hasSnapshot || (eligible.length === 0 && loadError) ? null : eligible.length === 0 ? (
         <p className="dashboard-empty">{squadId ? 'This squad has no Team Pass upgrade available.' : 'No Team Pass registrations are available to upgrade.'}</p>
       ) : (
         <div className="plan-upgrades-list">
@@ -145,7 +238,7 @@ export default function AdminRegistrationPlanUpgrades({ apiBase, token, squadId 
                     Upgrade Requested
                   </button>
                 ) : (
-                  <button className="btn-builder-orange" type="button" disabled={workingId !== null} onClick={() => void upgrade(registration)}>
+                  <button className="btn-builder-orange" type="button" disabled={writesDisabled} onClick={() => void upgrade(registration)}>
                     {workingId === registration.id ? 'Preparing…' : 'Upgrade · collect balance'}
                   </button>
                 )}
@@ -170,12 +263,13 @@ export default function AdminRegistrationPlanUpgrades({ apiBase, token, squadId 
                 <p className="dashboard-panel-copy">Confirm cash or UPI at the onboarder desk.</p>
               </>
             )}
+            {loadError && <p role="alert">{loadError} Close the dialog and retry registrations before cancelling.</p>}
             {dialogMessage && <p role={dialogMessage.type === 'error' ? 'alert' : 'status'}>{dialogMessage.text}</p>}
             <div className="plan-upgrades-dialog-actions">
               {confirmCancel ? (
                 <>
                   <button className="btn-builder-white" type="button" disabled={cancelling} onClick={() => { setConfirmCancel(false); setDialogMessage(null); }}>Keep request</button>
-                  <button className="dashboard-danger-button" type="button" disabled={cancelling} onClick={() => void cancelUpgrade()}>
+                  <button className="dashboard-danger-button" type="button" disabled={writesDisabled} onClick={() => void cancelUpgrade()}>
                     {cancelling ? 'Cancelling…' : 'Confirm cancellation'}
                   </button>
                 </>
@@ -183,7 +277,7 @@ export default function AdminRegistrationPlanUpgrades({ apiBase, token, squadId 
                 <>
                   <button className="btn-builder-white" type="button" data-dialog-initial-focus onClick={closePaymentDetails}>Close</button>
                   <button className="btn-builder-white" type="button" onClick={() => void copyPaymentReference(paymentDetails.paymentOrderId)}>Copy reference</button>
-                  <button className="dashboard-danger-button" type="button" onClick={() => { setConfirmCancel(true); setDialogMessage(null); }}>Cancel request</button>
+                  <button className="dashboard-danger-button" type="button" disabled={writesDisabled} onClick={() => { setConfirmCancel(true); setDialogMessage(null); }}>Cancel request</button>
                 </>
               )}
             </div>
