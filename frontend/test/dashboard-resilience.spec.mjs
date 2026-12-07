@@ -57,7 +57,7 @@ test('coupon issuance keeps the draft on error and refreshes the queue after ret
       attempts += 1;
       return attempts === 1
         ? route.fulfill({ status: 503, json: { error: 'Coupon service unavailable.' } })
-        : route.fulfill({ json: { coupon } });
+        : route.fulfill({ json: { success: true, coupon } });
     }
     return route.fulfill({ json: { success: true, coupons: attempts > 1 ? [coupon] : [] } });
   });

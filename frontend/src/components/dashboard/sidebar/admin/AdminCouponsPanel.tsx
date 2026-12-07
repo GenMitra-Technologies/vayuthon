@@ -1,6 +1,6 @@
 import DashboardLoader from '../../DashboardLoader';
 import ActionDialog from '../../ActionDialog';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 
 type Coupon = {
   id: string;
@@ -14,6 +14,18 @@ type Coupon = {
   discount_coupon_redemptions?: Array<{ status: string }>;
   admin_note?: string;
 };
+
+function isCoupon(value: unknown): value is Coupon {
+  if (!value || typeof value !== 'object') return false;
+  const row = value as Record<string, unknown>;
+  return typeof row.id === 'string' && !!row.id && typeof row.code === 'string' &&
+    (row.discount_type === 'fixed' || row.discount_type === 'percent') &&
+    Number.isFinite(row.discount_value) &&
+    (row.eligibility === 'anyone' || row.eligibility === 'email') &&
+    typeof row.is_active === 'boolean' &&
+    (row.discount_coupon_redemptions == null || (Array.isArray(row.discount_coupon_redemptions) &&
+      row.discount_coupon_redemptions.every(item => item && typeof item.status === 'string')));
+}
 
 const emptyForm = {
   code: '',
@@ -31,6 +43,9 @@ export default function AdminCouponsPanel({ apiBase, token }: { apiBase: string;
   const [message, setMessage] = useState('');
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
+  const [hasSnapshot, setHasSnapshot] = useState(false);
+  const read = useRef<AbortController | null>(null);
+  const write = useRef<AbortController | null>(null);
   const [saving, setSaving] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
   const [createError, setCreateError] = useState('');
@@ -38,78 +53,130 @@ export default function AdminCouponsPanel({ apiBase, token }: { apiBase: string;
   const [form, setForm] = useState(emptyForm);
 
   const load = async () => {
+    if (read.current || write.current) return;
+    const request = new AbortController();
+    read.current = request;
+    const timeout = setTimeout(() => request.abort(), 12000);
     setLoading(true);
     setLoadError('');
     try {
-      const response = await fetch(`${apiBase}/api/admin/coupons`, { headers: { Authorization: `Bearer ${token}` } });
+      const response = await fetch(`${apiBase}/api/admin/coupons`, {
+        headers: { Authorization: `Bearer ${token}` }, signal: request.signal, cache: 'no-store',
+      });
       const data = await response.json();
-      if (!response.ok) throw new Error(data.error || 'Could not load coupons.');
-      setCoupons(data.coupons || []);
+      if (!response.ok || data?.success !== true || !Array.isArray(data.coupons) ||
+        !data.coupons.every(isCoupon)) {
+        throw new Error(data?.error || 'Could not load coupons.');
+      }
+      if (read.current !== request) return;
+      setCoupons(data.coupons);
+      setHasSnapshot(true);
     } catch (error) {
-      setLoadError(error instanceof Error ? error.message : 'Could not load coupons.');
+      if (read.current === request) {
+        setLoadError(error instanceof Error && !request.signal.aborted ? error.message : 'Could not load coupons.');
+      }
     } finally {
-      setLoading(false);
+      clearTimeout(timeout);
+      if (read.current === request) {
+        read.current = null;
+        setLoading(false);
+      }
     }
   };
 
   useEffect(() => {
+    setCoupons([]);
+    setHasSnapshot(false);
+    setSaving(false);
+    setUpdatingCouponId(null);
+    setCreateOpen(false);
+    setMessage('');
     void load();
+    return () => {
+      read.current?.abort();
+      read.current = null;
+      write.current?.abort();
+      write.current = null;
+    };
   }, [apiBase, token]);
 
+  const actionsDisabled = !hasSnapshot || loading || Boolean(loadError) || saving || Boolean(updatingCouponId);
   const update = (key: keyof typeof emptyForm, value: string) => setForm((current) => ({ ...current, [key]: value }));
 
-  const submit = async (event: React.SubmitEvent) => {
-    event.preventDefault();
-    if (saving) return;
-    setSaving(true);
-    setCreateError('');
+  const saveCoupon = async (
+    path: string, method: 'POST' | 'PATCH', body: Record<string, unknown>, existing?: Coupon,
+  ) => {
+    if (actionsDisabled || write.current || read.current) return;
+    const request = new AbortController();
+    write.current = request;
+    const timeout = setTimeout(() => request.abort(), 12000);
+    let refresh = false;
+    if (existing) setUpdatingCouponId(existing.id);
+    else { setSaving(true); setCreateError(''); }
     setMessage('');
     try {
-      const body = {
-        ...form,
-        discount_value: Number(form.discount_value),
-        max_redemptions: form.max_redemptions ? Number(form.max_redemptions) : null,
-        eligible_email: form.eligible_email || null,
-        expires_at: form.expires_at ? new Date(form.expires_at).toISOString() : null,
-      };
-      const response = await fetch(`${apiBase}/api/admin/coupons`, {
-        method: 'POST',
+      const response = await fetch(`${apiBase}/api/admin/coupons${path}`, {
+        method, signal: request.signal,
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
         body: JSON.stringify(body),
       });
       const data = await response.json();
-      if (!response.ok) throw new Error(data.error || 'Could not create coupon.');
-      setMessage(`Coupon ${data.coupon.code} created.`);
-      setForm(emptyForm);
-      setCreateOpen(false);
-      await load();
+      if (write.current !== request) return;
+      const result: unknown = data?.coupon;
+      if (!response.ok || data?.success !== true || !isCoupon(result) ||
+        (existing ? result.id !== existing.id || result.is_active !== body.is_active :
+          result.code !== String(body.code).trim().toUpperCase())) {
+        throw new Error(data?.error || 'Could not confirm the coupon change.');
+      }
+      if (existing) {
+        setCoupons(list => list.map(row => row.id === existing.id ? {
+          ...row, ...result, discount_coupon_redemptions: result.discount_coupon_redemptions ?? row.discount_coupon_redemptions,
+        } : row));
+        setMessage(`Coupon ${result.code} ${result.is_active ? 'enabled' : 'disabled'}.`);
+      } else {
+        setCoupons(list => [result, ...list.filter(row => row.id !== result.id)]);
+        setMessage(`Coupon ${result.code} created.`);
+        setForm(emptyForm);
+        setCreateOpen(false);
+      }
+      refresh = true;
     } catch (error) {
-      setCreateError(error instanceof Error ? error.message : 'Could not create coupon.');
+      if (write.current === request) {
+        const message = error instanceof Error && !request.signal.aborted ? error.message : 'Could not confirm the coupon change.';
+        if (existing) setMessage(message);
+        else setCreateError(message);
+        refresh = true;
+      }
     } finally {
-      setSaving(false);
+      clearTimeout(timeout);
+      if (write.current === request) {
+        write.current = null;
+        setSaving(false);
+        setUpdatingCouponId(null);
+        if (refresh) void load();
+      }
     }
   };
 
-  const toggle = async (coupon: Coupon) => {
-    if (updatingCouponId) return;
-    setUpdatingCouponId(coupon.id);
-    setMessage('');
-    try {
-      const response = await fetch(`${apiBase}/api/admin/coupons/${coupon.id}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ is_active: !coupon.is_active }),
-      });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error || 'Could not update coupon.');
-      setMessage(`Coupon ${coupon.code} ${coupon.is_active ? 'disabled' : 'enabled'}.`);
-      await load();
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'Could not update coupon.');
-    } finally {
-      setUpdatingCouponId(null);
+  const submit = (event: React.SubmitEvent) => {
+    event.preventDefault();
+    if (actionsDisabled) return;
+    const expiration = form.expires_at ? new Date(form.expires_at) : null;
+    if (expiration && !Number.isFinite(expiration.getTime())) {
+      setCreateError('Enter a valid expiration date.');
+      return;
     }
+    void saveCoupon('', 'POST', {
+      ...form,
+      discount_value: Number(form.discount_value),
+      max_redemptions: form.max_redemptions ? Number(form.max_redemptions) : null,
+      eligible_email: form.eligible_email || null,
+      expires_at: expiration ? expiration.toISOString() : null,
+    });
   };
+
+  const toggle = (coupon: Coupon) =>
+    saveCoupon(`/${encodeURIComponent(coupon.id)}`, 'PATCH', { is_active: !coupon.is_active }, coupon);
 
   return (
     <div className="admin-coupons-page">
@@ -170,7 +237,7 @@ export default function AdminCouponsPanel({ apiBase, token }: { apiBase: string;
 
             <div className="dashboard-form-actions">
               <button className="btn-builder-white" type="button" disabled={saving} onClick={() => setCreateOpen(false)}>Cancel</button>
-              <button className="btn-builder-orange" type="submit" disabled={saving}>
+              <button className="btn-builder-orange" type="submit" disabled={actionsDisabled}>
                 {saving ? 'Creating coupon…' : 'Create coupon'}
               </button>
             </div>
@@ -186,7 +253,7 @@ export default function AdminCouponsPanel({ apiBase, token }: { apiBase: string;
           </div>
           <div className="dashboard-form-actions">
             {!loading && !loadError && <span className="admin-coupon-count">{coupons.length} total</span>}
-            <button className="btn-builder-orange" type="button" aria-haspopup="dialog" onClick={() => { setCreateError(''); setCreateOpen(true); }}>Issue coupon</button>
+            <button className="btn-builder-orange" type="button" aria-haspopup="dialog" aria-disabled={actionsDisabled} onClick={() => { if (actionsDisabled || write.current) return; setCreateError(''); setCreateOpen(true); }}>Issue coupon</button>
           </div>
         </header>
 
@@ -197,9 +264,9 @@ export default function AdminCouponsPanel({ apiBase, token }: { apiBase: string;
             <button type="button" className="btn-builder-white" onClick={() => void load()}>Try again</button>
           </div>
         )}
-        {!loading && !loadError && (coupons.length === 0 ? (
+        {hasSnapshot && (coupons.length === 0 ? (!loading && !loadError && (
           <p className="dashboard-empty">No coupons have been issued yet.</p>
-        ) : (
+        )) : (
           <div className="admin-coupon-list">
             {coupons.map((coupon) => {
               const redeemed = coupon.discount_coupon_redemptions?.filter((item) => item.status === 'redeemed').length || 0;
@@ -226,7 +293,7 @@ export default function AdminCouponsPanel({ apiBase, token }: { apiBase: string;
                       {coupon.admin_note && <span className="admin-coupon-admin-note">{coupon.admin_note}</span>}
                     </div>
                   </div>
-                  <button className="admin-coupon-toggle" type="button" disabled={updatingCouponId !== null} onClick={() => toggle(coupon)}>
+                  <button className="admin-coupon-toggle" type="button" disabled={actionsDisabled} onClick={() => toggle(coupon)}>
                     {updatingCouponId === coupon.id ? 'Updating…' : coupon.is_active ? 'Disable coupon' : 'Enable coupon'}
                   </button>
                 </article>
