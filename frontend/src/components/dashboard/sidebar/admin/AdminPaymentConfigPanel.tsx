@@ -17,6 +17,8 @@ export default function AdminPaymentConfigPanel({ apiBase, token, section }: { a
   const surchargeModeId = useId();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [loadError, setLoadError] = useState('');
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [publicCheckoutEnabled, setPublicCheckoutEnabled] = useState(false);
   const [publicGateways, setPublicGateways] = useState<Gateway[]>([]);
@@ -32,12 +34,18 @@ export default function AdminPaymentConfigPanel({ apiBase, token, section }: { a
   const [visitorMode, setVisitorMode] = useState<VisitorMode>('both');
 
   useEffect(() => {
+    const controller = new AbortController();
+    setLoading(true);
+    setLoadError('');
     const load = async () => {
       try {
-        const response = await fetch(`${apiBase}/api/admin/config`, { headers: { Authorization: `Bearer ${token}` } });
+        const response = await fetch(`${apiBase}/api/admin/config`, { headers: { Authorization: `Bearer ${token}` }, signal: controller.signal });
         const data = await response.json();
-        if (!response.ok || !data.success) throw new Error(data.error || 'Unable to load payment settings.');
-        const config = data.config || {};
+        if (!response.ok || !data?.success || !data.config || typeof data.config !== 'object' || Array.isArray(data.config)) {
+          throw new Error(data?.error || 'Unable to load payment settings.');
+        }
+        if (controller.signal.aborted) return;
+        const config = data.config;
         setPublicCheckoutEnabled(Boolean(config.public_checkout_enabled));
         setPublicGateways(Array.isArray(config.enabled_payment_gateways)
           ? config.enabled_payment_gateways.filter((gateway: unknown): gateway is Gateway => gateway === 'razorpay' || gateway === 'cashfree')
@@ -52,13 +60,20 @@ export default function AdminPaymentConfigPanel({ apiBase, token, section }: { a
         setVisitorPaymentRequired(Boolean(config.visitor_payment_required));
         setVisitorFee(Number(config.visitor_fee || 0));
         if (['cash', 'upi', 'both'].includes(config.visitor_payment_mode)) setVisitorMode(config.visitor_payment_mode);
-      } catch (error: any) { setMessage({ type: 'error', text: error.message || 'Unable to load payment settings.' }); } finally { setLoading(false); }
+      } catch (error: any) {
+        if (!controller.signal.aborted) setLoadError(error.message || 'Unable to load payment settings.');
+      } finally {
+        if (!controller.signal.aborted) setLoading(false);
+      }
     };
-    load();
-  }, [apiBase, token]);
+    void load();
+    return () => controller.abort();
+  }, [apiBase, token, loadAttempt]);
 
   const save = async (event: React.SubmitEvent) => {
-    event.preventDefault(); setMessage(null);
+    event.preventDefault();
+    if (loading || loadError || saving) return;
+    setMessage(null);
     if (section === 'visitors' && (!Number.isFinite(visitorFee) || visitorFee < 0)) { setMessage({ type: 'error', text: 'Fees must be valid, non-negative amounts.' }); return; }
     if (section === 'portal' && publicCheckoutEnabled && publicGateways.length === 0) { setMessage({ type: 'error', text: 'Select Razorpay or Cashfree before enabling public checkout.' }); return; }
     setSaving(true);
@@ -91,6 +106,11 @@ export default function AdminPaymentConfigPanel({ apiBase, token, section }: { a
   };
 
   if (loading) return <DashboardLoader>Loading payment settings…</DashboardLoader>;
+  if (loadError) return <section className="dashboard-panel">
+    <h2 className="dashboard-panel-title">Payment settings unavailable</h2>
+    <p className="dashboard-panel-copy" role="alert">{loadError}</p>
+    <button type="button" className="btn-builder-orange" onClick={() => { setLoading(true); setLoadAttempt(value => value + 1); }}>Retry payment settings</button>
+  </section>;
   const card: React.CSSProperties = { background: '#FFFFFF', border: '1px solid #CBD5E1', borderRadius: 12, padding: 18, boxShadow: '3px 3px 0 #0B0F19' };
   const toggleGateway = (gateway: Gateway) => setPublicGateways((current) => current.includes(gateway) ? current.filter((item) => item !== gateway) : [...current, gateway]);
   return <form onSubmit={save} style={{ display: 'grid', gap: 16 }}>
