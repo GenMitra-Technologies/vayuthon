@@ -41,6 +41,8 @@ function isRedemptionStats(value: unknown): value is RedemptionStats {
       typeof row.redeemed_at === 'string' && Number.isFinite(Date.parse(row.redeemed_at)));
 }
 
+const normalizePerkKey = (key: string) => key.trim().toLowerCase().replace(/\s+/g, '_');
+
 const AVAILABLE_PLANS = [
   { id: 'team_pass', name: 'Team Pass', price: '₹499 / squad', badge: 'PRIMARY PLAN', desc: 'Flat registration for 1–5 builders' },
   { id: 'team_pass_meals', name: 'Team Pass + Meals', price: '₹1199', badge: 'MEAL PASS', desc: 'Special catered meal pass' },
@@ -204,15 +206,23 @@ export default function AdminRedemptionsPanel({ apiBase, token }: AdminRedemptio
     e.preventDefault();
     if (!configReady || savingConfig || !newKey.trim() || !newLabel.trim()) return;
 
-    const plans = newEligiblePlans.length > 0 ? newEligiblePlans : ['team_pass'];
+    if (newEligiblePlans.length === 0) {
+      setMsg({ type: 'error', text: 'Select at least one registration plan for this perk.' });
+      return;
+    }
+    const key = normalizePerkKey(newKey);
+    if (items.some(item => normalizePerkKey(item.key) === key)) {
+      setMsg({ type: 'error', text: 'That perk key already exists. Choose a different key.' });
+      return;
+    }
     const newItem: RedemptionItemConfig = {
-      key: newKey.trim().toLowerCase().replace(/\s+/g, '_'),
+      key,
       label: newLabel.trim(),
       category: newCategory,
       maxCount: Number(newMaxAllowed) || 1,
       maxAllowed: Number(newMaxAllowed) || 1,
       stationName: newStationName.trim() || 'Distribution Counter',
-      eligiblePlans: plans,
+      eligiblePlans: newEligiblePlans,
       isActive: true,
     };
 
