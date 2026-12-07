@@ -1108,16 +1108,17 @@ export class JudgingService {
     let evaluations: any[] = [];
 
     if (this.connection.isLive && this.connection.client) {
-      const { data: userProfile } = await this.connection.client
+      const { data: userProfile, error: profileError } = await this.connection.client
         .from('profiles')
         .select('role, email')
         .eq('id', requestingUserId)
         .maybeSingle();
 
+      if (profileError) throw new Error('Unable to verify squad feedback access.');
       if (userProfile?.role === 'admin' || userProfile?.role === 'super_admin') {
         isAuthorized = true;
       } else {
-        const { data: team } = await this.connection.client
+        const { data: team, error: teamError } = await this.connection.client
           .from('teams')
           .select(`
             captain_user_id, captain_email,
@@ -1125,6 +1126,7 @@ export class JudgingService {
           `)
           .eq('id', teamId)
           .maybeSingle();
+        if (teamError) throw new Error('Unable to verify squad feedback access.');
 
         if (
           team?.captain_user_id === requestingUserId ||
@@ -1139,12 +1141,13 @@ export class JudgingService {
         throw new Error('Access denied: You can only view feedback for your own squad.');
       }
 
-      const { data: evData } = await this.connection.client
+      const { data: evData, error: evaluationsError } = await this.connection.client
         .from('evaluations')
         .select('id, round_id, total_score, score_innovation, score_feasibility, score_presentation, score_impact, feedback_strengths, feedback_improvements, feedback_next_steps, public_feedback, created_at')
         .eq('team_id', teamId)
         .eq('status', 'submitted');
-      evaluations = evData || [];
+      if (evaluationsError || !Array.isArray(evData)) throw new Error('Unable to load squad feedback.');
+      evaluations = evData;
     } else {
       const userProfile = mockStorage.profiles.find((p: any) => p.id === requestingUserId) as any;
       if (userProfile?.role === 'admin' || userProfile?.role === 'super_admin') {
@@ -1213,21 +1216,23 @@ export class JudgingService {
     let votes: any[] = [];
 
     if (this.connection.client) {
-      const { data } = await this.connection.client
+      const { data, error: sessionError } = await this.connection.client
         .from('jury_deliberations')
         .select('*')
         .eq('edition_slug', editionSlug).eq('round_id', finalRound.id)
         .order('created_at', { ascending: false })
         .limit(1)
         .maybeSingle();
+      if (sessionError) throw new Error('Unable to load jury deliberation.');
       session = data;
 
       if (session && !summaryForJudgeId) {
-        const { data: vData } = await this.connection.client
+        const { data: vData, error: voteError } = await this.connection.client
           .from('jury_deliberation_votes')
           .select('*, profiles:judge_id(full_name)')
           .eq('deliberation_id', session.id);
-        votes = vData || [];
+        if (voteError || !Array.isArray(vData)) throw new Error('Unable to load jury deliberation votes.');
+        votes = vData;
       }
     } else {
       session = [...(mockStorage.juryDeliberations as any[])]
