@@ -211,7 +211,7 @@ export function SquadAccommodation({ apiBase, token }: Props) {
     counts: validBoys && validGirls && boysCount + girlsCount !== memberIds.length
       ? `Room counts must add up to the number of selected members (${memberIds.length}).` : '',
     date: checkInDate === accommodationCheckInDate ? '' : 'Select the check-in date.',
-    arrival: !arrivalWindow || isAccommodationArrivalWindow(arrivalWindow) ? '' : 'Select an available arrival time window.',
+    arrival: !arrivalWindow || arrivalWindow === 'after_18' ? '' : 'Select the after 6 PM arrival window.',
     needs: needs.trim().length <= 500 ? '' : 'Keep accessibility or rooming needs to 500 characters or fewer.',
   };
   const reviewErrors = Object.values(fieldErrors).filter(Boolean);
@@ -381,7 +381,7 @@ export function SquadAccommodation({ apiBase, token }: Props) {
                 <span>Expected arrival time (IST) <em>Optional</em></span>
                 <select className="dashboard-control" value={arrivalWindow} aria-invalid={reviewAttempted && Boolean(fieldErrors.arrival)} onChange={(event) => setArrivalWindow(event.target.value)}>
                   <option value="">Select a time window</option>
-                  {Object.entries(accommodationArrivalWindows).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                  <option value="after_18">{accommodationArrivalWindows.after_18}</option>
                 </select>
               </label>
               <label className="dashboard-field dashboard-field-wide">
