@@ -57,6 +57,7 @@ export default function SquadPresentationView({
 
   // Published results state
   const [publishedResults, setPublishedResults] = useState<any[] | null>(null);
+  const [activeError, setActiveError] = useState(false);
   const [resultsError, setResultsError] = useState(false);
   const [resultsLoading, setResultsLoading] = useState(false);
   const resultsRead = useRef<AbortController | null>(null);
@@ -74,42 +75,44 @@ export default function SquadPresentationView({
       const res = await fetch(`${apiBase}/api/squad/presentation/active`, {
         headers: { Authorization: `Bearer ${authToken}` },
       });
-      if (res.ok) {
-        const data = await res.json();
-        if (request !== activeRequest.current) return;
-        const nextPresenter = data.enabled ? data.presenting?.id || null : null;
-        if (nextPresenter !== activePresenter.current) {
-          activePresenter.current = nextPresenter;
-          setMsg((current) => current?.type === 'success' ? null : current);
-          setScores(nextPresenter ? data.myRanking?.scores || {} : {});
-          setFeedback(nextPresenter ? data.myRanking?.feedback || '' : '');
-        }
-        setEnabled(Boolean(data.enabled));
-        setPublished(Boolean(data.published));
-        setIsSelf(Boolean(data.isSelf));
-        setPresenting(data.presenting || null);
-
-        const cfg = data.config || {};
-        const max = cfg.scale_max || cfg.scaleMax || 10;
-        const min = cfg.scale_min || cfg.scaleMin || 1;
-        const normalizedConfig: PresentationConfig = {
-          mode: cfg.mode === 'multiple' ? 'multiple' : 'single',
-          scaleMin: min,
-          scaleMax: max,
-          allowFeedback: cfg.allow_feedback !== false && cfg.allowFeedback !== false,
-          criteria: Array.isArray(cfg.criteria) && cfg.criteria.length > 0
-            ? cfg.criteria
-            : [{ key: 'overall', label: 'Overall Project Rating', max }],
-        };
-        setConfig(normalizedConfig);
-
-        setMyRanking(data.myRanking || null);
-
+      if (!res.ok) throw new Error();
+      const data = await res.json();
+      if (data?.success !== true || typeof data.enabled !== 'boolean') throw new Error();
+      if (request !== activeRequest.current) return;
+      setActiveError(false);
+      setLoading(false);
+      const nextPresenter = data.enabled ? data.presenting?.id || null : null;
+      if (nextPresenter !== activePresenter.current) {
+        activePresenter.current = nextPresenter;
+        setMsg((current) => current?.type === 'success' ? null : current);
+        setScores(nextPresenter ? data.myRanking?.scores || {} : {});
+        setFeedback(nextPresenter ? data.myRanking?.feedback || '' : '');
       }
-    } catch (e: any) {
-      if (!quiet) setMsg({ type: 'error', text: e.message || 'Error checking live presentation.' });
-    } finally {
-      if (!quiet) setLoading(false);
+      setEnabled(Boolean(data.enabled));
+      setPublished(Boolean(data.published));
+      setIsSelf(Boolean(data.isSelf));
+      setPresenting(data.presenting || null);
+
+      const cfg = data.config || {};
+      const max = cfg.scale_max || cfg.scaleMax || 10;
+      const min = cfg.scale_min || cfg.scaleMin || 1;
+      const normalizedConfig: PresentationConfig = {
+        mode: cfg.mode === 'multiple' ? 'multiple' : 'single',
+        scaleMin: min,
+        scaleMax: max,
+        allowFeedback: cfg.allow_feedback !== false && cfg.allowFeedback !== false,
+        criteria: Array.isArray(cfg.criteria) && cfg.criteria.length > 0
+          ? cfg.criteria
+          : [{ key: 'overall', label: 'Overall Project Rating', max }],
+      };
+      setConfig(normalizedConfig);
+
+      setMyRanking(data.myRanking || null);
+    } catch {
+      if (request === activeRequest.current) {
+        setActiveError(true);
+        setLoading(false);
+      }
     }
   };
 
@@ -179,7 +182,7 @@ export default function SquadPresentationView({
   const handleSubmitBallot = async (e: React.SubmitEvent) => {
     e.preventDefault();
     const presentingTeamId = presenting?.id;
-    if (!presentingTeamId || submitting || presentingTeamId !== activePresenter.current) return;
+    if (activeError || !presentingTeamId || submitting || presentingTeamId !== activePresenter.current) return;
     setSubmitting(true);
     setMsg(null);
     const authToken = getAuthToken();
@@ -276,9 +279,9 @@ export default function SquadPresentationView({
           fontWeight: 700,
           padding: '4px 10px',
           borderRadius: '6px',
-          background: enabled && presenting ? '#ECFDF5' : '#F1F5F9',
-          border: `1px solid ${enabled && presenting ? '#A7F3D0' : '#CBD5E1'}`,
-          color: enabled && presenting ? '#065F46' : '#64748B',
+          background: !activeError && enabled && presenting ? '#ECFDF5' : '#F1F5F9',
+          border: `1px solid ${!activeError && enabled && presenting ? '#A7F3D0' : '#CBD5E1'}`,
+          color: !activeError && enabled && presenting ? '#065F46' : '#64748B',
           display: 'inline-flex',
           alignItems: 'center',
           gap: '6px',
@@ -287,11 +290,18 @@ export default function SquadPresentationView({
             width: '7px',
             height: '7px',
             borderRadius: '50%',
-            background: enabled && presenting ? '#10B981' : '#94A3B8',
+            background: !activeError && enabled && presenting ? '#10B981' : '#94A3B8',
           }}></span>
-          {enabled && presenting ? 'STAGE IN PROGRESS' : 'STAGE STANDBY'}
+          {activeError ? 'STAGE STATUS UNAVAILABLE' : enabled && presenting ? 'STAGE IN PROGRESS' : 'STAGE STANDBY'}
         </span>
       </div>
+
+      {activeError && (
+        <div role="alert">
+          Unable to verify the live presentation or your saved ballot. Your draft is kept.
+          {' '}<button type="button" onClick={() => void fetchActivePresentation(true)}>Retry live presentation</button>
+        </div>
+      )}
 
       {msg && (
         <div style={{
@@ -309,7 +319,7 @@ export default function SquadPresentationView({
       )}
 
       {/* STATE 1: User's own squad is presenting */}
-      {enabled && presenting && isSelf && (
+      {!activeError && enabled && presenting && isSelf && (
         <div style={{
           background: '#FFFFFF',
           border: '1.5px solid #FF5500',
@@ -366,7 +376,7 @@ export default function SquadPresentationView({
       )}
 
       {/* STATE 2: Another squad is presenting (Interactive Voting) */}
-      {enabled && presenting && !isSelf && (
+      {!activeError && enabled && presenting && !isSelf && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
           {/* Presenting Project Showcase Card */}
           <div style={{
@@ -694,7 +704,7 @@ export default function SquadPresentationView({
       )}
 
       {/* STATE 3: No squad currently on stage */}
-      {(!enabled || !presenting) && (
+      {!activeError && (!enabled || !presenting) && (
         <div style={{
           background: '#FFFFFF',
           border: '1px solid #CBD5E1',

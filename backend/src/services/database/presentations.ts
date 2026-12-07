@@ -60,11 +60,12 @@ export class PresentationsService {
     let presentingSubmission: any = null;
 
     if (this.connection.isLive && this.connection.client) {
-      const { data: teamData } = await this.connection.client
+      const { data: teamData, error: teamError } = await this.connection.client
         .from('teams')
         .select('id, team_name, problem_statement_title, solution_medium, submissions(*)')
         .eq('id', presentingTeamId)
         .maybeSingle();
+      if (teamError) throw new Error('Unable to load the active presentation.');
       if (teamData) {
         presentingTeam = teamData;
         presentingSubmission = teamData.submissions?.[0] || null;
@@ -76,12 +77,13 @@ export class PresentationsService {
 
     let myRanking: any = null;
     if (!scopedTeamId && this.connection.isLive && this.connection.client) {
-      const { data: rankData } = await this.connection.client
+      const { data: rankData, error: rankError } = await this.connection.client
         .from('squad_presentation_rankings')
         .select('scores, total_score, feedback')
         .eq('presenting_team_id', presentingTeamId)
         .eq('ranking_user_id', userId)
         .maybeSingle();
+      if (rankError) throw new Error('Unable to verify your saved ballot.');
       if (rankData) {
         myRanking = {
           scores: rankData.scores,
