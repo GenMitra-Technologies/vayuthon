@@ -1,5 +1,5 @@
 import DashboardLoader from '../DashboardLoader';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import DashboardStatus from '../DashboardStatus';
 import DashboardTable from '../DashboardTable';
 
@@ -26,8 +26,10 @@ interface Summary {
   totalCollected: number;
 }
 
-const emptySummary: Summary = { totalVisitors: 0, paidVisitors: 0, cashAmount: 0, upiAmount: 0, totalCollected: 0 };
-const money = (amount: number) => `₹${Number(amount || 0).toLocaleString('en-IN')}`;
+const summaryFields: Array<keyof Summary> = ['totalVisitors', 'paidVisitors', 'cashAmount', 'upiAmount', 'totalCollected'];
+const validSummary = (value: Summary | null | undefined): value is Summary =>
+  Boolean(value && summaryFields.every(key => Number.isFinite(value[key]) && value[key] >= 0));
+const money = (amount: number) => `₹${amount.toLocaleString('en-IN')}`;
 
 export function VisitorReport({ apiBase, token, endpoint, view, admin = false }: {
   apiBase: string;
@@ -37,28 +39,51 @@ export function VisitorReport({ apiBase, token, endpoint, view, admin = false }:
   admin?: boolean;
 }) {
   const [visitors, setVisitors] = useState<Visitor[]>([]);
-  const [summary, setSummary] = useState<Summary>(emptySummary);
+  const [summary, setSummary] = useState<Summary | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const collections = view === 'collections';
+  const activeRead = useRef<AbortController | null>(null);
 
   const load = useCallback(async () => {
+    activeRead.current?.abort();
+    const controller = new AbortController();
+    activeRead.current = controller;
     setLoading(true);
     setError('');
+    const timeout = window.setTimeout(() => controller.abort(), 8000);
     try {
-      const response = await fetch(`${apiBase}${endpoint}`, { headers: { Authorization: `Bearer ${token}` } });
+      if (!token) throw new Error('Sign in again to load visitor records.');
+      const response = await fetch(`${apiBase}${endpoint}`, {
+        headers: { Authorization: `Bearer ${token}` },
+        signal: controller.signal,
+      });
       const data = await response.json();
-      if (!response.ok || !data.success) throw new Error(data.error || 'Unable to load visitor records.');
-      setVisitors(data.visitors || []);
-      setSummary(data.summary || emptySummary);
+      if (!response.ok || data?.success !== true) throw new Error(data?.error || 'Unable to load visitor records.');
+      if (collections && !validSummary(data.summary)) throw new Error('Visitor collection totals are incomplete. Try again to refresh.');
+      if (!collections && !Array.isArray(data.visitors)) throw new Error('The visitor register is incomplete. Try again to refresh.');
+      if (activeRead.current === controller) {
+        setVisitors(Array.isArray(data.visitors) ? data.visitors : []);
+        setSummary(validSummary(data.summary) ? data.summary : null);
+      }
     } catch (error) {
-      setError(error instanceof Error ? error.message : 'Unable to load visitor records.');
+      if (activeRead.current === controller) {
+        setError(controller.signal.aborted ? 'Visitor records took too long to load.'
+          : error instanceof Error ? error.message : 'Unable to load visitor records.');
+      }
     } finally {
-      setLoading(false);
+      window.clearTimeout(timeout);
+      if (activeRead.current === controller) {
+        activeRead.current = null;
+        setLoading(false);
+      }
     }
-  }, [apiBase, endpoint, token]);
+  }, [apiBase, endpoint, token, collections]);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    void load();
+    return () => { activeRead.current?.abort(); activeRead.current = null; };
+  }, [load]);
 
   return (
     <section className="dashboard-panel visitor-report">
@@ -76,7 +101,7 @@ export function VisitorReport({ apiBase, token, endpoint, view, admin = false }:
       </div>
       {loading && <DashboardLoader>Loading visitor records…</DashboardLoader>}
       {error && <p className="visitor-error" role="alert">{error}</p>}
-      {!loading && !error && (collections ? (
+      {!loading && !error && (collections ? (summary &&
         <div className="visitor-stat-grid">
           <article><span>Total visitors</span><strong>{summary.totalVisitors}</strong><small>{summary.paidVisitors} paid admissions</small></article>
           <article><span>Cash collected</span><strong>{money(summary.cashAmount)}</strong><small>Physical cash at desk</small></article>
@@ -108,9 +133,9 @@ export function VisitorReport({ apiBase, token, endpoint, view, admin = false }:
                   {visitor.paymentStatus === 'paid' ? (
                     <>
                       <DashboardStatus tone="success">Paid</DashboardStatus>
-                      <small>{money(visitor.fee)}{visitor.paymentMethod ? ` · ${visitor.paymentMethod.toUpperCase()}` : ''}</small>
+                      <small>{Number.isFinite(visitor.fee) ? money(visitor.fee) : 'Amount unavailable'}{visitor.paymentMethod ? ` · ${visitor.paymentMethod.toUpperCase()}` : ''}</small>
                     </>
-                  ) : <DashboardStatus>No fee required</DashboardStatus>}
+                  ) : <DashboardStatus>{visitor.paymentStatus === 'not_required' ? 'No fee required' : 'Payment status unavailable'}</DashboardStatus>}
                 </td>
                 <td>{visitor.paymentReference || '—'}</td>
                 <td>{new Date(visitor.checkedInAt).toLocaleString()}</td>

@@ -38,6 +38,8 @@ export default function MentorDesk({ teams, userId, activeView, onViewChange }: 
   const [ticketsLoaded, setTicketsLoaded] = useState(false);
   const [loadError, setLoadError] = useState('');
   const [ticketError, setTicketError] = useState('');
+  const [ticketNotice, setTicketNotice] = useState('');
+  const updating = useRef(false);
   const [updatingTicket, setUpdatingTicket] = useState<string | null>(null);
   const [ticketFilter, setTicketFilter] = useState<string>('all');
   const [resolvingTicketId, setResolvingTicketId] = useState<string | null>(null);
@@ -48,10 +50,13 @@ export default function MentorDesk({ teams, userId, activeView, onViewChange }: 
 
   const loadTickets = async () => {
     const refresh = ++ticketRefresh.current;
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => controller.abort(), 8000);
     try {
       const response = await fetch(`${apiBase}/api/mentor/tickets`, {
         headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}) },
         cache: 'no-store',
+        signal: controller.signal,
       });
       const data = await response.json();
       if (!response.ok || !data.success || !Array.isArray(data.tickets)) throw new Error();
@@ -62,6 +67,8 @@ export default function MentorDesk({ teams, userId, activeView, onViewChange }: 
     } catch {
       if (refresh !== ticketRefresh.current) return;
       setLoadError('Could not refresh help requests. The queue will retry automatically.');
+    } finally {
+      window.clearTimeout(timeout);
     }
   };
 
@@ -76,7 +83,10 @@ export default function MentorDesk({ teams, userId, activeView, onViewChange }: 
   }, [apiBase, token, activeTab]);
 
   const updateTicket = async (ticketId: string, action: 'claim' | 'resolve' | 'release') => {
+    if (updating.current) return;
+    updating.current = true;
     setTicketError('');
+    setTicketNotice('');
     setUpdatingTicket(ticketId);
     try {
       const response = await fetch(`${apiBase}/api/mentor/tickets/${ticketId}/${action}`, {
@@ -88,11 +98,12 @@ export default function MentorDesk({ teams, userId, activeView, onViewChange }: 
         body: action === 'resolve' ? JSON.stringify({ resolutionNotes }) : undefined,
       });
       const data = await response.json();
-      if (!response.ok || !data.success) throw new Error(data.error || 'Could not update the request.');
+      if (!response.ok || !data?.success || data.ticket?.id !== ticketId) throw new Error(data?.error || 'Could not verify the request update.');
       ticketRefresh.current++;
       setTickets((current) => current.map((ticket) => ticket.id === ticketId
         ? { ...ticket, ...data.ticket, claimed_by_name: action === 'release' ? null : ticket.claimed_by_name }
         : ticket));
+      setTicketNotice(action === 'resolve' ? 'Request resolved.' : action === 'claim' ? 'Request claimed.' : 'Request returned to the queue.');
       if (action === 'resolve') {
         setResolvingTicketId(null);
         setResolutionNotes('');
@@ -101,6 +112,7 @@ export default function MentorDesk({ teams, userId, activeView, onViewChange }: 
       setTicketError(error instanceof Error ? error.message : 'Could not update the request.');
     } finally {
       await loadTickets();
+      updating.current = false;
       setUpdatingTicket(null);
     }
   };
@@ -254,7 +266,11 @@ export default function MentorDesk({ teams, userId, activeView, onViewChange }: 
           </div>
 
           {/* Tickets Cards */}
-          {loadError && <p role="alert">{loadError}</p>}
+          {ticketNotice && <p role="status">{ticketNotice}</p>}
+          {loadError && <>
+            <p role="alert">{loadError}</p>
+            <button type="button" className="btn-builder-white" disabled={updatingTicket !== null} onClick={() => void loadTickets()}>Retry help requests</button>
+          </>}
           {ticketError && <p role="alert">{ticketError}</p>}
           <label>
             <input type="checkbox" checked={showResolved} onChange={(event) => setShowResolved(event.target.checked)} />
@@ -404,6 +420,8 @@ export default function MentorDesk({ teams, userId, activeView, onViewChange }: 
                       </label>
                       <textarea
                         value={resolutionNotes}
+                        disabled={updatingTicket !== null}
+                        maxLength={1000}
                         onChange={(e) => setResolutionNotes(e.target.value)}
                         placeholder="Detail the technical fix or guidance delivered to the squad..."
                         rows={2}
@@ -420,6 +438,7 @@ export default function MentorDesk({ teams, userId, activeView, onViewChange }: 
                         </button>
                         <button
                           type="button"
+                          disabled={updatingTicket !== null}
                           onClick={() => setResolvingTicketId(null)}
                           style={{ padding: '6px 14px', background: '#E2E8F0', color: '#475569', border: 'none', borderRadius: '6px', fontSize: '12px', cursor: 'pointer' }}
                         >
