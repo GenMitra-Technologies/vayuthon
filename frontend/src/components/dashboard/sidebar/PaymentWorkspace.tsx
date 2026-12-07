@@ -6,7 +6,13 @@ import type { TeamData } from '../types';
 import { getCashfreeMode, loadCashfreeCheckout } from '../../../utils/cashfree';
 import { openRazorpayCheckout } from '../../../utils/razorpay';
 
-export default function PaymentWorkspace({ team, apiBase, onPaymentUpdated }: { team: TeamData | null; apiBase: string; onPaymentUpdated?: () => Promise<'confirmed' | 'pending'> }) {
+export default function PaymentWorkspace({ team, apiBase, loadFailed = false, onRetryLoad, onPaymentUpdated }: {
+  team: TeamData | null;
+  apiBase: string;
+  loadFailed?: boolean;
+  onRetryLoad?: () => void;
+  onPaymentUpdated?: () => Promise<'confirmed' | 'pending'>;
+}) {
   const [qr, setQr] = useState('');
   const [receipts, setReceipts] = useState<PaymentReceiptData[]>([]);
   const [receiptIndex, setReceiptIndex] = useState(0);
@@ -19,7 +25,16 @@ export default function PaymentWorkspace({ team, apiBase, onPaymentUpdated }: { 
   const [message, setMessage] = useState<{ type: 'success' | 'error' | 'info'; text: string } | null>(null);
   useEffect(() => { if (team?.id) QRCode.toDataURL(`team:${team.id}`, { width: 180, margin: 1 }).then(setQr).catch(() => setQr('')); }, [team?.id]);
   if (!team) return <div className="dashboard-panel dashboard-workspace-panel"><h2 className="dashboard-panel-title">No payment record</h2><p className="dashboard-panel-copy">Payment details are available after a squad is registered.</p></div>;
-  if (!('payment' in team)) return <DashboardLoader>Loading payment status…</DashboardLoader>;
+  if (!('payment' in team)) {
+    if (loadFailed) return (
+      <section className="dashboard-panel dashboard-workspace-panel">
+        <h2 className="dashboard-panel-title">Couldn’t load payment status</h2>
+        <p role="alert">Retry the status check before attempting another payment.</p>
+        <button type="button" className="btn-builder-orange" onClick={onRetryLoad}>Retry loading payment status</button>
+      </section>
+    );
+    return <DashboardLoader>Loading payment status…</DashboardLoader>;
+  }
   const deferredBalance = Math.max(0, Number(team.originalPrice || 0) - Number(team.couponDiscount || 0) - Number(team.amountPaid || 0));
   const isDeferredPayment = !team.payment && team.status === 'pending_payment' && deferredBalance > 0;
   const payment = team.payment ?? (isDeferredPayment ? {
@@ -65,8 +80,10 @@ export default function PaymentWorkspace({ team, apiBase, onPaymentUpdated }: { 
       // Reuse the server reconciliation performed by Continue payment: it
       // checks Cashfree directly and records a completed payment before the
       // dashboard reloads the squad state. Do not open checkout from this
-      // status-only action.
-      if (payment?.orderId && ['created', 'processing'].includes(payment.status)) {
+      // status-only action. On-site collections are recorded by staff and
+      // have no gateway order to reconcile.
+      if (payment?.orderId && ['cashfree', 'razorpay'].includes(payment.provider)
+          && ['created', 'processing'].includes(payment.status)) {
         const token = localStorage.getItem('vayuthon_token');
         if (!token) throw new Error('Your session has expired. Please sign in again.');
         const response = await fetch(`${apiBase}/api/squad/payment/retry`, {
