@@ -1,6 +1,7 @@
 import DashboardLoader from '../../DashboardLoader';
 import AdminProjectReports from './AdminProjectReports';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { parseIstDateTimeLocal, toIstDateTimeLocal } from './ist-date-time';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 type SubmissionRow = {
   id: string;
@@ -32,18 +33,8 @@ type SubmissionRow = {
 
 type SubmissionFilter = 'all' | 'submitted' | 'missing';
 
-function toIstDateTimeLocal(value?: string | null) {
-  if (!value) return '';
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return '';
-  const parts = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
-  }).formatToParts(date).reduce<Record<string, string>>((acc, part) => {
-    if (part.type !== 'literal') acc[part.type] = part.value;
-    return acc;
-  }, {});
-  return `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}`;
-}
+const isSavedInstant = (value: unknown): value is string | null =>
+  value === null || (typeof value === 'string' && Number.isFinite(Date.parse(value)));
 
 function formatIst(value?: string | null) {
   if (!value) return 'Not set';
@@ -74,31 +65,74 @@ export default function AdminSubmissionReviewPanel({ apiBase, token, selectedTab
   const [filter, setFilter] = useState<SubmissionFilter>('all');
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
+  const [readError, setReadError] = useState(false);
+  const [hasSnapshot, setHasSnapshot] = useState(false);
+  const read = useRef<AbortController | null>(null);
+  const write = useRef<AbortController | null>(null);
+  const phaseOneDirty = useRef(false);
+  const phaseTwoDirty = useRef(false);
   const [savingDeadline, setSavingDeadline] = useState(false);
   const [savingDocumentationWindow, setSavingDocumentationWindow] = useState(false);
   const [notice, setNotice] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   const load = useCallback(async () => {
+    if (read.current || write.current) return;
+    const request = new AbortController();
+    read.current = request;
+    const timeout = setTimeout(() => request.abort(), 12000);
     setLoading(true);
+    setReadError(false);
     try {
-      const response = await fetch(`${apiBase}/api/admin/submissions`, { headers: { Authorization: `Bearer ${token}` }, cache: 'no-store' });
+      const response = await fetch(`${apiBase}/api/admin/submissions`, {
+        headers: { Authorization: `Bearer ${token}` }, cache: 'no-store', signal: request.signal,
+      });
       const data = await response.json();
-      if (!response.ok || !data.success) throw new Error(data.error || 'Could not load submissions.');
-      setSquads(Array.isArray(data.squads) ? data.squads : []);
-      setSavedStartAt(data.submissionStartAt || null);
-      setSavedDeadline(data.submissionDeadline || null);
-      setStartAt(toIstDateTimeLocal(data.submissionStartAt));
-      setDeadline(toIstDateTimeLocal(data.submissionDeadline));
-      setSavedDocumentationStartAt(data.documentationSubmissionStartAt || null);
-      setSavedDocumentationDeadline(data.documentationSubmissionDeadline || null);
-      setDocumentationStartAt(toIstDateTimeLocal(data.documentationSubmissionStartAt));
-      setDocumentationDeadline(toIstDateTimeLocal(data.documentationSubmissionDeadline));
-    } catch (error: any) {
-      setNotice({ type: 'error', text: error.message || 'Could not load submissions.' });
-    } finally { setLoading(false); }
+      if (!response.ok || data?.success !== true || !Array.isArray(data.squads) ||
+        ![data.submissionStartAt, data.submissionDeadline, data.documentationSubmissionStartAt,
+          data.documentationSubmissionDeadline].every(isSavedInstant)) throw new Error('Unavailable');
+      if (read.current !== request) return;
+      setSquads(data.squads);
+      setSavedStartAt(data.submissionStartAt);
+      setSavedDeadline(data.submissionDeadline);
+      setSavedDocumentationStartAt(data.documentationSubmissionStartAt);
+      setSavedDocumentationDeadline(data.documentationSubmissionDeadline);
+      if (!phaseTwoDirty.current) {
+        setStartAt(toIstDateTimeLocal(data.submissionStartAt));
+        setDeadline(toIstDateTimeLocal(data.submissionDeadline));
+      }
+      if (!phaseOneDirty.current) {
+        setDocumentationStartAt(toIstDateTimeLocal(data.documentationSubmissionStartAt));
+        setDocumentationDeadline(toIstDateTimeLocal(data.documentationSubmissionDeadline));
+      }
+      setHasSnapshot(true);
+    } catch {
+      if (read.current === request) setReadError(true);
+    } finally {
+      clearTimeout(timeout);
+      if (read.current === request) {
+        read.current = null;
+        setLoading(false);
+      }
+    }
+  }, [apiBase, token]);
+
+  useEffect(() => {
+    setHasSnapshot(false);
+    setSavingDeadline(false);
+    setSavingDocumentationWindow(false);
+    setNotice(null);
+    phaseOneDirty.current = false;
+    phaseTwoDirty.current = false;
+    return () => {
+      read.current?.abort();
+      read.current = null;
+      write.current?.abort();
+      write.current = null;
+    };
   }, [apiBase, token]);
 
   useEffect(() => { if (activeView !== 'reports') void load(); }, [activeView, load]);
+  const writesDisabled = !hasSnapshot || loading || readError || savingDeadline || savingDocumentationWindow;
 
   const submittedCount = squads.filter(squad => Boolean(squad.submission)).length;
   const documentationSubmittedCount = squads.filter(squad => Boolean(squad.documentationSubmission)).length;
@@ -114,81 +148,71 @@ export default function AdminSubmissionReviewPanel({ apiBase, token, selectedTab
     });
   }, [squads, filter, search]);
 
-  const saveDeadline = async (event: React.SubmitEvent) => {
-    event.preventDefault();
-    if (startAt && deadline && new Date(startAt).getTime() >= new Date(deadline).getTime()) {
-      setNotice({ type: 'error', text: 'The end time must be later than the start time.' });
+  const writeWindow = async (phase: 1 | 2, clear = false) => {
+    if (writesDisabled || write.current || read.current) return;
+    const phaseOne = phase === 1;
+    const startValue = clear ? null : phaseOne ? documentationStartAt : startAt;
+    const endValue = clear ? null : phaseOne ? documentationDeadline : deadline;
+    const expectedStart = startValue ? parseIstDateTimeLocal(startValue) : null;
+    const expectedEnd = endValue ? parseIstDateTimeLocal(endValue) : null;
+    if (!clear && (!expectedStart || !expectedEnd || expectedStart >= expectedEnd)) {
+      setNotice({ type: 'error', text: 'Set valid start and end times, with the end later than the start.' });
       return;
     }
-    setSavingDeadline(true);
+    const startKey = phaseOne ? 'documentation_submission_open_at' : 'submission_open_at';
+    const endKey = phaseOne ? 'documentation_submission_deadline' : 'submission_deadline';
+    const setBusy = phaseOne ? setSavingDocumentationWindow : setSavingDeadline;
+    const request = new AbortController();
+    write.current = request;
+    const timeout = setTimeout(() => request.abort(), 12000);
+    let retryRead = false;
+    setBusy(true);
     setNotice(null);
     try {
       const response = await fetch(`${apiBase}/api/admin/config`, {
-        method: 'PATCH',
+        method: 'PATCH', signal: request.signal,
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ submission_open_at: startAt || null, submission_deadline: deadline || null }),
+        body: JSON.stringify({ [startKey]: startValue, [endKey]: endValue }),
       });
       const data = await response.json();
-      if (!response.ok || !data.success) throw new Error(data.error || 'Could not save the deadline.');
-      setNotice({ type: 'success', text: startAt || deadline ? 'Submission window saved.' : 'Submission window cleared. Squads cannot submit until a new window opens.' });
-      await load();
-    } catch (error: any) {
-      setNotice({ type: 'error', text: error.message || 'Could not save the deadline.' });
-    } finally { setSavingDeadline(false); }
-  };
-
-  const removeDeadline = async () => {
-    setSavingDeadline(true);
-    setNotice(null);
-    try {
-      const response = await fetch(`${apiBase}/api/admin/config`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ submission_open_at: null, submission_deadline: null }),
-      });
-      const data = await response.json();
-      if (!response.ok || !data.success) throw new Error(data.error || 'Could not remove the deadline.');
-      setStartAt('');
-      setDeadline('');
-      setSavedStartAt(null);
-      setSavedDeadline(null);
-      setNotice({ type: 'success', text: 'Submission window cleared. Squads cannot submit until a new window opens.' });
-    } catch (error: any) {
-      setNotice({ type: 'error', text: error.message || 'Could not remove the deadline.' });
-    } finally { setSavingDeadline(false); }
-  };
-
-  const saveDocumentationWindow = async (event: React.SubmitEvent) => {
-    event.preventDefault();
-    if (!documentationStartAt || !documentationDeadline) {
-      setNotice({ type: 'error', text: 'Set both documentation window start and end times.' });
-      return;
+      const savedStart: unknown = data?.config?.[startKey];
+      const savedEnd: unknown = data?.config?.[endKey];
+      if (write.current !== request) return;
+      const matches = (actual: unknown, expected: string | null): actual is string | null =>
+        isSavedInstant(actual) && (expected === null ? actual === null : actual !== null && Date.parse(actual) === Date.parse(expected));
+      if (!response.ok || data?.success !== true ||
+        !matches(savedStart, expectedStart) || !matches(savedEnd, expectedEnd)) {
+        throw new Error('Unconfirmed submission settings');
+      }
+      if (phaseOne) {
+        phaseOneDirty.current = false;
+        setSavedDocumentationStartAt(savedStart);
+        setSavedDocumentationDeadline(savedEnd);
+        setDocumentationStartAt(toIstDateTimeLocal(savedStart));
+        setDocumentationDeadline(toIstDateTimeLocal(savedEnd));
+      } else {
+        phaseTwoDirty.current = false;
+        setSavedStartAt(savedStart);
+        setSavedDeadline(savedEnd);
+        setStartAt(toIstDateTimeLocal(savedStart));
+        setDeadline(toIstDateTimeLocal(savedEnd));
+      }
+      setNotice({ type: 'success', text: phaseOne
+        ? (clear ? 'Phase 1 documentation window cleared.' : 'Phase 1 documentation window saved.')
+        : (clear ? 'Submission window cleared. Squads cannot submit until a new window opens.' : 'Submission window saved.') });
+    } catch {
+      if (write.current === request) {
+        setNotice({ type: 'error', text: 'Couldn’t confirm the window change. Check the saved times before trying again.' });
+        retryRead = true;
+      }
+    } finally {
+      clearTimeout(timeout);
+      if (write.current === request) {
+        write.current = null;
+        setBusy(false);
+        if (retryRead) void load();
+      }
     }
-    if (new Date(documentationStartAt).getTime() >= new Date(documentationDeadline).getTime()) {
-      setNotice({ type: 'error', text: 'The documentation window end must be later than its start.' });
-      return;
-    }
-    setSavingDocumentationWindow(true); setNotice(null);
-    try {
-      const response = await fetch(`${apiBase}/api/admin/config`, { method: 'PATCH', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ documentation_submission_open_at: documentationStartAt, documentation_submission_deadline: documentationDeadline }) });
-      const data = await response.json();
-      if (!response.ok || !data.success) throw new Error(data.error || 'Could not save the documentation window.');
-      setNotice({ type: 'success', text: 'Phase 1 documentation window saved.' });
-      await load();
-    } catch (error: any) { setNotice({ type: 'error', text: error.message || 'Could not save the documentation window.' }); }
-    finally { setSavingDocumentationWindow(false); }
-  };
-
-  const removeDocumentationWindow = async () => {
-    setSavingDocumentationWindow(true); setNotice(null);
-    try {
-      const response = await fetch(`${apiBase}/api/admin/config`, { method: 'PATCH', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ documentation_submission_open_at: null, documentation_submission_deadline: null }) });
-      const data = await response.json();
-      if (!response.ok || !data.success) throw new Error(data.error || 'Could not clear the documentation window.');
-      setDocumentationStartAt(''); setDocumentationDeadline(''); setSavedDocumentationStartAt(null); setSavedDocumentationDeadline(null);
-      setNotice({ type: 'success', text: 'Phase 1 documentation window cleared.' });
-    } catch (error: any) { setNotice({ type: 'error', text: error.message || 'Could not clear the documentation window.' }); }
-    finally { setSavingDocumentationWindow(false); }
   };
 
   const filterButton = (value: SubmissionFilter, label: string, count: number) => (
@@ -228,38 +252,44 @@ export default function AdminSubmissionReviewPanel({ apiBase, token, selectedTab
         {notice.text}
       </p>
     )}
+    {activeView !== 'reports' && readError && (
+      <div role="alert">
+        <p>Couldn’t load submission settings and the squad list.</p>
+        <button type="button" className="btn-builder-white" onClick={() => void load()}>Retry submissions</button>
+      </div>
+    )}
     {activeView === 'reports' ? <AdminProjectReports apiBase={apiBase} token={token} /> : activeView === 'settings' ? (
       <>
         <div className="dashboard-panel" style={{ padding: 16, borderRadius: 11, boxShadow: '2px 2px 0 #0B0F19' }}>
           <div className="dashboard-eyebrow">// PHASE 1 · DOCUMENTATION LINK</div>
           <h3 className="dashboard-panel-title" style={{ fontSize: 18, margin: '3px 0 4px' }}>Schedule project documentation</h3>
           <p className="dashboard-panel-copy" style={{ fontSize: 12, lineHeight: 1.4 }}>Squads submit one documentation URL during this window. It is separate from Phase 2 project links.</p>
-          <form onSubmit={saveDocumentationWindow} style={{ display: 'flex', alignItems: 'end', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
-            <label className="dashboard-field" style={{ minWidth: 220, flex: '0 1 300px', gap: 4 }}><span>Start · IST</span><input className="dashboard-control" style={{ minHeight: 36, padding: '6px 9px' }} type="datetime-local" required value={documentationStartAt} max={documentationDeadline || undefined} onChange={event => setDocumentationStartAt(event.target.value)} /></label>
-            <label className="dashboard-field" style={{ minWidth: 220, flex: '0 1 300px', gap: 4 }}><span>End · IST</span><input className="dashboard-control" style={{ minHeight: 36, padding: '6px 9px' }} type="datetime-local" required value={documentationDeadline} min={documentationStartAt || undefined} onChange={event => setDocumentationDeadline(event.target.value)} /></label>
-            <button type="submit" className="btn-builder-orange" style={{ padding: '8px 12px', fontSize: 12 }} disabled={savingDocumentationWindow}>{savingDocumentationWindow ? 'Saving…' : 'Save Phase 1 window'}</button>
-            <button type="button" className="btn-builder-white" style={{ padding: '8px 12px', fontSize: 12 }} disabled={(!savedDocumentationStartAt && !savedDocumentationDeadline) || savingDocumentationWindow} onClick={() => void removeDocumentationWindow()}>Clear window</button>
+          <form onSubmit={event => { event.preventDefault(); void writeWindow(1); }} style={{ display: 'flex', alignItems: 'end', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
+            <label className="dashboard-field" style={{ minWidth: 220, flex: '0 1 300px', gap: 4 }}><span>Start · IST</span><input className="dashboard-control" style={{ minHeight: 36, padding: '6px 9px' }} type="datetime-local" required disabled={writesDisabled} value={documentationStartAt} max={documentationDeadline || undefined} onChange={event => { phaseOneDirty.current = true; setDocumentationStartAt(event.target.value); }} /></label>
+            <label className="dashboard-field" style={{ minWidth: 220, flex: '0 1 300px', gap: 4 }}><span>End · IST</span><input className="dashboard-control" style={{ minHeight: 36, padding: '6px 9px' }} type="datetime-local" required disabled={writesDisabled} value={documentationDeadline} min={documentationStartAt || undefined} onChange={event => { phaseOneDirty.current = true; setDocumentationDeadline(event.target.value); }} /></label>
+            <button type="submit" className="btn-builder-orange" style={{ padding: '8px 12px', fontSize: 12 }} disabled={writesDisabled}>{savingDocumentationWindow ? 'Saving…' : 'Save Phase 1 window'}</button>
+            <button type="button" className="btn-builder-white" style={{ padding: '8px 12px', fontSize: 12 }} disabled={(!savedDocumentationStartAt && !savedDocumentationDeadline) || writesDisabled} onClick={() => void writeWindow(1, true)}>Clear window</button>
           </form>
-          <p style={{ margin: '7px 0 0', color: '#475569', fontSize: 11 }}><strong>Phase 1 window:</strong> {formatIst(savedDocumentationStartAt)} → {formatIst(savedDocumentationDeadline)}</p>
+          <p style={{ margin: '7px 0 0', color: '#475569', fontSize: 11 }}><strong>Phase 1 window:</strong> {hasSnapshot ? `${formatIst(savedDocumentationStartAt)} → ${formatIst(savedDocumentationDeadline)}` : 'Unavailable'}</p>
         </div>
 
         <div className="dashboard-panel" style={{ padding: 16, borderRadius: 11, boxShadow: '2px 2px 0 #0B0F19' }}>
           <div className="dashboard-eyebrow">// PHASE 2 · PROJECT LINKS</div>
           <h3 className="dashboard-panel-title" style={{ fontSize: 18, margin: '3px 0 4px' }}>Schedule project deliverables</h3>
           <p className="dashboard-panel-copy" style={{ fontSize: 12, lineHeight: 1.4 }}>Squads submit project summaries and the artifacts required for their registered path.</p>
-          <form onSubmit={saveDeadline} style={{ display: 'flex', alignItems: 'end', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
+          <form onSubmit={event => { event.preventDefault(); void writeWindow(2); }} style={{ display: 'flex', alignItems: 'end', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
             <label className="dashboard-field" style={{ minWidth: 220, flex: '0 1 300px', gap: 4 }}>
               <span>Start · IST</span>
-              <input className="dashboard-control" style={{ minHeight: 36, padding: '6px 9px' }} type="datetime-local" required value={startAt} max={deadline || undefined} onChange={event => setStartAt(event.target.value)} />
+              <input className="dashboard-control" style={{ minHeight: 36, padding: '6px 9px' }} type="datetime-local" required disabled={writesDisabled} value={startAt} max={deadline || undefined} onChange={event => { phaseTwoDirty.current = true; setStartAt(event.target.value); }} />
             </label>
             <label className="dashboard-field" style={{ minWidth: 220, flex: '0 1 300px', gap: 4 }}>
               <span>End · IST</span>
-              <input className="dashboard-control" style={{ minHeight: 36, padding: '6px 9px' }} type="datetime-local" required value={deadline} min={startAt || undefined} onChange={event => setDeadline(event.target.value)} />
+              <input className="dashboard-control" style={{ minHeight: 36, padding: '6px 9px' }} type="datetime-local" required disabled={writesDisabled} value={deadline} min={startAt || undefined} onChange={event => { phaseTwoDirty.current = true; setDeadline(event.target.value); }} />
             </label>
-            <button type="submit" className="btn-builder-orange" style={{ padding: '8px 12px', fontSize: 12 }} disabled={savingDeadline}>{savingDeadline ? 'Saving…' : 'Save window'}</button>
-            <button type="button" className="btn-builder-white" style={{ padding: '8px 12px', fontSize: 12 }} disabled={(!savedStartAt && !savedDeadline) || savingDeadline} onClick={() => void removeDeadline()}>Clear window</button>
+            <button type="submit" className="btn-builder-orange" style={{ padding: '8px 12px', fontSize: 12 }} disabled={writesDisabled}>{savingDeadline ? 'Saving…' : 'Save window'}</button>
+            <button type="button" className="btn-builder-white" style={{ padding: '8px 12px', fontSize: 12 }} disabled={(!savedStartAt && !savedDeadline) || writesDisabled} onClick={() => void writeWindow(2, true)}>Clear window</button>
           </form>
-          <p style={{ margin: '7px 0 0', color: '#475569', fontSize: 11 }}><strong>Current window:</strong> {formatIst(savedStartAt)} → {formatIst(savedDeadline)}</p>
+          <p style={{ margin: '7px 0 0', color: '#475569', fontSize: 11 }}><strong>Current window:</strong> {hasSnapshot ? `${formatIst(savedStartAt)} → ${formatIst(savedDeadline)}` : 'Unavailable'}</p>
         </div>
       </>
     ) : (
@@ -268,6 +298,7 @@ export default function AdminSubmissionReviewPanel({ apiBase, token, selectedTab
           <div><div className="dashboard-eyebrow">// PRIVATE ADMIN REVIEW</div><h3 className="dashboard-panel-title" style={{ fontSize: 18, margin: '3px 0 0' }}>All project submissions</h3></div>
           <button type="button" className="btn-builder-white" style={{ padding: '7px 10px', fontSize: 11 }} onClick={() => void load()} disabled={loading}>{loading ? 'Refreshing…' : 'Refresh list'}</button>
         </div>
+        {hasSnapshot && !readError && <>
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', marginBottom: 10 }}>
           {filterButton('all', 'All squads', squads.length)}
           {filterButton('submitted', 'Phase 2 links submitted', submittedCount)}
@@ -279,7 +310,8 @@ export default function AdminSubmissionReviewPanel({ apiBase, token, selectedTab
           <span aria-hidden="true">•</span>
           <span><strong>Phase 2 project links:</strong> {submittedCount} submitted · {Math.max(0, squads.length - submittedCount)} missing</span>
         </div>
-        {loading ? <DashboardLoader>Loading squad submissions…</DashboardLoader> : visibleSquads.length === 0 ? <p className="dashboard-empty">No squads match this view.</p> : (
+        </>}
+        {loading ? <DashboardLoader>Loading squad submissions…</DashboardLoader> : readError || !hasSnapshot ? null : visibleSquads.length === 0 ? <p className="dashboard-empty">No squads match this view.</p> : (
           <div style={{ display: 'grid', gap: 7 }}>
             {visibleSquads.map(squad => {
               const submission = squad.submission;
