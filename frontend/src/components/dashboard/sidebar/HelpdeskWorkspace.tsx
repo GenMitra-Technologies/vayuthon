@@ -42,35 +42,79 @@ export default function HelpdeskWorkspace({ apiBase, token }: Props) {
   const [paymentExpiresAt, setPaymentExpiresAt] = useState('');
   const [provider, setProvider] = useState<'razorpay' | 'cashfree'>('razorpay');
   const [gateways, setGateways] = useState<Array<'razorpay' | 'cashfree'>>([]);
+  const [optionsStatus, setOptionsStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [optionsAttempt, setOptionsAttempt] = useState(0);
   const [method, setMethod] = useState<'cash' | 'upi'>('cash');
   const [reference, setReference] = useState('');
 
   const headers = { Authorization: `Bearer ${token || ''}`, 'Content-Type': 'application/json' };
   useEffect(() => {
     let active = true;
+    setOptionsStatus('loading');
     fetch(`${apiBase}/api/helpdesk/payment-options`, { headers })
-      .then((response) => response.json())
-      .then((data) => { if (active && data.success) { const available = (data.gateways || []) as Array<'razorpay' | 'cashfree'>; setGateways(available); if (available.length) setProvider(available[0]); } })
-      .catch(() => undefined);
+      .then(async (response) => {
+        const data = await response.json();
+        if (!response.ok || !data.success || !Array.isArray(data.gateways)) throw new Error('Payment options unavailable.');
+        if (!active) return;
+        const available = data.gateways.filter((value: unknown): value is 'razorpay' | 'cashfree' =>
+          value === 'razorpay' || value === 'cashfree');
+        setGateways(available);
+        if (available.length) setProvider(current => available.includes(current) ? current : available[0]);
+        setOptionsStatus('ready');
+      })
+      .catch(() => { if (active) setOptionsStatus('error'); });
     return () => { active = false; };
-  }, [apiBase, token]);
-  const search = async (event?: React.SubmitEvent) => {
-    event?.preventDefault();
-    if (query.trim().length < 2) { setMessage('Enter a squad name, squad ID, lead email, or phone number.'); return; }
-    setBusy(true); setMessage(''); setPaymentUrl(''); setPaymentRecipientNumber(''); setPaymentAmount(null); setPaymentExpiresAt('');
+  }, [apiBase, token, optionsAttempt]);
+
+  const clearPaymentDraft = () => {
+    setPaymentUrl('');
+    setPaymentRecipientNumber('');
+    setPaymentAmount(null);
+    setPaymentExpiresAt('');
+    setReference('');
+  };
+
+  const loadSquads = async (lookup: string, preferredId?: string, savedMessage?: string) => {
+    setSquads([]);
+    setSelected(null);
+    clearPaymentDraft();
     try {
-      const response = await fetch(`${apiBase}/api/helpdesk/squads/search?q=${encodeURIComponent(query.trim().replace(/^team:/i, ''))}`, { headers });
+      const response = await fetch(`${apiBase}/api/helpdesk/squads/search?q=${encodeURIComponent(lookup)}`, { headers });
       const data = await response.json();
-      if (!response.ok || !data.success) throw new Error(data.error || 'Squad search failed.');
-      setSquads(data.squads || []);
-      setSelected(data.squads?.length === 1 ? data.squads[0] : null);
-      if (!data.squads?.length) setMessage('No squad accounts matched that search.');
-    } catch (error: any) { setMessage(error.message || 'Unable to search squad accounts.'); }
+      if (!response.ok || !data.success || !Array.isArray(data.squads)) {
+        throw new Error(data.error || 'Squad search failed.');
+      }
+      const matches = preferredId ? data.squads.filter((squad: any) => squad.id === preferredId) : data.squads;
+      if (savedMessage && !matches.length) throw new Error('Could not refresh the recorded squad.');
+      setSquads(matches);
+      setSelected(matches.length === 1 ? matches[0] : null);
+      setMessage(savedMessage || (matches.length ? '' : 'No squad accounts matched that search.'));
+    } catch (error: any) {
+      setMessage(savedMessage
+        ? `${savedMessage} The squad could not be refreshed. Search for it again to see the updated payment history.`
+        : error.message || 'Unable to search squad accounts.');
+    }
+  };
+
+  const search = async (event: React.SubmitEvent) => {
+    event.preventDefault();
+    if (busy) return;
+    const lookup = query.trim().replace(/^team:/i, '').trim();
+    setMessage('');
+    if (lookup.length < 2) {
+      setSquads([]);
+      setSelected(null);
+      clearPaymentDraft();
+      setMessage('Enter a squad name, squad ID, lead email, or phone number.');
+      return;
+    }
+    setBusy(true);
+    try { await loadSquads(lookup); }
     finally { setBusy(false); }
   };
 
   const createLink = async () => {
-    if (!selected) return;
+    if (busy || !selected || optionsStatus !== 'ready' || !gateways.includes(provider)) return;
     setBusy(true); setMessage('');
     try {
       const response = await fetch(`${apiBase}/api/helpdesk/payment-links`, { method: 'POST', headers, body: JSON.stringify({ teamId: selected.id, provider }) });
@@ -93,20 +137,30 @@ export default function HelpdeskWorkspace({ apiBase, token }: Props) {
   };
 
   const confirmCollection = async (payment: any) => {
+    if (!selected || busy) return;
     if (method === 'upi' && reference.trim().length < 6) { setMessage('Enter the UPI UTR number before confirming.'); return; }
     setBusy(true); setMessage('');
     try {
       const response = await fetch(`${apiBase}/api/helpdesk/cash-payments/${encodeURIComponent(payment.order_id)}/confirm`, { method: 'POST', headers, body: JSON.stringify({ method, reference: reference.trim() }) });
       const data = await response.json();
       if (!response.ok || !data.success) throw new Error(data.error || 'Unable to record this collection.');
-      setMessage(data.message || 'Collection recorded.');
-      setReference('');
-      await search();
+      const savedMessage = data.message || 'Collection recorded.';
+      setMessage(savedMessage);
+      await loadSquads(selected.id, selected.id, savedMessage);
     } catch (error: any) { setMessage(error.message || 'Unable to record this collection.'); }
     finally { setBusy(false); }
   };
 
   const payments = selected?.payments || [];
+  const copyPaymentLink = async () => {
+    try {
+      if (!navigator.clipboard) throw new Error('Clipboard unavailable');
+      await navigator.clipboard.writeText(paymentUrl);
+      setMessage('Payment link copied.');
+    } catch {
+      setMessage('Could not copy automatically. Select the secure payment link and copy it manually.');
+    }
+  };
   const whatsappNumber = paymentRecipientNumber;
   const whatsappHref = whatsappNumber && paymentUrl
     ? `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(`Hello ${selected?.captain_name || 'Squad Lead'}, VAYUTHON support here. The ${selected?.team_name || 'squad'} registration has a pending balance of ${paymentAmount === null ? 'the amount shown on the payment page' : money(paymentAmount, paymentCurrency)}. Please pay securely using this link: ${paymentUrl}${paymentExpiresAt ? ` (link expires ${new Date(paymentExpiresAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })} IST)` : ''}`)}`
@@ -120,12 +174,12 @@ export default function HelpdeskWorkspace({ apiBase, token }: Props) {
       <h1 className="dashboard-panel-title">Squad accounts &amp; payments</h1>
       <p className="dashboard-panel-copy">Find a squad, review its registration and payment history, then contact the lead with a secure checkout link.</p>
       <form onSubmit={search} className="helpdesk-search">
-        <input className="dashboard-control" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Squad name, ID, QR text, email, or phone" aria-label="Search squad accounts" />
+        <input className="dashboard-control" value={query} disabled={busy} onChange={(event) => setQuery(event.target.value)} placeholder="Squad name, ID, QR text, email, or phone" aria-label="Search squad accounts" />
         <button className="btn-builder-orange" type="submit" disabled={busy}>{busy ? 'Working…' : 'Find squad'}</button>
       </form>
-      {squads.length > 1 && <div className="helpdesk-results" aria-label="Matching squads">{squads.map((squad) => <button key={squad.id} type="button" className="helpdesk-result" onClick={() => { setSelected(squad); setPaymentUrl(''); setPaymentRecipientNumber(''); setPaymentAmount(null); setPaymentExpiresAt(''); }}><strong>{squad.team_name}</strong><span>{squad.public_id || 'Squad'} · {squad.captain_name || 'No lead name'} · {squad.status}</span></button>)}</div>}
+      {squads.length > 1 && <div className="helpdesk-results" aria-label="Matching squads">{squads.map((squad) => <button key={squad.id} type="button" className="helpdesk-result" disabled={busy} onClick={() => { setSelected(squad); setMessage(''); clearPaymentDraft(); }}><strong>{squad.team_name}</strong><span>{squad.public_id || 'Squad'} · {squad.captain_name || 'No lead name'} · {squad.status}</span></button>)}</div>}
       {message && <p className="helpdesk-message" role="status">{message}</p>}
-      {paymentUrl && <div className="helpdesk-link"><input className="dashboard-control" readOnly value={paymentUrl} aria-label="Secure payment link" /><button type="button" className="btn-builder-white" onClick={() => { navigator.clipboard?.writeText(paymentUrl); setMessage('Payment link copied.'); }}>Copy link</button>{whatsappHref && <a className="btn-builder-white" href={whatsappHref} target="_blank" rel="noopener noreferrer">WhatsApp · +{whatsappNumber}</a>}<a className="btn-builder-white" href={paymentUrl} target="_blank" rel="noreferrer">Preview</a></div>}
+      {paymentUrl && <div className="helpdesk-link"><input className="dashboard-control" readOnly value={paymentUrl} aria-label="Secure payment link" /><button type="button" className="btn-builder-white" onClick={copyPaymentLink}>Copy link</button>{whatsappHref && <a className="btn-builder-white" href={whatsappHref} target="_blank" rel="noopener noreferrer">WhatsApp · +{whatsappNumber}</a>}<a className="btn-builder-white" href={paymentUrl} target="_blank" rel="noreferrer">Preview</a></div>}
     </section>
 
     {selected && <>
@@ -142,7 +196,20 @@ export default function HelpdeskWorkspace({ apiBase, token }: Props) {
           ? selected.status === 'checked_in' ? 'This squad has checked in.' : 'Registration is confirmed. Direct the squad to check-in.'
           : 'Review the payment options and payment history below.'}</p>
         {!!selected.participants?.length && <div className="helpdesk-roster"><h3>Registered participants</h3><div>{selected.participants.map((member: any) => <p key={member.id}><strong>{member.name}</strong><span>{member.is_captain ? 'Lead · ' : ''}{member.email || member.phone || 'No contact on file'}</span></p>)}</div></div>}
-        {!hasPaid && <div className="helpdesk-actions">{gateways.length > 1 && <label>Gateway<select className="dashboard-control" value={provider} onChange={(event) => setProvider(event.target.value as typeof provider)}>{gateways.map((gateway) => <option key={gateway} value={gateway}>{gateway === 'razorpay' ? 'Razorpay' : 'Cashfree'}</option>)}</select></label>}<button type="button" className="btn-builder-orange" onClick={createLink} disabled={busy || !gateways.length}>{!gateways.length ? 'Online checkout unavailable' : activeOnline ? 'Create link for pending payment' : 'Create payment link'}</button></div>}
+        {!hasPaid && <div className="helpdesk-actions">
+          {optionsStatus === 'loading' && <p role="status">Loading payment options…</p>}
+          {optionsStatus === 'error' && <>
+            <p role="status">Could not load payment options.</p>
+            <button className="btn-builder-white" type="button" disabled={busy} onClick={() => {
+              setOptionsStatus('loading');
+              setOptionsAttempt(attempt => attempt + 1);
+            }}>Retry payment options</button>
+          </>}
+          {optionsStatus === 'ready' && <>
+            {gateways.length > 1 && <label>Gateway<select className="dashboard-control" disabled={busy} value={provider} onChange={(event) => setProvider(event.target.value as typeof provider)}>{gateways.map((gateway) => <option key={gateway} value={gateway}>{gateway === 'razorpay' ? 'Razorpay' : 'Cashfree'}</option>)}</select></label>}
+            <button type="button" className="btn-builder-orange" onClick={createLink} disabled={busy || !gateways.length}>{!gateways.length ? 'Online checkout unavailable' : activeOnline ? 'Create link for pending payment' : 'Create payment link'}</button>
+          </>}
+        </div>}
       </section>
 
       <section className="dashboard-panel dashboard-workspace-panel">
