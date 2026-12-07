@@ -494,3 +494,52 @@ test('named badge designs can be saved, reloaded, and selected for a print batch
   await expect(page.getByText('90 × 100 mm · Front and back', { exact: true })).toBeVisible();
   expect(batch.layout.width).toBe(70);
 });
+
+test('badge changes stay acknowledged when refreshing badge details fails', async ({ page }) => {
+  const staff = { ...user, id: 'badge-coordinator', role: 'coordinator' };
+  const calls = [];
+  let refreshReady = false;
+  const person = { id: 'fixture-person', name: 'Fixture Badge Holder', team: 'Fixtures', role: 'Captain' };
+  await page.addInitScript(staff => {
+    localStorage.setItem('vayuthon_token', 'badge-staff-session');
+    localStorage.setItem('vayuthon_user', JSON.stringify(staff));
+  }, staff);
+  await page.route('**/*', route => {
+    const url = new URL(route.request().url());
+    const ok = body => route.fulfill({ json: { success: true, ...body } });
+    if (!url.pathname.startsWith('/api/')) return url.origin === origin ? route.continue() : route.abort();
+    if (url.pathname === '/api/auth/me') return ok({ user: staff });
+    if (url.pathname === '/api/coordinator/capabilities') return ok({ capabilities: { canManageOperations: true } });
+    if (url.pathname === '/api/event-badges/lookup') {
+      const { code } = route.request().postDataJSON();
+      if (code === 'VAY-0001') return ok({ badge: { serial: 1, status: 'assigned', participant: person } });
+      if (code === 'VAY-0002' && refreshReady) return ok({ badge: { serial: 2, status: 'assigned', participant: person } });
+      return route.fulfill({ status: 503, json: { success: false, error: 'Fixture outage' } });
+    }
+    if (url.pathname === '/api/event-badges/1/change') {
+      calls.push(route.request().postDataJSON());
+      return ok({ serial: 2 });
+    }
+    return ok({});
+  });
+  await page.goto(`${origin}/dashboard/#eventBadges`);
+  const code = page.getByLabel('Badge serial or QR token');
+  await code.fill('VAY-0001');
+  await page.getByRole('button', { name: 'Look up badge' }).click();
+  await expect(page.getByRole('heading', { name: 'VAY-0001 · Assigned' })).toBeVisible();
+  await code.fill('VAY-0003');
+  await expect(page.getByRole('heading', { name: 'VAY-0001 · Assigned' })).toHaveCount(0);
+  await code.fill('VAY-0001');
+  await page.getByRole('button', { name: 'Look up badge' }).click();
+  await page.getByRole('button', { name: 'Replace lost badge' }).click();
+  await page.getByLabel('Blank replacement serial or QR token').fill('VAY-0002');
+  await page.getByRole('button', { name: 'Issue replacement and void old badge' }).click();
+  const notice = page.getByText('Replacement issued as VAY-0002. The old card is voided.');
+  await expect(notice).toBeVisible();
+  await expect(page.getByText(/change was saved, but badge details/)).toBeVisible();
+  refreshReady = true;
+  await page.getByRole('button', { name: 'Reload badge details' }).click();
+  await expect(page.getByRole('heading', { name: 'VAY-0002 · Assigned' })).toBeVisible();
+  await expect(notice).toBeVisible();
+  expect(calls).toEqual([{ action: 'replace', replacement: 'VAY-0002', expected: 'fixture-person' }]);
+});
