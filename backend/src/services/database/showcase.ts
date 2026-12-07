@@ -18,7 +18,7 @@ export class ShowcaseService {
   // ==========================================
   // 3. PUBLIC EXPO GALLERY & COMMUNITY VOTING
   // ==========================================
-  async getShowcaseSquads(editionSlug: string) {
+  async getShowcaseSquads(editionSlug: string, { includeVotes = true } = {}) {
     if (this.connection.client) {
       const client = this.connection.client;
       const teamsQuery = () => client
@@ -34,11 +34,13 @@ export class ShowcaseService {
       const teamsData: any[] = [];
       for await (const team of this.readPages(teamsQuery, 'showcase projects')) teamsData.push(team);
       const voteMap = new Map<string, number>();
-      for await (const vote of this.readPages(votesQuery, 'showcase votes')) {
-        if (typeof vote.squad_id !== 'string' || !vote.squad_id) {
-          throw new Error('Unable to load showcase votes.');
+      if (includeVotes) {
+        for await (const vote of this.readPages(votesQuery, 'showcase votes')) {
+          if (typeof vote.squad_id !== 'string' || !vote.squad_id) {
+            throw new Error('Unable to load showcase votes.');
+          }
+          voteMap.set(vote.squad_id, (voteMap.get(vote.squad_id) ?? 0) + 1);
         }
-        voteMap.set(vote.squad_id, (voteMap.get(vote.squad_id) ?? 0) + 1);
       }
 
       return teamsData.map((team) => {
@@ -64,11 +66,13 @@ export class ShowcaseService {
     );
 
     const voteMap: Record<string, number> = {};
-    (mockStorage.communityVotes as any[]).forEach((v) => {
-      if (v.edition_slug === editionSlug) {
-        voteMap[v.squad_id] = (voteMap[v.squad_id] || 0) + 1;
+    if (includeVotes) {
+      for (const vote of mockStorage.communityVotes as any[]) {
+        if (vote.edition_slug === editionSlug) {
+          voteMap[vote.squad_id] = (voteMap[vote.squad_id] || 0) + 1;
+        }
       }
-    });
+    }
 
     return teams.map((t) => {
       const teamName = t.name || t.team_name || 'Builder Squad';
