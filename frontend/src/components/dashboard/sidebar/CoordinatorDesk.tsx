@@ -5,6 +5,16 @@ import React, { useEffect, useRef, useState } from 'react';
 type View = 'overview' | 'tasks' | 'incidents';
 const taskTypes: Record<string, string> = { zone: 'Zone management', shift: 'Shift coverage', session: 'Session logistics', volunteers: 'Volunteer coordination', resources: 'Resources', announcements: 'Announcements' };
 
+const shiftFormatter = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Asia/Kolkata',
+  year: 'numeric', month: 'short', day: 'numeric',
+  hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+});
+const shiftTime = (value: string) => {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? 'Time unavailable' : `${shiftFormatter.format(date)} IST`;
+};
+
 export default function CoordinatorDesk({ apiBase, token, view }: { apiBase: string; token: string | null; view: View }) {
   const [data, setData] = useState<any>(null);
   const [loadError, setLoadError] = useState('');
@@ -168,7 +178,7 @@ export default function CoordinatorDesk({ apiBase, token, view }: { apiBase: str
       </section>
     );
   }
-  if (view === 'tasks') return <section className="dashboard-panel"><div className="dashboard-eyebrow">// ASSIGNMENTS</div><h1 className="dashboard-panel-title">My operations tasks</h1><p className="dashboard-panel-copy">Only your assigned tasks are listed here.</p>{notice && <p role="status">{notice}</p>}{actionError && <p className="dashboard-alert" role="alert">{actionError}</p>}{recovery}<div className="dashboard-list">{data.assignments.length ? data.assignments.map((task: any) => <article className="dashboard-list-card" key={task.id}><div className="dashboard-list-card-copy"><strong>{taskTypes[task.assignment_type] || task.assignment_type}{task.zone ? ` · ${task.zone}` : ''}</strong><p>{task.instructions}</p>{task.shift_start && <span>{new Date(task.shift_start).toLocaleString()} {task.shift_end ? `– ${new Date(task.shift_end).toLocaleString()}` : ''}</span>}</div><label className="dashboard-field"><span>Task status</span><select className="dashboard-control" value={task.status} disabled={saving || loading || Boolean(loadError)} onChange={(event) => updateTask(task.id, event.target.value)}><option value="assigned">Assigned</option><option value="in_progress">In progress</option><option value="done">Done</option><option value="blocked">Blocked</option></select></label></article>) : <p className="dashboard-empty">No operations tasks have been assigned yet.</p>}</div></section>;
+  if (view === 'tasks') return <section className="dashboard-panel"><div className="dashboard-eyebrow">// ASSIGNMENTS</div><h1 className="dashboard-panel-title">My operations tasks</h1><p className="dashboard-panel-copy">Only your assigned tasks are listed here.</p>{notice && <p role="status">{notice}</p>}{actionError && <p className="dashboard-alert" role="alert">{actionError}</p>}{recovery}<div className="dashboard-list">{data.assignments.length ? data.assignments.map((task: any) => <article className="dashboard-list-card" key={task.id}><div className="dashboard-list-card-copy"><strong>{taskTypes[task.assignment_type] || task.assignment_type}{task.zone ? ` · ${task.zone}` : ''}</strong><p>{task.instructions}</p>{task.shift_start && <span>{shiftTime(task.shift_start)} {task.shift_end ? `– ${shiftTime(task.shift_end)}` : ''}</span>}</div><label className="dashboard-field"><span>Task status</span><select className="dashboard-control" value={task.status} disabled={saving || loading || Boolean(loadError)} onChange={(event) => updateTask(task.id, event.target.value)}><option value="assigned">Assigned</option><option value="in_progress">In progress</option><option value="done">Done</option><option value="blocked">Blocked</option></select></label></article>) : <p className="dashboard-empty">No operations tasks have been assigned yet.</p>}</div></section>;
   const reporting = saving;
 
   return (

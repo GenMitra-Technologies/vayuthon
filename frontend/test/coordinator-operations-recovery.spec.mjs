@@ -133,3 +133,16 @@ test('coordinator content ignores older category results and retries only the ac
   await expect(page.getByText('Item published.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Unpublish' })).toBeEnabled();
 });
+
+test.describe('event time on overseas devices', () => {
+  test.use({ timezoneId: 'America/Los_Angeles' });
+
+  test('the assigned shift is shown in India time', async ({ page }) => {
+    await openDesk(page, 'coordinatorTasks', (route, path) => {
+      if (path === '/api/coordinator/assignments') return ok(route, { assignments: [{
+        ...initialAssignments[0], shift_start: '2026-12-19T03:30:00Z', shift_end: '2026-12-19T07:30:00Z',
+      }] });
+    });
+    await expect(page.getByText(/19 Dec 2026.*09:00 IST.*13:00 IST/)).toBeVisible();
+  });
+});
