@@ -656,31 +656,37 @@ export class JudgingService {
     let evaluations: any[] = [];
 
     if (this.connection.isLive && this.connection.client) {
-      const { data: tData } = await this.connection.client
+      const { data: tData, error: teamError } = await this.connection.client
         .from('teams')
         .select('id, team_name, problem_statement_title, solution_medium, status, table_number, domain_tags')
         .eq('edition_slug', editionSlug)
         .in('status', ['confirmed', 'checked_in'])
         .order('table_number', { ascending: true });
-      squads = tData || [];
+      if (teamError || !Array.isArray(tData)) throw new Error('Unable to load judging squads.');
+      squads = tData;
 
-      const { data: jData } = await this.connection.client
+      const { data: jData, error: judgeError } = await this.connection.client
         .from('profiles')
         .select('id, email, full_name, organization, expertise_domains')
         .eq('role', 'judge');
-      judges = jData || [];
+      if (judgeError || !Array.isArray(jData)) throw new Error('Unable to load judging profiles.');
+      judges = jData;
 
-      const { data: aData } = await this.connection.client
-        .from('team_staff_assignments')
-        .select('team_id, staff_id')
-        .eq('assignment_type', 'jury');
-      assignments = aData || [];
+      if (round.kind !== 'final') {
+        const { data: aData, error: assignmentError } = await this.connection.client
+          .from('team_staff_assignments')
+          .select('team_id, staff_id')
+          .eq('assignment_type', 'jury');
+        if (assignmentError || !Array.isArray(aData)) throw new Error('Unable to load judge assignments.');
+        assignments = aData;
+      }
 
-      const { data: evData } = await this.connection.client
+      const { data: evData, error: evaluationError } = await this.connection.client
         .from('evaluations')
         .select('id, team_id, judge_id, total_score, status')
         .eq('edition_slug', editionSlug).eq('round_id', round.id);
-      evaluations = evData || [];
+      if (evaluationError || !Array.isArray(evData)) throw new Error('Unable to load judging evaluations.');
+      evaluations = evData;
     } else {
       squads = (mockStorage.teams as any[]).filter(
         (t) => t.edition_slug === editionSlug && ['confirmed', 'checked_in'].includes(t.status)
@@ -744,19 +750,21 @@ export class JudgingService {
 
   async getGlobalLeaderboard(editionSlug: string, roundKind: RoundKind = 'final') {
     const workflow = await this.db.juryWorkflow().state(editionSlug);
-    const round = workflow.rounds.find(r => r.kind === roundKind)!;
+    const round = workflow.rounds.find(r => r.kind === roundKind);
+    if (!round) throw new Error('Unable to load the leaderboard round.');
     this.connection.assertCanExecute();
     let squads: SquadRecord[] = [];
     let evaluations: EvaluationRecord[] = [];
     let peerRankings: PeerRankingRecord[] = [];
 
     if (this.connection.isLive && this.connection.client) {
-      const { data: tData } = await this.connection.client
+      const { data: tData, error: teamError } = await this.connection.client
         .from('teams')
         .select('id, team_name, problem_statement_title, solution_medium, status, table_number, domain_tags')
         .eq('edition_slug', editionSlug)
         .in('status', ['confirmed', 'checked_in']);
-      squads = (tData || []).map((t: any) => ({
+      if (teamError || !Array.isArray(tData)) throw new Error('Unable to load leaderboard squads.');
+      squads = tData.map((t: any) => ({
         id: t.id,
         teamName: t.team_name,
         problemStatementTitle: t.problem_statement_title,
@@ -766,11 +774,12 @@ export class JudgingService {
         domainTags: t.domain_tags || [],
       }));
 
-      const { data: evData } = await this.connection.client
+      const { data: evData, error: evaluationError } = await this.connection.client
         .from('evaluations')
         .select('*')
         .eq('edition_slug', editionSlug).eq('round_id', round.id);
-      evaluations = (evData || []).map((e: any) => ({
+      if (evaluationError || !Array.isArray(evData)) throw new Error('Unable to load leaderboard evaluations.');
+      evaluations = evData.map((e: any) => ({
         id: e.id,
         teamId: e.team_id,
         judgeId: e.judge_id,
@@ -789,11 +798,12 @@ export class JudgingService {
         updatedAt: e.updated_at,
       }));
 
-      const { data: prData } = await this.connection.client
+      const { data: prData, error: peerError } = await this.connection.client
         .from('squad_presentation_rankings')
         .select('*')
         .eq('edition_slug', editionSlug);
-      peerRankings = (prData || []).map((p: any) => ({
+      if (peerError || !Array.isArray(prData)) throw new Error('Unable to load leaderboard presentation votes.');
+      peerRankings = prData.map((p: any) => ({
         id: p.id,
         presentingTeamId: p.presenting_team_id,
         rankingUserId: p.ranking_user_id,
@@ -848,11 +858,12 @@ export class JudgingService {
     const config = await this.db.getEventConfig(editionSlug);
     let judges: any[] = [];
     if (this.connection.isLive && this.connection.client) {
-      const { data: jData } = await this.connection.client
+      const { data: jData, error: judgeError } = await this.connection.client
         .from('profiles')
         .select('id, email, full_name, organization, expertise_domains')
         .eq('role', 'judge');
-      judges = (jData || []).map((j: any) => ({
+      if (judgeError || !Array.isArray(jData)) throw new Error('Unable to load leaderboard judge profiles.');
+      judges = jData.map((j: any) => ({
         id: j.id,
         email: j.email,
         fullName: j.full_name,
