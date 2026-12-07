@@ -4,6 +4,7 @@ const origin = 'http://127.0.0.1:4321';
 const podium = {
   id: 'podium', category: 'podium', rank_or_title: '1st Place Champion',
   cash_amount: 'Spot Cheque', perks: ['Trophy'], is_active: true, display_order: 1,
+  icon_or_emoji: '🏆', has_internship: false, is_spot_cheque: true,
 };
 const special = {
   id: 'special', category: 'special_award', rank_or_title: 'Best Project Built with ElevenLabs',
@@ -153,4 +154,50 @@ test('admin can create, edit, publish and unpublish a sponsor prize and edit a p
   await dialog.getByRole('button', { name: 'Save Changes' }).click();
   await expect(page.getByText('3 months of ElevenLabs Pro tier')).toBeVisible();
   expect(prizes[0]).toMatchObject({ ...podium, reward_description: '3 months of ElevenLabs Pro tier' });
+});
+
+
+test('admin prize list and unconfirmed deletion recover without a second write', async ({ page }) => {
+  const user = { id: 'ops', email: 'ops@example.test', fullName: 'Event Operations', role: 'super_admin', isSystemToken: true };
+  await page.addInitScript(user => {
+    localStorage.setItem('vayuthon_token', 'test-session');
+    localStorage.setItem('vayuthon_user', JSON.stringify(user));
+  }, user);
+  let available = false;
+  let deletes = 0;
+  let releaseDelete;
+  const gate = new Promise(resolve => { releaseDelete = resolve; });
+  await page.route('**/*', async route => {
+    const url = new URL(route.request().url());
+    if (!url.pathname.startsWith('/api/')) return url.origin === origin ? route.continue() : route.abort();
+    if (url.pathname === '/api/admin/prizes') return available
+      ? route.fulfill({ json: { success: true, prizes: [podium] } })
+      : route.fulfill({ status: 503, json: { success: false } });
+    if (url.pathname === '/api/admin/prizes/podium' && route.request().method() === 'DELETE') {
+      deletes++;
+      await gate;
+      return route.fulfill({ json: { success: false } });
+    }
+    return route.fulfill({ json: { success: true, user, sponsors: [] } });
+  });
+  await page.goto(origin + '/dashboard/#admin/prizes');
+  const add = page.getByRole('button', { name: /Add Prize Award/ });
+  await expect(page.getByText('Couldn’t load prizes. Retry before making changes.')).toBeVisible();
+  await expect(add).toBeDisabled();
+  await expect(page.getByText('No prizes configured.')).toHaveCount(0);
+  available = true;
+  await page.getByRole('button', { name: 'Retry prizes' }).click();
+  await expect(page.getByText(podium.rank_or_title)).toBeVisible();
+  page.once('dialog', dialog => dialog.accept());
+  await page.getByRole('button', { name: 'Delete', exact: true }).click();
+  try {
+    await expect(page.getByRole('button', { name: 'Unpublish', exact: true })).toBeDisabled();
+    await expect(add).toBeDisabled();
+  } finally {
+    releaseDelete();
+  }
+  await expect(page.getByText('Couldn’t confirm the deletion.', { exact: false })).toBeVisible();
+  await expect(page.getByText(podium.rank_or_title)).toBeVisible();
+  await expect(add).toBeEnabled();
+  expect(deletes).toBe(1);
 });
