@@ -1,5 +1,5 @@
 import DashboardLoader from '../DashboardLoader';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import type { TeamData, SquadComplaint } from '../types';
 
 interface SquadComplaintsViewProps {
@@ -39,6 +39,9 @@ export default function SquadComplaintsView({ team, apiBase, token }: SquadCompl
   const [loading, setLoading] = useState(Boolean(token));
   const [historyError, setHistoryError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const saving = useRef(false);
+  const viewVersion = useRef(0);
+  const activeRead = useRef<AbortController | null>(null);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
 
@@ -50,31 +53,54 @@ export default function SquadComplaintsView({ team, apiBase, token }: SquadCompl
   const [zoneOrTable, setZoneOrTable] = useState(team?.tableNumber || '');
 
   const loadComplaints = async () => {
-    if (!token) return;
+    if (!token) {
+      setHistoryError('Sign in again to load your squad’s concerns.');
+      setLoading(false);
+      return;
+    }
+    activeRead.current?.abort();
+    const controller = new AbortController();
+    activeRead.current = controller;
     setLoading(true);
     setHistoryError('');
+    const timeout = window.setTimeout(() => controller.abort(), 8000);
     try {
       const res = await fetch(`${apiBase}/api/squad/complaints`, {
         headers: { Authorization: `Bearer ${token}` },
+        signal: controller.signal,
       });
       const data = await res.json();
-      if (!res.ok || !data.success) throw new Error(data.error || 'Failed to fetch complaints');
-      setComplaints(data.complaints || []);
-    } catch (err: any) {
-      setHistoryError(err.message || 'Unable to load squad concerns.');
+      if (!res.ok || data?.success !== true || !Array.isArray(data.complaints)) {
+        throw new Error(data?.error || 'Unable to load squad concerns.');
+      }
+      if (activeRead.current === controller) setComplaints(data.complaints);
+    } catch {
+      if (activeRead.current === controller) {
+        setHistoryError('Unable to load squad concerns. Refresh status to try again.');
+      }
     } finally {
-      setLoading(false);
+      window.clearTimeout(timeout);
+      if (activeRead.current === controller) {
+        activeRead.current = null;
+        setLoading(false);
+      }
     }
   };
 
   useEffect(() => {
-    if (token) {
-      loadComplaints();
-    }
-  }, [apiBase, token]);
+    setComplaints([]);
+    void loadComplaints();
+    return () => {
+      viewVersion.current++;
+      activeRead.current?.abort();
+      activeRead.current = null;
+    };
+  }, [apiBase, token, team?.id]);
 
   const handleSubmit = async (e: React.SubmitEvent) => {
     e.preventDefault();
+    if (saving.current) return;
+    if (!token) { setError('Sign in again to submit a concern.'); return; }
     setError('');
     setSuccess('');
 
@@ -87,6 +113,8 @@ export default function SquadComplaintsView({ team, apiBase, token }: SquadCompl
       return;
     }
 
+    const submittedFrom = viewVersion.current;
+    saving.current = true;
     setSubmitting(true);
     try {
       const res = await fetch(`${apiBase}/api/squad/complaints`, {
@@ -106,13 +134,15 @@ export default function SquadComplaintsView({ team, apiBase, token }: SquadCompl
       const data = await res.json();
       if (!res.ok || !data.success) throw new Error(data.error || 'Failed to submit concern');
 
-      setSuccess('Your concern has been logged. Control desk and coordinators have been notified.');
+      if (viewVersion.current !== submittedFrom) return;
+      setSuccess('Your concern has been logged for the event control desk.');
       setTitle('');
       setDescription('');
-      await loadComplaints();
+      void loadComplaints();
     } catch (err: any) {
-      setError(err.message || 'Failed to submit concern.');
+      if (viewVersion.current === submittedFrom) setError(err.message || 'Failed to submit concern.');
     } finally {
+      saving.current = false;
       setSubmitting(false);
     }
   };
@@ -132,7 +162,7 @@ export default function SquadComplaintsView({ team, apiBase, token }: SquadCompl
           <div className="squad-concerns-fields">
             <label className="form-label">
               Issue category
-              <select className="form-input" value={category} onChange={(e) => setCategory(e.target.value)}>
+              <select className="form-input" disabled={submitting} value={category} onChange={(e) => setCategory(e.target.value)}>
                 {Object.entries(CATEGORY_MAP).map(([key, label]) => (
                   <option key={key} value={key}>{label}</option>
                 ))}
@@ -140,7 +170,7 @@ export default function SquadComplaintsView({ team, apiBase, token }: SquadCompl
             </label>
             <label className="form-label">
               Urgency
-              <select className="form-input" value={severity} onChange={(e) => setSeverity(e.target.value as typeof severity)}>
+              <select className="form-input" disabled={submitting} value={severity} onChange={(e) => setSeverity(e.target.value as typeof severity)}>
                 <option value="low">Low — Can wait</option>
                 <option value="medium">Medium — Slowing down the squad</option>
                 <option value="high">High — Blocking the squad</option>
@@ -155,6 +185,7 @@ export default function SquadComplaintsView({ team, apiBase, token }: SquadCompl
               <input
                 className="form-input"
                 placeholder="e.g. Power strip keeps tripping"
+                disabled={submitting}
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 minLength={3}
@@ -167,6 +198,7 @@ export default function SquadComplaintsView({ team, apiBase, token }: SquadCompl
               <input
                 className="form-input"
                 placeholder="e.g. Table 24, Zone B"
+                disabled={submitting}
                 value={zoneOrTable}
                 onChange={(e) => setZoneOrTable(e.target.value)}
                 maxLength={100}
@@ -179,6 +211,7 @@ export default function SquadComplaintsView({ team, apiBase, token }: SquadCompl
             <textarea
               className="form-input"
               placeholder="Describe what happened, what you tried, and who you contacted."
+              disabled={submitting}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               minLength={10}
@@ -202,7 +235,7 @@ export default function SquadComplaintsView({ team, apiBase, token }: SquadCompl
       <section className="dash-card" aria-labelledby="squad-concerns-history">
         <div className="squad-concerns-history-head">
           <h2 id="squad-concerns-history" className="dash-panel-title">
-            Your Reported Concerns ({complaints.length})
+            Your Reported Concerns{!historyError && !loading && ` (${complaints.length})`}
           </h2>
           <button type="button" onClick={loadComplaints} className="btn-builder-white" disabled={loading}>
             Refresh status
