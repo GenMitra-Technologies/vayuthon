@@ -20,6 +20,8 @@ test('Full minors flow: mark minor at scanner -> follow link to /desk/consent ->
   let guardianApproval = { outcome: null, attemptCount: 0 };
   let minorCalls = [];
   let currentRole = 'volunteer';
+  const firstCheckRelease = Promise.withResolvers();
+  const checkDecisions = [];
 
   await page.addInitScript(() => {
     localStorage.setItem('vayuthon_token', 'test-token');
@@ -75,6 +77,8 @@ test('Full minors flow: mark minor at scanner -> follow link to /desk/consent ->
 
       if (url.pathname === '/api/volunteer/checkin-token') {
         const body = JSON.parse(request.postData() || '{}');
+        checkDecisions.push(body.ageDecision);
+        if (checkDecisions.length === 1) await firstCheckRelease.promise;
         if (body.ageDecision === 'minor') {
           participant.age_category = 'minor';
         }
@@ -195,7 +199,16 @@ test('Full minors flow: mark minor at scanner -> follow link to /desk/consent ->
   // 3. Scanner asks for age decision -> choose "Under 18 (13-17)"
   const under18Btn = page.getByRole('button', { name: 'Under 18 (13-17)' });
   await expect(under18Btn).toBeVisible({ timeout: 5000 });
-  await under18Btn.click();
+  try {
+    await under18Btn.click();
+    const choices = page.getByRole('region', { name: 'Entrance age check' });
+    await expect(choices.getByRole('button', { name: '18 or older' })).toBeDisabled();
+    await expect(under18Btn).toBeDisabled();
+    await expect(choices.getByRole('button', { name: 'Under 13 - not eligible' })).toBeDisabled();
+    await expect.poll(() => checkDecisions).toEqual(['minor']);
+  } finally {
+    firstCheckRelease.resolve();
+  }
 
   // 4. Scanner error displayed with "Send to Onboarder desk →"
   const deskLink = page.getByRole('link', { name: /Send to Onboarder desk/i });
@@ -268,4 +281,5 @@ test('Full minors flow: mark minor at scanner -> follow link to /desk/consent ->
   // 10. Check-in passes successfully!
   await expect(page.getByText('Check-in confirmed successfully!')).toBeVisible({ timeout: 10000 });
   expect(participant.checked_in_at).toBeTruthy();
+  expect(checkDecisions).toEqual(['minor', 'minor']);
 });

@@ -1,7 +1,7 @@
 import QrCameraFrame from '../QrCameraFrame';
 import { resolveApiBase } from '../../../utils/api-base';
 import "../../privacy/privacy.css";
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useQrCamera } from '../useQrCamera';
 
 interface VolunteerScannerProps {
@@ -37,6 +37,8 @@ export default function VolunteerScanner({ onCheckInToken, initialMode }: Volunt
   const [scanSuccess, setScanSuccess] = useState<string>('');
   const [blockedParticipantId, setBlockedParticipantId] = useState<string | null>(null);
   const [pendingToken, setPendingToken] = useState<string>('');
+  const [submittingAge, setSubmittingAge] = useState(false);
+  const ageInFlight = useRef(false);
 
   const apiBase = resolveApiBase();
   const token = typeof window !== 'undefined' ? localStorage.getItem('vayuthon_token') : null;
@@ -71,7 +73,7 @@ export default function VolunteerScanner({ onCheckInToken, initialMode }: Volunt
 
   const selectedStation = stationModes.find((mode) => mode.key === scanMode);
   const handleScan = async (decodedText: string) => {
-    if (!selectedStation) return;
+    if (!selectedStation || ageInFlight.current || pendingToken) return;
     setScanError('');
     setScanSuccess('');
 
@@ -109,10 +111,31 @@ export default function VolunteerScanner({ onCheckInToken, initialMode }: Volunt
   );
 
   const startCamera = () => {
-    if (!selectedStation) return;
+    if (!selectedStation || ageInFlight.current || pendingToken) return;
     setScanError('');
     setScanSuccess('');
     camera.start();
+  };
+
+  const submitAgeDecision = async (age: 'adult' | 'minor' | 'under13') => {
+    if (!pendingToken || ageInFlight.current) return;
+    ageInFlight.current = true;
+    setSubmittingAge(true);
+    setScanError('');
+    setBlockedParticipantId(null);
+    try {
+      const result = await onCheckInToken(pendingToken, age);
+      if (age !== 'under13') {
+        setScanSuccess(`Check-in confirmed successfully!${result.confirmationStatus !== 'confirmed' ? ' Consent confirmation is still pending.' : ''}`);
+      }
+    } catch (error: any) {
+      setScanError(error.message || 'Check-in request failed.');
+      if (error.participantId) setBlockedParticipantId(error.participantId);
+    } finally {
+      setPendingToken('');
+      setSubmittingAge(false);
+      ageInFlight.current = false;
+    }
   };
 
   return (
@@ -132,7 +155,9 @@ export default function VolunteerScanner({ onCheckInToken, initialMode }: Volunt
               key={mode.key}
               type="button"
               aria-pressed={isSelected}
+              disabled={submittingAge}
               onClick={() => {
+                if (ageInFlight.current) return;
                 camera.close();
                 setPendingToken('');
                 setScanMode(mode.key);
@@ -165,66 +190,20 @@ export default function VolunteerScanner({ onCheckInToken, initialMode }: Volunt
       )}
       {!selectedStation && <p role="status">Select a station before scanning.</p>}
       <div style={{ marginTop: '22px', paddingTop: '18px', borderTop: '1px solid #E2E8F0' }}>
-        <button type="button" onClick={camera.open ? camera.close : startCamera} disabled={!camera.open && !selectedStation} className="btn-builder" style={{ padding: '10px 18px', fontSize: '13px', cursor: 'pointer' }}>
+        <button type="button" onClick={camera.open ? camera.close : startCamera} disabled={submittingAge || (!camera.open && (!selectedStation || Boolean(pendingToken)))} className="btn-builder" style={{ padding: '10px 18px', fontSize: '13px', cursor: 'pointer' }}>
           {camera.open ? 'Close scanner' : `Open QR scanner${selectedStation ? ` (${selectedStation.label})` : ''}`}
         </button>
         {pendingToken && (
           <div role="region" aria-label="Entrance age check" style={{ marginTop: 14, padding: 14, background: '#FFF7ED', border: '1px solid #FDBA74', borderRadius: 8 }}>
             <strong>Physical ID age check</strong>
             <p>Confirm the participant’s age before check-in.</p>
-            <button
-              type="button"
-              onClick={async () => {
-                setScanError('');
-                setBlockedParticipantId(null);
-                try {
-                  const result = await onCheckInToken(pendingToken, 'adult');
-                  setScanSuccess(`Check-in confirmed successfully!${result.confirmationStatus !== 'confirmed' ? ' Consent confirmation is still pending.' : ''}`);
-                } catch (e: any) {
-                  setScanError(e.message);
-                  if (e.participantId) setBlockedParticipantId(e.participantId);
-                } finally {
-                  setPendingToken('');
-                }
-              }}
-            >
-              18 or older
-            </button>{' '}
-            <button
-              type="button"
-              onClick={async () => {
-                setScanError('');
-                setBlockedParticipantId(null);
-                try {
-                  const result = await onCheckInToken(pendingToken, 'minor');
-                  setScanSuccess(`Check-in confirmed successfully!${result.confirmationStatus !== 'confirmed' ? ' Consent confirmation is still pending.' : ''}`);
-                } catch (e: any) {
-                  setScanError(e.message);
-                  if (e.participantId) setBlockedParticipantId(e.participantId);
-                } finally {
-                  setPendingToken('');
-                }
-              }}
-            >
-              Under 18 (13-17)
-            </button>{' '}
-            <button
-              type="button"
-              onClick={async () => {
-                setScanError('');
-                setBlockedParticipantId(null);
-                try {
-                  await onCheckInToken(pendingToken, 'under13');
-                } catch (e: any) {
-                  setScanError(e.message);
-                  if (e.participantId) setBlockedParticipantId(e.participantId);
-                } finally {
-                  setPendingToken('');
-                }
-              }}
-            >
-              Under 13 - not eligible
+            <button type="button" disabled={submittingAge} onClick={() => void submitAgeDecision('adult')}>18 or older</button>{' '}
+            <button type="button" disabled={submittingAge} onClick={() => void submitAgeDecision('minor')}>Under 18 (13-17)</button>{' '}
+            <button type="button" disabled={submittingAge} onClick={() => void submitAgeDecision('under13')}>Under 13 - not eligible</button>
+            {' '}<button type="button" disabled={submittingAge} onClick={() => { if (!ageInFlight.current) setPendingToken(''); }}>
+              Cancel age check
             </button>
+            {submittingAge && <p role="status">Checking admission…</p>}
           </div>
         )}
 
