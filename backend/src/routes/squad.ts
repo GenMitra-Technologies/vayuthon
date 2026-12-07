@@ -1007,7 +1007,12 @@ squadRouter.get('/redemptions', async (c) => {
   const db = new DatabaseService(c.env);
 
   try {
-    const redemptions = await db.getParticipantRedemptions(user.id);
+    if (user.impersonation && user.impersonation.mode !== 'account') {
+      return c.json({ success: false, error: 'Personal perk status is unavailable in this workspace.' }, 403);
+    }
+    const participant = await db.getCheckinPassForUser(user.email, user.id);
+    if (!participant?.id) return c.json({ success: false, error: 'No participant record is linked to this account.' }, 404);
+    const redemptions = await db.getParticipantRedemptions(participant.id);
     return c.json({ success: true, redemptions });
   } catch (err: any) {
     return c.json({ success: false, error: err.message }, 500);
