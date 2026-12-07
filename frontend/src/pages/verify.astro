@@ -49,7 +49,7 @@ import Layout from '../layouts/Layout.astro';
           </div>
 
           <!-- Render the saved design used by certificate downloads. -->
-          <div class="verify-certificate-preview">
+          <div id="certificate-preview" class="verify-certificate-preview" hidden>
             <img id="certificate-artwork" alt="Issued VAYUTHON certificate" />
           </div>
 
@@ -152,6 +152,8 @@ import Layout from '../layouts/Layout.astro';
     }
 
     let currentCertId = '';
+    let lookupVersion = 0;
+    let artworkUrl: string | undefined;
 
     function showCredentialError(heading: string, message: string, retry = false) {
       byId('credential-error-heading').textContent = heading;
@@ -171,59 +173,70 @@ import Layout from '../layouts/Layout.astro';
       }
     }
 
-    function verifyCert(certId: string) {
+    async function verifyCert(certId: string) {
       currentCertId = certId;
+      const version = ++lookupVersion;
+      const artwork = byId<HTMLImageElement>('certificate-artwork');
+      const download = byId<HTMLButtonElement>('download-cert-btn');
+      const preview = byId('certificate-preview');
+
+      preview.hidden = true;
+      artwork.removeAttribute('src');
+      download.disabled = true;
+      download.onclick = null;
+      if (artworkUrl) {
+        URL.revokeObjectURL(artworkUrl);
+        artworkUrl = undefined;
+      }
       byId('credential-loading').style.display = 'block';
       byId('credential-content').style.display = 'none';
       byId('credential-error').style.display = 'none';
 
-      fetch(`/api/content/verify/${encodeURIComponent(certId)}`)
-        .then(async res => {
-          if (res.status === 404) return res.json();
-          if (!res.ok) throw new Error('Verification service unavailable');
-          return res.json();
-        })
-        .then(data => {
-          byId('credential-loading').style.display = 'none';
-          if (data.success && data.credential?.valid) {
-            const cred = data.credential;
-            byId('credential-content').style.display = 'block';
-            byId('cert-id').textContent = certId;
-            byId('cert-role').textContent = cred.role === 'winner' ? 'OFFICIAL ACHIEVEMENT CREDENTIAL' : 'OFFICIAL PARTICIPATION CREDENTIAL';
-            byId('cert-hash').textContent = 'Verified';
-            byId('issue-date').textContent = new Date(cred.issued_at).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
+      try {
+        const response = await fetch(`/api/content/verify/${encodeURIComponent(certId)}`);
+        const data = await response.json();
+        if (version !== lookupVersion) return;
+        byId('credential-loading').style.display = 'none';
 
-            byId<HTMLButtonElement>('download-cert-btn').onclick = () => {
-              const verificationUrl = new URL(`/verify?id=${encodeURIComponent(certId)}`, window.location.origin).toString();
-              getCertificateTemplate().then(template => {
-                const svgData = createCertificateSvg({ ...cred, id: certId }, verificationUrl, template);
-                const blob = new Blob([svgData], { type: 'image/svg+xml' });
-                const url = URL.createObjectURL(blob);
-                const a = document.createElement('a');
-                a.href = url;
-                a.download = `VAYUTHON-Certificate-${String(certId).replace(/[^a-zA-Z0-9._-]/g, '_')}.svg`;
-                a.click();
-                setTimeout(() => URL.revokeObjectURL(url), 1000);
-              });
-            };
-            getCertificateTemplate().then(template => {
-              const verificationUrl = new URL(`/verify?id=${encodeURIComponent(certId)}`, window.location.origin).toString();
-              const svgData = createCertificateSvg({ ...cred, id: certId }, verificationUrl, template);
-              const artwork = byId<HTMLImageElement>('certificate-artwork');
-              const previousUrl = artwork.dataset.objectUrl;
-              if (previousUrl) URL.revokeObjectURL(previousUrl);
-              const imageUrl = URL.createObjectURL(new Blob([svgData], { type: 'image/svg+xml' }));
-              artwork.dataset.objectUrl = imageUrl;
-              artwork.src = imageUrl;
-            });
-          } else {
-            showCredentialError('Credential Not Found', 'This credential ID is either invalid, revoked, or has not yet been minted.');
-          }
-        })
-        .catch(() => {
-          byId('credential-loading').style.display = 'none';
-          showCredentialError('Verification Unavailable', 'The credential service could not be reached. Check your connection and retry.', true);
-        });
+        if (response.status === 404 && data?.success === false) {
+          showCredentialError('Credential Not Found', 'This credential ID is either invalid, revoked, or has not yet been minted.');
+          return;
+        }
+        const cred = data?.credential;
+        const issueDate = new Date(cred?.issued_at);
+        if (!response.ok || data?.success !== true || cred?.valid !== true ||
+            typeof cred.recipient_name !== 'string' || !cred.recipient_name.trim() ||
+            typeof cred.issued_at !== 'string' || !Number.isFinite(issueDate.getTime())) {
+          throw new Error('Incomplete verification result');
+        }
+
+        byId('cert-id').textContent = certId;
+        byId('cert-role').textContent = cred.role === 'winner' ? 'OFFICIAL ACHIEVEMENT CREDENTIAL' : 'OFFICIAL PARTICIPATION CREDENTIAL';
+        byId('cert-hash').textContent = 'Verified';
+        byId('issue-date').textContent = issueDate.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
+        byId('credential-content').style.display = 'block';
+
+        const template = await getCertificateTemplate();
+        if (version !== lookupVersion) return;
+        const verificationUrl = new URL(`/verify?id=${encodeURIComponent(certId)}`, window.location.origin).toString();
+        const svgData = createCertificateSvg({ ...cred, id: certId }, verificationUrl, template);
+        const imageUrl = URL.createObjectURL(new Blob([svgData], { type: 'image/svg+xml' }));
+        artworkUrl = imageUrl;
+        artwork.src = imageUrl;
+        preview.hidden = false;
+        download.onclick = () => {
+          const link = document.createElement('a');
+          link.href = imageUrl;
+          link.download = `VAYUTHON-Certificate-${certId.replace(/[^a-zA-Z0-9._-]/g, '_')}.svg`;
+          link.click();
+        };
+        download.disabled = false;
+      } catch {
+        if (version !== lookupVersion) return;
+        byId('credential-loading').style.display = 'none';
+        byId('credential-content').style.display = 'none';
+        showCredentialError('Verification Unavailable', 'The credential could not be verified right now. Please retry.', true);
+      }
     }
 
     byId<HTMLButtonElement>('credential-retry-btn').onclick = () => {
