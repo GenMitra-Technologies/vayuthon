@@ -866,7 +866,7 @@ test('judges land in the current round and see voting when deliberation is open'
   await mockDashboard(page, (route, url) => {
     if (url.pathname === '/api/auth/me') return route.fulfill({ json: { success: true, user: judge } });
     if (url.pathname === '/api/judge/teams') return route.fulfill({ json: {
-      success: true, stageOpen: true, round: { kind: 'final' }, teams: [],
+      success: true, stageOpen: true, totalTeams: 0, round: { kind: 'final' }, teams: [],
     } });
     if (url.pathname === '/api/judge/deliberation/current') {
       return route.fulfill({ json: { success: true, session } });

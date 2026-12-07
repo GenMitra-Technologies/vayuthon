@@ -23,7 +23,7 @@ interface TeamWorkspaceProps {
   user?: AuthUser | null;
   troubleshootingMode?: boolean;
   onSaveTeamName: (name: string) => Promise<void>;
-  onTeamUpdated?: () => void;
+  onTeamUpdated?: (notice?: string, refreshIdentity?: boolean) => void;
 }
 
 export default function TeamWorkspace({ team, loading = false, apiBase = '', token, user, troubleshootingMode = false, onSaveTeamName, onTeamUpdated }: TeamWorkspaceProps) {

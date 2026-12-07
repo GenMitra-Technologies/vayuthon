@@ -121,7 +121,7 @@ export default function JudgeSuite({
     : false;
   const submitted = selected?.myEvaluation?.status === "submitted";
   const busy = savingScore || refreshing;
-  const open = stageOpen === true;
+  const open = stageOpen === true && !queueError;
   const completed = judgeTeams.filter(
     (t) => t.myEvaluation?.status === "submitted",
   ).length;
@@ -279,16 +279,18 @@ export default function JudgeSuite({
           <span className="judge-studio-eyebrow">{roundName}</span>
           <h2>Team evaluations</h2>
         </div>
-        <div className="judge-studio-progress">
-          <span>
-            <strong>{completed}</strong> / {judgeTeams.length} submitted
-          </span>
-          <progress
-            value={completed}
-            max={Math.max(judgeTeams.length, 1)}
-            aria-label="Evaluation progress"
-          />
-        </div>
+        {stageOpen !== null && !queueError && (
+          <div className="judge-studio-progress">
+            <span>
+              <strong>{completed}</strong> / {judgeTeams.length} submitted
+            </span>
+            <progress
+              value={completed}
+              max={Math.max(judgeTeams.length, 1)}
+              aria-label="Evaluation progress"
+            />
+          </div>
+        )}
         <button
           type="button"
           className="judge-secondary"
@@ -312,7 +314,7 @@ export default function JudgeSuite({
         <aside className="judge-team-rail" aria-label="Assigned teams">
           <div className="judge-rail-heading">
             <h3>Your teams</h3>
-            <span>{judgeTeams.length - completed} pending</span>
+            {stageOpen !== null && !queueError && <span>{judgeTeams.length - completed} pending</span>}
           </div>
           <label className="judge-search">
             <span className="judge-sr-only">Search assigned teams</span>
@@ -366,7 +368,7 @@ export default function JudgeSuite({
                 </button>
               );
             })}
-            {!matches.length && (
+            {!matches.length && stageOpen !== null && !queueError && (
               <p className="judge-list-empty">
                 {judgeTeams.length
                   ? "No teams match your search."
