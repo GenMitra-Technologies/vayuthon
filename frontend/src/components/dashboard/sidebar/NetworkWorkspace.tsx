@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 interface NetworkWorkspaceProps {
   apiBase?: string;
   token?: string | null;
@@ -7,17 +7,27 @@ interface NetworkWorkspaceProps {
 
 export default function NetworkWorkspace({ apiBase = '', token, tableNumber }: NetworkWorkspaceProps) {
   const [copied, setCopied] = useState(false);
-  const [configWifi, setConfigWifi] = useState<{ ssid: string; password: string; zone: string } | null>(null);
+  const [config, setConfig] = useState<{ token: string; apiBase: string; ssid: string; password: string; zone: string } | null>(null);
   const [networkError, setNetworkError] = useState('');
+  const [copyError, setCopyError] = useState('');
+  const [retryable, setRetryable] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const copyTimer = useRef<number | undefined>(undefined);
+  const copyScope = useRef(0);
+  const configWifi = config?.token === token && config?.apiBase === apiBase ? config : null;
 
   useEffect(() => {
+    setConfig(null);
+    setCopied(false);
+    setCopyError('');
+    setRetryable(false);
     if (!token) {
-      setConfigWifi(null);
       setNetworkError('Sign in again to view campus network details.');
       return;
     }
     const controller = new AbortController();
-    setConfigWifi(null);
+    let cancelled = false;
+    const timeout = window.setTimeout(() => controller.abort(), 8000);
     setNetworkError('');
     const loadNetworkConfig = async () => {
       try {
@@ -27,35 +37,50 @@ export default function NetworkWorkspace({ apiBase = '', token, tableNumber }: N
           signal: controller.signal,
         });
         const data = await res.json();
-        if (!res.ok) throw new Error(data.error || 'Unable to load network settings.');
-        if (!data.success || !data.network || typeof data.network.ssid !== 'string' || typeof data.network.password !== 'string') {
-          throw new Error('Campus network details are temporarily unavailable. Please try again.');
+        if (cancelled) return;
+        if (res.status === 401 || res.status === 403) {
+          setNetworkError(res.status === 401 ? 'Sign in again to view campus network details.'
+            : typeof data?.error === 'string' ? data.error : 'This account cannot access campus network details.');
+          return;
         }
-        setConfigWifi({
-          ssid: data.network.ssid,
-          password: data.network.password,
+        if (!res.ok || data?.success !== true || typeof data.network?.ssid !== 'string' ||
+          typeof data.network?.password !== 'string' || !data.network.ssid.trim() || !data.network.password.trim()) {
+          throw new Error();
+        }
+        setConfig({
+          token, apiBase, ssid: data.network.ssid, password: data.network.password,
           zone: typeof data.network.zone === 'string' ? data.network.zone : '',
         });
-      } catch (error) {
-        if (!controller.signal.aborted) setNetworkError(error instanceof Error ? error.message : 'Unable to load network settings.');
+      } catch {
+        if (!cancelled) {
+          setNetworkError('Campus Wi-Fi details are temporarily unavailable.');
+          setRetryable(true);
+        }
+      } finally {
+        window.clearTimeout(timeout);
       }
     };
     void loadNetworkConfig();
-    return () => controller.abort();
-  }, [apiBase, token]);
+    return () => { cancelled = true; copyScope.current++; controller.abort(); window.clearTimeout(copyTimer.current); };
+  }, [apiBase, token, attempt]);
 
   const ssid = configWifi?.ssid;
   const password = configWifi?.password;
   const zone = configWifi?.zone;
 
   const handleCopyPass = async () => {
+    const from = copyScope.current;
+    setCopyError('');
+    setCopied(false);
+    window.clearTimeout(copyTimer.current);
     try {
-      if (!password || !navigator.clipboard) throw new Error('Clipboard access is unavailable in this browser.');
+      if (!password || !navigator.clipboard) throw new Error();
       await navigator.clipboard.writeText(password);
+      if (copyScope.current !== from) return;
       setCopied(true);
-      window.setTimeout(() => setCopied(false), 2000);
-    } catch (error) {
-      setNetworkError(error instanceof Error ? error.message : 'Could not copy the network key.');
+      copyTimer.current = window.setTimeout(() => setCopied(false), 2000);
+    } catch {
+      if (copyScope.current === from) setCopyError('Could not copy the Wi-Fi key. You can select and copy it manually.');
     }
   };
 
@@ -82,6 +107,8 @@ export default function NetworkWorkspace({ apiBase = '', token, tableNumber }: N
       </p>
 
       {networkError && <p role="alert" className="dashboard-alert">{networkError}</p>}
+      {retryable && <button type="button" className="btn-builder-white" onClick={() => setAttempt(value => value + 1)}>Retry network details</button>}
+      {configWifi && copyError && <p role="alert" className="dashboard-alert">{copyError}</p>}
 
       {/* Details Grid */}
       <div className="dash-detail-grid">
@@ -113,7 +140,7 @@ export default function NetworkWorkspace({ apiBase = '', token, tableNumber }: N
                 transition: 'all 0.15s ease',
               }}
             >
-              {copied ? 'Copied! ✓' : 'Copy Key'}
+              {copied && password ? 'Copied! ✓' : 'Copy Key'}
             </button>
           </div>
         </div>
@@ -123,7 +150,7 @@ export default function NetworkWorkspace({ apiBase = '', token, tableNumber }: N
         </div>
         <div>
           <span>Coverage Zone</span>
-          <strong>{zone || (networkError ? 'Unavailable' : 'Loading…')}</strong>
+          <strong>{zone || (configWifi ? 'Not specified' : networkError ? 'Unavailable' : 'Loading…')}</strong>
         </div>
       </div>
 
