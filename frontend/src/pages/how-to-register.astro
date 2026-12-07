@@ -33,7 +33,7 @@ import Layout from '../layouts/Layout.astro';
         <h2>Ready to register?</h2>
         <p data-guide-registration-status role="status">Check current registration availability in the portal.</p>
         <div class="registration-start-actions">
-          <a href="/dashboard?action=register" data-registration-guide-link data-default-label="Register a team" class="btn-builder-orange">Register a team</a>
+          <a href="/dashboard?action=register" data-registration-signup-link data-default-label="Register a team" class="btn-builder-orange">Register a team</a>
           <a href="/dashboard/?action=join" class="btn-builder-white">I have a team code</a>
           <a href="/plans/" class="btn-builder-white">Compare team passes</a>
         </div>
@@ -64,7 +64,7 @@ import Layout from '../layouts/Layout.astro';
           </h2>
         </div>
         <p style="font-size: 15px; line-height: 1.7; color: var(--text-body); margin-bottom: 14px;">
-          Once logged in, continue to <a href="/dashboard?action=register" data-registration-guide-link data-default-label="team registration" style="color: var(--brand-orange); font-weight: 700; text-decoration: underline;">team registration</a>. The squad creator automatically becomes the <strong>Squad Captain</strong>.
+          Once logged in, continue to <a href="/dashboard?action=register" data-registration-signup-link data-default-label="team registration" style="color: var(--brand-orange); font-weight: 700; text-decoration: underline;">team registration</a>. The squad creator automatically becomes the <strong>Squad Captain</strong>.
         </p>
         <p style="font-size: 15px; line-height: 1.7; color: var(--text-body); margin: 0;">
           Enter your chosen <strong>Squad Name</strong>, brief problem title (or wildcard innovation title), and your affiliation details if applicable. Solo builders are completely welcome — you can register as a 1-person squad or invite up to 4 additional members later.
@@ -112,7 +112,7 @@ import Layout from '../layouts/Layout.astro';
           Sign in or create your profile to lock in your squad's place at Chalapathi University, Mothadaka, Guntur for 19–20 December 2026.
         </p>
         <div style="display: flex; gap: 14px; justify-content: center; flex-wrap: wrap;">
-          <a href="/dashboard?action=register" data-registration-guide-link data-default-label="See available passes in the portal" class="btn-builder-orange" style="padding: 12px 26px; font-size: 14px;">
+          <a href="/dashboard?action=register" data-registration-signup-link data-default-label="See available passes in the portal" class="btn-builder-orange" style="padding: 12px 26px; font-size: 14px;">
             See available passes in the portal
           </a>
           <a href="/dashboard/?action=join" class="btn-builder-white" style="padding: 12px 22px; font-size: 14px;">
@@ -130,7 +130,7 @@ import Layout from '../layouts/Layout.astro';
 
 
 <style>
-  [data-registration-guide-link][aria-disabled="true"] { cursor: not-allowed; }
+  [data-registration-signup-link][aria-disabled="true"] { cursor: not-allowed; }
   .registration-start { margin-bottom: 28px; }
   .registration-start h2 { margin: 0 0 14px; font: 800 20px var(--font-display); }
   .registration-start-actions { display: flex; flex-wrap: wrap; gap: 12px; }

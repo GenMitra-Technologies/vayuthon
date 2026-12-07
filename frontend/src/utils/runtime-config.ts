@@ -448,11 +448,11 @@ export function applyConfigToDOM(
     });
   }
 
-  // Keep the plans page and the signup guide in sync with live availability.
+  // Keep public signup and plan buttons in sync with live availability.
   const signupClosed = Boolean(cfg.status) && !registrationWindowOpen;
   const signupLinks = [
     ...targetDoc.querySelectorAll<HTMLAnchorElement>('[data-registration-plan-link]'),
-    ...targetDoc.querySelectorAll<HTMLAnchorElement>('[data-registration-guide-link]'),
+    ...targetDoc.querySelectorAll<HTMLAnchorElement>('[data-registration-signup-link]'),
   ];
   signupLinks.forEach((link) => {
     if (!link.dataset || typeof link.hasAttribute !== 'function') return;
