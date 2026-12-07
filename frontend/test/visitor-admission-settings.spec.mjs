@@ -81,3 +81,30 @@ test('admin cannot save default payment settings if the current settings failed 
   await expect(page.getByRole('checkbox', { name: 'Enable public portal checkout' })).toBeChecked();
   expect(loads).toBe(2);
 });
+
+test('an unconfirmed visitor save preserves the draft and prevents a blind resubmit', async ({ page }) => {
+  const submitted = [];
+  await dashboard(page, 'onboarder', 'onboarderVisitors', (route, url) => {
+    if (url.pathname === '/api/config') {
+      return route.fulfill({ json: { success: true, config: { ...settings, visitorPaymentRequired: false } } });
+    }
+    if (url.pathname === '/api/onboarder/visitors' && route.request().method() === 'POST') {
+      submitted.push(route.request().postDataJSON());
+      const visitor = submitted.length === 1 ? {} : { public_id: 'FIXTURE-ISSUED' };
+      return route.fulfill({ status: 201, json: { success: true, visitor } });
+    }
+  });
+  await page.getByLabel('Full name').fill('Fixture Visitor');
+  const save = page.getByRole('button', { name: 'Save visitor' });
+  await save.press('Enter');
+  await expect(page.getByText('The save could not be confirmed. Check the Visitor list before trying again.')).toBeVisible();
+  await expect(page.getByLabel('Full name')).toHaveValue('Fixture Visitor');
+  await expect(save).toBeDisabled();
+  expect(submitted).toHaveLength(1);
+  await page.getByRole('button', { name: 'I checked; allow another attempt' }).press('Enter');
+  await expect(save).toBeEnabled();
+  await save.press('Enter');
+  await expect(page.getByText('Visitor recorded: FIXTURE-ISSUED')).toBeVisible();
+  await expect(page.getByLabel('Full name')).toHaveValue('');
+  expect(submitted).toHaveLength(2);
+});
