@@ -9,6 +9,9 @@ interface AdminComplaintsPanelProps {
   view: 'complaints' | 'actions';
 }
 
+// Admin and squad complaint endpoints name the joined coordinator differently.
+type AdminComplaint = SquadComplaint & { coordinator?: SquadComplaint['assigned_coordinator'] };
+
 const CATEGORY_MAP: Record<string, { label: string; icon: string }> = {
   facility_power: { label: 'Facility & Power Desk', icon: '⚡' },
   wifi_connectivity: { label: 'Wi-Fi & Connectivity', icon: '📶' },
@@ -21,7 +24,7 @@ const CATEGORY_MAP: Record<string, { label: string; icon: string }> = {
 };
 
 export default function AdminComplaintsPanel({ apiBase, token, view }: AdminComplaintsPanelProps) {
-  const [complaints, setComplaints] = useState<SquadComplaint[]>([]);
+  const [complaints, setComplaints] = useState<AdminComplaint[]>([]);
   const [coordinators, setCoordinators] = useState<any[]>([]);
   const [actions, setActions] = useState<CoordinatorActionRecord[]>([]);
   const [loading, setLoading] = useState(true);
@@ -283,6 +286,7 @@ export default function AdminComplaintsPanel({ apiBase, token, view }: AdminComp
                 <option value="assigned">Assigned</option>
                 <option value="in_progress">In Progress</option>
                 <option value="resolved">Resolved</option>
+                <option value="escalated">Escalated</option>
               </select>
             </label>
 
@@ -405,9 +409,9 @@ export default function AdminComplaintsPanel({ apiBase, token, view }: AdminComp
                     <div style={{ fontSize: '11.5px', color: '#64748B', display: 'flex', gap: '16px', flexWrap: 'wrap' }}>
                       <span>👤 Reported by: <strong>{item.complainant?.full_name || 'Builder'}</strong> ({item.complainant?.email})</span>
                       <span>🕒 {new Date(item.created_at).toLocaleString('en-IN', { dateStyle: 'short', timeStyle: 'short' })}</span>
-                      {item.assigned_coordinator && (
+                      {item.coordinator && (
                         <span style={{ color: '#4F46E5', fontWeight: 700 }}>
-                          🎯 Assigned: {item.assigned_coordinator.full_name}
+                          🎯 Assigned: {item.coordinator.full_name}
                         </span>
                       )}
                     </div>
