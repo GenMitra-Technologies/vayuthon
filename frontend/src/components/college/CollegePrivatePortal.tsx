@@ -389,8 +389,8 @@ export default function CollegePrivatePortal() {
                       {award.note && <p className="dash-subtitle">{award.note}</p>}
                     </li>)}
                     {leadingAwards.map(award => <li className="spoc-leading-award" key={`leading-${award.categoryId}`}>
-                      <div className="spoc-row"><strong>{award.categoryName}</strong><span className="spoc-badge">Current leader</span></div>
-                      <p className="dash-subtitle">{award.description}</p>
+                      <div className="spoc-row"><strong>{award.categoryName}</strong><span className="spoc-badge">Campus activity</span></div>
+                      <p className="dash-subtitle">Based on this campus’s activity. Not an award result.</p>
                     </li>)}
                   </ul>}
                 </section>
