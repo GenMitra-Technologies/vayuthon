@@ -1,5 +1,5 @@
 import DashboardLoader from '../../DashboardLoader';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 
 interface ScheduleItem {
   id: string;
@@ -14,6 +14,15 @@ interface ScheduleItem {
   is_active: boolean;
 }
 
+function isScheduleItem(value: unknown): value is ScheduleItem {
+  if (!value || typeof value !== 'object') return false;
+  const row = value as Record<string, unknown>;
+  return typeof row.id === 'string' && !!row.id && typeof row.title === 'string' &&
+    typeof row.time_slot === 'string' && typeof row.day_number === 'number' &&
+    typeof row.is_active === 'boolean' &&
+    ['day_label', 'description', 'badge_text', 'badge_color'].every(key => row[key] == null || typeof row[key] === 'string');
+}
+
 interface AdminSchedulePanelProps {
   apiBase: string;
   token?: string | null;
@@ -22,6 +31,10 @@ interface AdminSchedulePanelProps {
 export default function AdminSchedulePanel({ apiBase, token }: AdminSchedulePanelProps) {
   const [items, setItems] = useState<ScheduleItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const [hasSnapshot, setHasSnapshot] = useState(false);
+  const read = useRef<AbortController | null>(null);
+  const write = useRef<AbortController | null>(null);
   const [dayFilter, setDayFilter] = useState<'all' | '1' | '2'>('all');
   const [showAddForm, setShowAddForm] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -39,104 +52,121 @@ export default function AdminSchedulePanel({ apiBase, token }: AdminSchedulePane
 
   const authToken = token || (typeof window !== 'undefined' ? localStorage.getItem('vayuthon_token') : null);
 
-  useEffect(() => {
-    fetchSchedule();
-  }, []);
-
   const fetchSchedule = async () => {
+    if (read.current || write.current) return;
+    const request = new AbortController();
+    read.current = request;
+    const timeout = setTimeout(() => request.abort(), 12000);
     setLoading(true);
+    setLoadError(false);
     try {
       const res = await fetch(`${apiBase}/api/admin/schedule`, {
         headers: { Authorization: `Bearer ${authToken}` },
+        cache: 'no-store', signal: request.signal,
       });
-      if (res.ok) {
-        const data = await res.json();
-        setItems(data.schedule || []);
-      }
-    } catch (e: any) {
-      setMsg({ type: 'error', text: 'Failed to load schedule: ' + e.message });
+      const data = await res.json();
+      if (!res.ok || data?.success !== true || !Array.isArray(data.schedule) ||
+        !data.schedule.every(isScheduleItem)) throw new Error('Schedule unavailable');
+      if (read.current !== request) return;
+      setItems(data.schedule);
+      setHasSnapshot(true);
+    } catch {
+      if (read.current === request) setLoadError(true);
     } finally {
-      setLoading(false);
+      clearTimeout(timeout);
+      if (read.current === request) {
+        read.current = null;
+        setLoading(false);
+      }
     }
   };
 
-  const handleCreate = async (e: React.SubmitEvent) => {
+  useEffect(() => {
+    setItems([]);
+    setHasSnapshot(false);
+    setSaving(false);
+    void fetchSchedule();
+    return () => {
+      read.current?.abort();
+      read.current = null;
+      write.current?.abort();
+      write.current = null;
+    };
+  }, [apiBase, authToken]);
+
+  const writesDisabled = loading || saving || loadError || !hasSnapshot;
+  const performWrite = async (
+    path: string, method: 'POST' | 'PUT' | 'DELETE', message: string,
+    confirmResult: (result: any) => void, body?: Record<string, unknown>,
+  ) => {
+    if (writesDisabled || write.current || read.current) return;
+    const request = new AbortController();
+    write.current = request;
+    const timeout = setTimeout(() => request.abort(), 12000);
+    let refresh = false;
+    setSaving(true);
+    setMsg(null);
+    try {
+      const res = await fetch(`${apiBase}/api/admin/schedule${path}`, {
+        method, signal: request.signal,
+        headers: { Authorization: `Bearer ${authToken}`, 'Content-Type': 'application/json' },
+        body: body ? JSON.stringify(body) : undefined,
+      });
+      const data = await res.json();
+      if (write.current !== request) return;
+      if (!res.ok || data?.success !== true) throw new Error('Unconfirmed update');
+      confirmResult(data);
+      setMsg({ type: 'success', text: message });
+    } catch {
+      if (write.current === request) {
+        setMsg({ type: 'error', text: 'Couldn’t confirm the milestone change. Check the refreshed schedule before trying again.' });
+        refresh = true;
+      }
+    } finally {
+      clearTimeout(timeout);
+      if (write.current === request) {
+        write.current = null;
+        setSaving(false);
+        if (refresh) void fetchSchedule();
+      }
+    }
+  };
+
+  const handleCreate = (e: React.SubmitEvent) => {
     e.preventDefault();
-    if (!title || !timeSlot) {
+    if (writesDisabled) return;
+    if (!title.trim() || !timeSlot.trim()) {
       setMsg({ type: 'error', text: 'Title and Time Slot are required.' });
       return;
     }
-    setSaving(true);
-    try {
-      const res = await fetch(`${apiBase}/api/admin/schedule`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${authToken}`,
-        },
-        body: JSON.stringify({
-          day_number: Number(dayNumber),
-          day_label: dayLabel,
-          time_slot: timeSlot,
-          title,
-          description,
-          badge_text: badgeText,
-          badge_color: badgeColor,
-          display_order: Number(displayOrder),
-        }),
-      });
-      if (res.ok) {
-        const data = await res.json();
-        setItems((prev) => [...prev, data.item]);
-        setMsg({ type: 'success', text: 'New schedule milestone created!' });
-        setShowAddForm(false);
-        setTitle('');
-        setTimeSlot('');
-        setDescription('');
-      } else {
-        const err = await res.json();
-        setMsg({ type: 'error', text: err.error || 'Failed to create item.' });
-      }
-    } catch (err: any) {
-      setMsg({ type: 'error', text: err.message });
-    } finally {
-      setSaving(false);
-    }
+    void performWrite('', 'POST', 'New schedule milestone created!', data => {
+      if (!isScheduleItem(data.item)) throw new Error('Unconfirmed milestone');
+      setItems(prev => [...prev, data.item]);
+      setShowAddForm(false);
+      setTitle('');
+      setTimeSlot('');
+      setDescription('');
+    }, {
+      day_number: Number(dayNumber), day_label: dayLabel, time_slot: timeSlot, title,
+      description, badge_text: badgeText, badge_color: badgeColor, display_order: Number(displayOrder),
+    });
   };
 
-  const handleToggleActive = async (item: ScheduleItem) => {
-    try {
-      const nextActive = !item.is_active;
-      const res = await fetch(`${apiBase}/api/admin/schedule/${item.id}`, {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${authToken}`,
-        },
-        body: JSON.stringify({ is_active: nextActive }),
-      });
-      if (res.ok) {
-        setItems((prev) => prev.map((i) => (i.id === item.id ? { ...i, is_active: nextActive } : i)));
+  const handleToggleActive = (item: ScheduleItem) => {
+    const isActive = !item.is_active;
+    void performWrite(`/${encodeURIComponent(item.id)}`, 'PUT', 'Milestone visibility updated.', data => {
+      if (!isScheduleItem(data.item) || data.item.id !== item.id || data.item.is_active !== isActive) {
+        throw new Error('Unconfirmed visibility change');
       }
-    } catch (e: any) {
-      setMsg({ type: 'error', text: 'Failed to toggle status: ' + e.message });
-    }
+      setItems(prev => prev.map(entry => entry.id === item.id ? data.item : entry));
+    }, { is_active: isActive });
   };
 
-  const handleDelete = async (id: string) => {
-    if (!confirm('Are you sure you want to remove this milestone?')) return;
-    try {
-      const res = await fetch(`${apiBase}/api/admin/schedule/${id}`, {
-        method: 'DELETE',
-        headers: { Authorization: `Bearer ${authToken}` },
-      });
-      if (res.ok) {
-        setItems((prev) => prev.filter((i) => i.id !== id));
-        setMsg({ type: 'success', text: 'Milestone deleted successfully.' });
-      }
-    } catch (e: any) {
-      setMsg({ type: 'error', text: 'Failed to delete: ' + e.message });
-    }
+  const handleDelete = (id: string) => {
+    if (writesDisabled || write.current || !confirm('Are you sure you want to remove this milestone?')) return;
+    void performWrite(`/${encodeURIComponent(id)}`, 'DELETE', 'Milestone deleted successfully.', () => {
+      setItems(prev => prev.filter(entry => entry.id !== id));
+    });
   };
 
   const badgeColorMap: Record<string, { bg: string; text: string; border: string }> = {
@@ -155,7 +185,7 @@ export default function AdminSchedulePanel({ apiBase, token }: AdminSchedulePane
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
       {msg && (
-        <div style={{
+        <div role={msg.type === 'error' ? 'alert' : 'status'} style={{
           padding: '10px 14px',
           borderRadius: '8px',
           fontSize: '12px',
@@ -197,6 +227,7 @@ export default function AdminSchedulePanel({ apiBase, token }: AdminSchedulePane
 
         <button
           type="button"
+          disabled={writesDisabled}
           onClick={() => setShowAddForm(!showAddForm)}
           style={{
             padding: '7px 14px',
@@ -319,7 +350,7 @@ export default function AdminSchedulePanel({ apiBase, token }: AdminSchedulePane
             </button>
             <button
               type="submit"
-              disabled={saving}
+              disabled={writesDisabled}
               style={{ padding: '6px 16px', borderRadius: '6px', border: '1px solid #0B0F19', background: '#0B0F19', color: '#FFFFFF', fontSize: '11.5px', fontWeight: 800, cursor: 'pointer' }}
             >
               {saving ? 'Creating...' : 'Publish Milestone'}
@@ -331,7 +362,12 @@ export default function AdminSchedulePanel({ apiBase, token }: AdminSchedulePane
       {/* Milestones List */}
       {loading ? (
         <DashboardLoader>Loading schedule…</DashboardLoader>
-      ) : filteredItems.length === 0 ? (
+      ) : loadError ? (
+        <div role="alert">
+          <p>Couldn’t load the event schedule.</p>
+          <button type="button" className="btn-builder-white" onClick={() => void fetchSchedule()}>Retry schedule</button>
+        </div>
+      ) : !hasSnapshot ? null : filteredItems.length === 0 ? (
         <div style={{ padding: '24px', textAlign: 'center', fontSize: '12px', color: '#64748B' }}>No milestones found for selected day filter.</div>
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
@@ -385,6 +421,7 @@ export default function AdminSchedulePanel({ apiBase, token }: AdminSchedulePane
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                   <button
                     type="button"
+                    disabled={writesDisabled}
                     onClick={() => handleToggleActive(item)}
                     style={{
                       padding: '4px 8px',
@@ -402,6 +439,7 @@ export default function AdminSchedulePanel({ apiBase, token }: AdminSchedulePane
 
                   <button
                     type="button"
+                    disabled={writesDisabled}
                     onClick={() => handleDelete(item.id)}
                     style={{
                       padding: '4px 8px',
