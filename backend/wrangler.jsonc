@@ -143,6 +143,7 @@
         "EDITION_SLUG": "2026",
         "EMAIL_PROVIDER": "zoho",
         "ENVIRONMENT": "production",
+        "BUILDER_LOGIN_EMAIL_CHANGE_ENABLED": "true",
         "FROM_EMAIL": "vayuthonteam@genmitra.com",
         "ALLOW_SIMULATED_PAYMENTS": "false",
         "CONDUCT_SCORING_ENABLED": "true",
