@@ -448,26 +448,36 @@ export function applyConfigToDOM(
     });
   }
 
-  // Keep both the comparison cards and the bottom actions in sync with live availability.
-  const plansUnavailable = cfg.status && !registrationWindowOpen ? 'Registration Closed'
-    : capacityFull ? 'Registration Full' : null;
-  targetDoc.querySelectorAll<HTMLAnchorElement>('[data-registration-plan-link]').forEach((link) => {
+  // Keep the plans page and the signup guide in sync with live availability.
+  const signupClosed = Boolean(cfg.status) && !registrationWindowOpen;
+  const signupLinks = [
+    ...targetDoc.querySelectorAll<HTMLAnchorElement>('[data-registration-plan-link]'),
+    ...targetDoc.querySelectorAll<HTMLAnchorElement>('[data-registration-guide-link]'),
+  ];
+  signupLinks.forEach((link) => {
     if (!link.dataset || typeof link.hasAttribute !== 'function') return;
-    const disabledLabel = plansUnavailable
-      || (link.dataset.registrationPlanLink === 'team_pass_meals' && mealsPlanSoldOut ? 'Sold out' : null);
+    const isPlan = Boolean(link.dataset.registrationPlanLink);
+    const disabledLabel = signupClosed ? 'Registration Closed'
+      : isPlan && capacityFull ? 'Registration Full'
+      : link.dataset.registrationPlanLink === 'team_pass_meals' && mealsPlanSoldOut ? 'Sold out'
+      : null;
     if (disabledLabel) {
       if (link.hasAttribute('href')) link.dataset.originalHref = link.getAttribute('href') || '';
       link.removeAttribute('href');
       link.setAttribute('aria-disabled', 'true');
       link.setAttribute('tabindex', '-1');
       link.textContent = disabledLabel;
-    } else if (link.dataset.originalHref) {
+      return;
+    }
+
+    if (link.dataset.originalHref) {
       link.setAttribute('href', link.dataset.originalHref);
       link.removeAttribute('data-original-href');
       link.removeAttribute('aria-disabled');
       link.removeAttribute('tabindex');
-      link.textContent = link.dataset.defaultLabel || '';
     }
+    const label = !isPlan && capacityFull ? 'Check the waitlist' : link.dataset.defaultLabel;
+    if (label && link.textContent !== label) link.textContent = label;
   });
   if (cfg.status) {
     const planStatus = capacityFull && registrationWindowOpen ? 'Paid squad slots are full. Check the registration portal for waitlist options.'
@@ -476,6 +486,7 @@ export function applyConfigToDOM(
       : registrationClock.mode === 'opens-on' ? 'Registration opens ' + registrationClock.display + '.'
       : 'Registration is closed.';
     setText('[data-plan-registration-status]', planStatus);
+    setText('[data-guide-registration-status]', planStatus);
   }
 
   const capacityText = cfg.registrationCapacity ? capacityMessage(cfg.registrationCapacity) : '';
