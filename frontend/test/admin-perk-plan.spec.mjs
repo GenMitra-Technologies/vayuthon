@@ -2,15 +2,20 @@ import { expect, test } from '@playwright/test';
 
 const origin = 'http://127.0.0.1:4321';
 
-test('removing a perk’s last plan cannot silently switch its eligibility', async ({ page }) => {
+test('perk plan edits preserve eligibility and existing descriptions', async ({ page }) => {
   const user = { id: 'ops', email: 'ops@example.test', fullName: 'Ops Test', role: 'super_admin', isSystemToken: true };
   await page.addInitScript(account => {
     localStorage.setItem('vayuthon_token', 'test-session');
     localStorage.setItem('vayuthon_user', JSON.stringify(account));
   }, user);
   let items = [{ key: 'test_meal', label: 'Test Meal', category: 'meal', maxCount: 1,
-    stationName: 'Desk', eligiblePlans: ['team_pass_meals'], isActive: true }];
+    stationName: 'Desk', eligiblePlans: ['team_pass_meals'], isActive: true,
+    description: 'Collect at the dining desk.' },
+  { key: 'test_kit', label: 'Fixture Kit', category: 'swag', maxCount: 1,
+    stationName: 'Kit desk', eligiblePlans: ['team_pass'], isActive: true,
+    description: 'Bring your builder pass.' }];
   const writes = [];
+  const savedDescriptions = [];
   let failConfig = true;
   let publicCatalogReads = 0;
   await page.route('**/*', route => {
@@ -23,6 +28,7 @@ test('removing a perk’s last plan cannot silently switch its eligibility', asy
       if (route.request().method() === 'POST') {
         items = route.request().postDataJSON().items;
         writes.push(items[0].eligiblePlans);
+        savedDescriptions.push(items.map(item => item.description));
       }
       return reply({ items });
     }
@@ -50,6 +56,10 @@ test('removing a perk’s last plan cannot silently switch its eligibility', asy
   await perk.getByRole('button', { name: /^✓ Team Pass \+ Meals$/ }).click();
   await expect(perk.getByRole('button', { name: /^✕ Team Pass \+ Meals$/ })).toBeVisible();
   expect(writes).toEqual([['team_pass_meals', 'team_pass'], ['team_pass']]);
+  expect(savedDescriptions).toEqual([
+    ['Collect at the dining desk.', 'Bring your builder pass.'],
+    ['Collect at the dining desk.', 'Bring your builder pass.'],
+  ]);
 });
 
 test('a failed perk save leaves the draft intact and can be retried', async ({ page }) => {

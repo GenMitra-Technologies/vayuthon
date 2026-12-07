@@ -173,6 +173,7 @@ export default function AdminRedemptionsPanel({ apiBase, token }: AdminRedemptio
         stationName: it.stationName || 'Main Counter',
         eligiblePlans: it.eligiblePlans && it.eligiblePlans.length > 0 ? it.eligiblePlans : ['team_pass'],
         isActive: it.isActive,
+        description: it.description,
       }));
 
       const res = await fetch(`${apiBase}/api/admin/redemptions/config`, {
