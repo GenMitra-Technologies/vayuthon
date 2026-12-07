@@ -84,6 +84,9 @@ export default function AdminLeaderboardPanel({ apiBase, token, workspace }: Adm
   const [registrationsPage, setRegistrationsPage] = useState(1);
   const PAGE_SIZE = 10;
   const [directoryStatus, setDirectoryStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+  const directoryRead = useRef<AbortController | null>(null);
+  const contactReviewPending = useRef(false);
+  const [reviewInProgress, setReviewInProgress] = useState(false);
   const [rankingStatus, setRankingStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [statusMsg, setStatusMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
@@ -176,15 +179,39 @@ export default function AdminLeaderboardPanel({ apiBase, token, workspace }: Adm
   });
 
   const fetchColleges = async () => {
+    if (contactReviewPending.current) return;
+    directoryRead.current?.abort();
+    const read = new AbortController();
+    directoryRead.current = read;
+    const timeout = setTimeout(() => read.abort(), 12000);
     setDirectoryStatus('loading');
     try {
-      const res = await fetch(`${apiBase}/api/admin/colleges`, { headers: authHeaders });
+      const res = await fetch(`${apiBase}/api/admin/colleges`, {
+        headers: authHeaders, cache: 'no-store', signal: read.signal,
+      });
       const data = await res.json();
       if (!res.ok || !data.success || !Array.isArray(data.colleges)) throw new Error('College directory unavailable');
+      if (directoryRead.current !== read) return;
       setColleges(data.colleges.map(normalizeCollege));
       setDirectoryStatus('ready');
     } catch {
-      setDirectoryStatus('error');
+      if (directoryRead.current === read) setDirectoryStatus('error');
+    } finally {
+      clearTimeout(timeout);
+      if (directoryRead.current === read) directoryRead.current = null;
+    }
+  };
+
+  const contactReviewChanged = (pending: boolean) => {
+    contactReviewPending.current = pending;
+    setReviewInProgress(pending);
+    if (pending) {
+      directoryRead.current?.abort();
+      directoryRead.current = null;
+      setDirectoryStatus('loading');
+    } else {
+      // Even an unconfirmed PATCH can have committed. Read before exposing directory edits.
+      void fetchColleges();
     }
   };
 
@@ -316,12 +343,18 @@ export default function AdminLeaderboardPanel({ apiBase, token, workspace }: Adm
   };
 
   useEffect(() => {
+    setReviewInProgress(false);
     if (isDirectory) {
       void fetchColleges();
       void fetchContactRequestsCount();
     } else {
       void fetchConfig();
     }
+    return () => {
+      directoryRead.current?.abort();
+      directoryRead.current = null;
+      contactReviewPending.current = false;
+    };
   }, [apiBase, token, isDirectory]);
 
   useEffect(() => {
@@ -849,7 +882,9 @@ export default function AdminLeaderboardPanel({ apiBase, token, workspace }: Adm
       )}
 
       <div className="admin-college-toolbar">
-        <a className="btn-builder-white" href={isDirectory ? '#admin/leaderboard' : '#admin/colleges'}>
+        <a className="btn-builder-white" href={isDirectory ? '#admin/leaderboard' : '#admin/colleges'}
+          aria-disabled={reviewInProgress || undefined}
+          onClick={event => { if (contactReviewPending.current) event.preventDefault(); }}>
           {isDirectory ? 'Open College Rankings' : 'Open College Directory'}
         </a>
         {refreshRecords && recordStatus === 'ready' && (
@@ -920,7 +955,9 @@ export default function AdminLeaderboardPanel({ apiBase, token, workspace }: Adm
                 aria-selected={activeTab === tab.id}
                 aria-controls={activeTab === tab.id ? 'admin-college-tabpanel' : undefined}
                 tabIndex={activeTab === tab.id ? 0 : -1}
+                disabled={reviewInProgress && activeTab !== tab.id}
                 onKeyDown={(event) => {
+                  if (contactReviewPending.current) return;
                   const index = tabs.indexOf(tab);
                   const nextIndex = {
                     ArrowLeft: (index + tabs.length - 1) % tabs.length,
@@ -934,7 +971,7 @@ export default function AdminLeaderboardPanel({ apiBase, token, workspace }: Adm
                   setActiveTab(nextTab);
                   document.getElementById(`admin-college-tab-${nextTab}`)?.focus();
                 }}
-                onClick={() => setActiveTab(tab.id)}
+                onClick={() => { if (!contactReviewPending.current) setActiveTab(tab.id); }}
                 style={{
                   padding: '8px 16px',
                   fontSize: '13px',
@@ -1451,10 +1488,12 @@ export default function AdminLeaderboardPanel({ apiBase, token, workspace }: Adm
                 <button
                   type="button"
                   onClick={() => {
+                    if (contactReviewPending.current) return;
                     setActiveTab('colleges');
                     setCollegeFilter('pending');
                     setCollegePage(1);
                   }}
+                  disabled={reviewInProgress}
                   className="btn-builder-orange"
                   style={{ fontSize: '12px', padding: '5px 12px', cursor: 'pointer' }}
                 >
@@ -1466,6 +1505,7 @@ export default function AdminLeaderboardPanel({ apiBase, token, workspace }: Adm
           <AdminCollegeRequests
             token={token}
             apiBase={apiBase}
+            onReviewPendingChange={contactReviewChanged}
             onPendingCountChange={(count) => {
               contactCountVersion.current++;
               setContactRequestsCount(count);

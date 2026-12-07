@@ -36,10 +36,12 @@ export default function AdminCollegeRequests({
   token,
   apiBase,
   onPendingCountChange,
+  onReviewPendingChange,
 }: {
   token?: string | null;
   apiBase?: string;
   onPendingCountChange?: (count: number) => void;
+  onReviewPendingChange?: (pending: boolean) => void;
 }) {
   const [rows, setRows] = useState<ContactRequest[]>([]);
   const [loading, setLoading] = useState(true);
@@ -117,6 +119,7 @@ export default function AdminCollegeRequests({
     operation.current = current;
     const timeout = setTimeout(() => current.abort(), 12000);
     setReviewingId(id);
+    onReviewPendingChange?.(true);
     setReviewError("");
     setNotice("");
     try {
@@ -151,6 +154,7 @@ export default function AdminCollegeRequests({
       if (operation.current === current) {
         operation.current = null;
         setReviewingId(null);
+        onReviewPendingChange?.(false);
         void load(true);
       }
     }
