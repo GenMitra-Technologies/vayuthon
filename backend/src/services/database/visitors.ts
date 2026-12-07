@@ -18,17 +18,38 @@ export class VisitorsService {
   async listVisitors(editionSlug: string) {
     this.connection.assertCanExecute();
     if (this.connection.isLive && this.connection.client) {
-      const { data, error } = await this.connection.client
-        .from('visitors')
-        .select('id, public_id, full_name, phone, email, organization, purpose, fee, payment_status, payment_method, payment_reference, checked_in_at, recorded_by')
-        .eq('edition_slug', editionSlug)
-        .order('checked_in_at', { ascending: false });
-      if (error) throw new Error(`Database error loading visitors: ${error.message}`);
-      return data || [];
+      const client = this.connection.client;
+      const getPage = (after?: string) => {
+        let query = client
+          .from('visitors')
+          .select('id, public_id, full_name, phone, email, organization, purpose, fee, payment_status, payment_method, payment_reference, checked_in_at, recorded_by')
+          .eq('edition_slug', editionSlug)
+          .order('id', { ascending: true });
+        if (after) query = query.gt('id', after);
+        return query.limit(250);
+      };
+      const visitors: NonNullable<Awaited<ReturnType<typeof getPage>>['data']> = [];
+      let cursor: string | undefined;
+      while (true) {
+        const { data, error } = await getPage(cursor);
+        if (error || !Array.isArray(data)) throw new Error('Unable to load the visitor register.');
+        if (data.length === 0) break;
+        for (const visitor of data) {
+          if (typeof visitor.id !== 'string' || !visitor.id || (cursor && visitor.id <= cursor) ||
+            typeof visitor.checked_in_at !== 'string' || !Number.isFinite(Date.parse(visitor.checked_in_at))) {
+            throw new Error('Unable to load the visitor register.');
+          }
+          visitors.push(visitor);
+          cursor = visitor.id;
+        }
+      }
+      return visitors.sort((a, b) =>
+        Date.parse(b.checked_in_at) - Date.parse(a.checked_in_at) || b.id.localeCompare(a.id)
+      );
     }
     return ((mockStorage as any).visitors || [])
       .filter((visitor: any) => visitor.edition_slug === editionSlug)
-      .sort((a: any, b: any) => String(b.checked_in_at).localeCompare(String(a.checked_in_at)));
+      .sort((a: any, b: any) => Date.parse(b.checked_in_at) - Date.parse(a.checked_in_at) || String(b.id).localeCompare(String(a.id)));
   }
 
   async verifyVisitor(publicId: string, editionSlug: string, verifiedBy: string) {
