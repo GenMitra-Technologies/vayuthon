@@ -27,7 +27,14 @@ export function useQrCamera(
       scanner = new Html5Qrcode(elementId);
       await scanner.start(
         { facingMode: 'environment' },
-        { fps: 10, qrbox: { width: 220, height: 220 } },
+        {
+          fps: 10,
+          qrbox: (width, height) => {
+            // Leave a visible edge around the guide on narrow or short camera previews.
+            const size = Math.max(50, Math.min(220, Math.floor(Math.min(width, height) * 0.8)));
+            return { width: size, height: size };
+          },
+        },
         (text) => {
           if (cancelled || decoded) return;
           decoded = true;
