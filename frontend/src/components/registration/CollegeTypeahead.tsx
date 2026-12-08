@@ -11,6 +11,7 @@ export interface CollegeOption {
 }
 
 interface CollegeTypeaheadProps {
+  inputId?: string;
   value: string;
   collegeId?: string;
   onChange: (collegeName: string, collegeId?: string) => void;
@@ -20,6 +21,7 @@ interface CollegeTypeaheadProps {
 }
 
 export default function CollegeTypeahead({
+  inputId,
   value,
   collegeId,
   onChange,
@@ -272,6 +274,7 @@ export default function CollegeTypeahead({
     <div ref={containerRef} style={{ position: 'relative', width: '100%' }}>
       <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
         <input
+          id={inputId}
           ref={inputRef}
           type="text"
           role="combobox"
