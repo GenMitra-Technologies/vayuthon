@@ -1,7 +1,7 @@
 import DashboardLoader from '../DashboardLoader';
 import { useState, useEffect } from 'react';
 import type { TeamData, AuthUser } from '../types';
-import { createCertificateSvg } from '../../../utils/certificate-svg';
+import { createCertificateSvg, loadCertificateTemplate } from '../../../utils/certificate-svg';
 import type { CertificateTemplate, CertificateTemplateSet } from '../../../utils/certificate-svg';
 
 interface ParticipantCredentialsViewProps {
@@ -16,7 +16,10 @@ export default function ParticipantCredentialsView({ apiBase, team, user, token 
   const [loading, setLoading] = useState(true);
   const [attempt, setAttempt] = useState(0);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [certificateTemplate, setCertificateTemplate] = useState<CertificateTemplate | CertificateTemplateSet | undefined>();
+  const [designAttempt, setDesignAttempt] = useState(0);
+  const [design, setDesign] = useState<
+    { status: 'loading' | 'error' } | { status: 'ready'; template: CertificateTemplate | CertificateTemplateSet | undefined }
+  >({ status: 'loading' });
 
   useEffect(() => {
     const controller = new AbortController();
@@ -46,20 +49,24 @@ export default function ParticipantCredentialsView({ apiBase, team, user, token 
 
   useEffect(() => {
     const controller = new AbortController();
-    fetch(`${apiBase}/api/config`, { signal: controller.signal }).then(response => response.json()).then(data => {
-      if (!controller.signal.aborted && data.config?.certificateTemplate) setCertificateTemplate(data.config.certificateTemplate);
-    }).catch(() => {});
+    setDesign({ status: 'loading' });
+    loadCertificateTemplate(`${apiBase}/api/config`, controller.signal).then(template => {
+      if (!controller.signal.aborted) setDesign({ status: 'ready', template });
+    }).catch(() => {
+      if (!controller.signal.aborted) setDesign({ status: 'error' });
+    });
     return () => controller.abort();
-  }, [apiBase]);
+  }, [apiBase, designAttempt]);
 
   const handleDownloadSVG = (cred: any) => {
+    if (design.status !== 'ready') return;
     const verifyUrl = new URL(`/verify?id=${encodeURIComponent(cred.id)}`, window.location.origin).toString();
     const svgData = createCertificateSvg({
       ...cred,
       recipient_name: cred.recipient_name || user?.fullName,
       squad_name: cred.squad_name || team?.teamName,
       track: cred.track || team?.solutionMedium?.toUpperCase(),
-    }, verifyUrl, certificateTemplate);
+    }, verifyUrl, design.template);
     const blob = new Blob([svgData], { type: 'image/svg+xml' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -148,7 +155,16 @@ export default function ParticipantCredentialsView({ apiBase, team, user, token 
         </div>
       )}
 
-      {credentials.map((cred) => (
+      {!loading && !loadError && credentials.length > 0 && design.status === 'loading' && (
+        <p role="status">Loading the certificate design…</p>
+      )}
+      {!loading && !loadError && credentials.length > 0 && design.status === 'error' && (
+        <div>
+          <p role="alert">The certificate design couldn’t be loaded. You can still verify your certificate.</p>
+          <button type="button" className="btn-builder-white" onClick={() => setDesignAttempt(value => value + 1)}>Retry certificate design</button>
+        </div>
+      )}
+      {!loading && !loadError && credentials.map((cred) => (
         <div
           key={cred.id}
           style={{
@@ -188,6 +204,7 @@ export default function ParticipantCredentialsView({ apiBase, team, user, token 
               <button
                 type="button"
                 onClick={() => handleDownloadSVG(cred)}
+                disabled={design.status !== 'ready'}
                 className="btn-builder"
                 style={{
                   padding: '9px 16px',
