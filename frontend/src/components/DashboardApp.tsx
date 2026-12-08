@@ -1603,11 +1603,16 @@ export default function DashboardApp() {
                     } else {
                       setStatusMsg(null);
                     }
-                    if (token) {
-                      fetchMe(token);
-                      fetchMyTeam(token, 'overview');
-                    }
-                    setActiveTab(newTeamData.status === 'confirmed' ? 'squad' : 'payment');
+                    const destination = newTeamData.status === 'confirmed' ? 'squad' : 'payment';
+                    const nextUrl = new URL(window.location.href);
+                    if (nextUrl.searchParams.get('action') === 'register') nextUrl.searchParams.delete('action');
+                    nextUrl.hash = destination;
+                    window.history.replaceState(null, '', nextUrl);
+                    // The account refresh also reads the saved squad. Set the
+                    // destination first so the old unregistered guard cannot
+                    // bounce a newly registered captain back to signup.
+                    if (token) void fetchMe(token);
+                    setActiveTab(destination);
                   }}
                 />
               )}

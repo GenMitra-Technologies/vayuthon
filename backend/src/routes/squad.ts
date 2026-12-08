@@ -431,7 +431,7 @@ squadRouter.post('/payment/retry', async (c) => {
   const user = c.get('user');
   const db = new DatabaseService(c.env);
   const team = await getUserSquad(db, user,
-    'id, edition_slug, team_name, captain_name, captain_email, captain_phone, status, registration_plan, registration_plan_id, original_price, coupon_discount, amount_paid, payments(order_id, provider, amount, amount_subunits, currency, status, receipt, created_at, plan_change_retired_at)'
+    'id, edition_slug, team_name, captain_name, captain_email, captain_phone, status, registration_plan, registration_plan_id, public_checkout_deferred, original_price, coupon_discount, amount_paid, payments(order_id, provider, amount, amount_subunits, currency, status, receipt, created_at, plan_change_retired_at)'
   );
 
   if (!team) return c.json({ success: false, error: 'No squad registration was found for this account.' }, 404);
@@ -466,6 +466,9 @@ squadRouter.post('/payment/retry', async (c) => {
       return c.json({ success: false, error: `${requestedProvider === 'razorpay' ? 'Razorpay' : 'Cashfree'} checkout is not currently enabled by event administration.` }, 403);
     }
     const selectedPlan = getRegistrationPlan(team.registration_plan || team.registration_plan_id, config.registration_plans);
+    if (team.public_checkout_deferred && !selectedPlan) {
+      return c.json({ success: false, error: 'This plan is no longer available. Change plans before paying, or contact Helpdesk for a coupon.' }, 409);
+    }
     const originalPrice = Number(team.original_price ?? selectedPlan?.price ?? 0);
     const amount = originalPrice - Number(team.coupon_discount || 0) - Number(team.amount_paid || 0);
     const amountSubunits = Math.round(amount * 100);

@@ -125,7 +125,8 @@ test('a pending Razorpay order waits for confirmation without calling Cashfree v
 
 test('dashboard registration keeps unpaid squads on payment and confirms only paid registrations', async () => {
   const source = await readFile(new URL('../src/components/DashboardApp.tsx', import.meta.url), 'utf8');
-  assert.match(source, /setActiveTab\(newTeamData\.status === 'confirmed' \? 'squad' : 'payment'\)/);
+  assert.match(source, /const destination = newTeamData\.status === 'confirmed' \? 'squad' : 'payment';/);
+  assert.match(source, /nextUrl\.hash = destination;[\s\S]*?window\.history\.replaceState\(null, '', nextUrl\);[\s\S]*?setActiveTab\(destination\)/);
   assert.match(source, /if \(newTeamData\.status === 'confirmed'\)\s*\{\s*setStatusMsg/);
 });
 

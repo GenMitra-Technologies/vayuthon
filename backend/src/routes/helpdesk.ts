@@ -119,6 +119,9 @@ helpdeskRouter.post('/payment-links', staffOnly, async (c) => {
       provider = requestedProvider || gateways[0];
       if (!gateways.includes(provider)) return c.json({ success: false, error: 'The selected payment gateway is not enabled.' }, 403);
       const selectedPlan = getRegistrationPlan(team.registration_plan || team.registration_plan_id || 'team_pass', config.registration_plans);
+      if (!payments.length && team.public_checkout_deferred && !selectedPlan) {
+        return c.json({ success: false, error: 'This saved plan is no longer available. Confirm the new plan before creating a payment link.' }, 409);
+      }
       const originalPrice = Number(team.original_price ?? selectedPlan?.price ?? 0);
       const couponDiscount = Number(team.coupon_discount || 0);
       const amountPaid = Number(team.amount_paid || 0);

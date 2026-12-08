@@ -303,6 +303,17 @@ export class PaymentsService {
       || currentRegistrationPayments(mockStorage.payments.filter(row => row.team_id === params.teamId)).length > 0)) {
       throw new Error('The squad or checkout changed. Refresh payment details before continuing.');
     }
+    if (matchedTeam?.deferred_coupon_reservation_id) {
+      const reserved = (mockStorage.couponRedemptions as any[]).find(row =>
+        row.team_id === matchedTeam.id && row.payment_order_id === matchedTeam.deferred_coupon_reservation_id
+        && row.status === 'reserved' && Number(row.original_amount) === Number(matchedTeam.original_price)
+        && Number(row.discount_amount) === Number(matchedTeam.coupon_discount) && Number(row.final_amount) === params.amount
+      );
+      if (!reserved) throw new Error('Your saved coupon is no longer available. Contact Helpdesk before paying.');
+      reserved.payment_order_id = params.orderId;
+      reserved.reserved_at = nowIso;
+      matchedTeam.deferred_coupon_reservation_id = null;
+    }
     if (matchedTeam) {
       (matchedTeam as any).checkout_started_at = nowIso;
     }
@@ -353,7 +364,7 @@ export class PaymentsService {
     const clean = query.trim();
     if (this.connection.isLive && this.connection.client) {
       let builder = this.connection.client.from('teams').select(
-        'id, public_id, edition_slug, team_name, captain_name, captain_email, captain_phone, status, registration_plan, registration_plan_id, original_price, coupon_discount, amount_paid, created_at, participants(id, name, email, phone, is_captain), payments(order_id, provider, amount, amount_subunits, currency, status, receipt, verified_at, created_at, collection_method, collection_reference, plan_change_retired_at)'
+        'id, public_id, edition_slug, team_name, captain_name, captain_email, captain_phone, status, registration_plan, registration_plan_id, public_checkout_deferred, original_price, coupon_discount, amount_paid, created_at, participants(id, name, email, phone, is_captain), payments(order_id, provider, amount, amount_subunits, currency, status, receipt, verified_at, created_at, collection_method, collection_reference, plan_change_retired_at)'
       ).eq('edition_slug', editionSlug);
       if (/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(clean)) builder = builder.eq('id', clean);
       else if (/^VAYU\d{2}-SQ-\d+$/i.test(clean)) builder = builder.ilike('public_id', clean);

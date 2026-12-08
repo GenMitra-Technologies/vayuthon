@@ -345,6 +345,7 @@ export class DatabaseService {
     isSpotRegistration?: boolean;
     spotPrices?: { teamPass: number; meals: number; surcharge: number };
     isAdminRegistration?: boolean;
+    deferredPublicCheckout?: boolean;
     attribution?: Record<string, unknown>;
   }) {
     return this.registrationService.createTeamAtomic(params);
