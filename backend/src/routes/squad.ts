@@ -1,3 +1,4 @@
+import { isPlanChangeCaptain, pendingRegistrationPlanOptions, planChangeLocked } from '../services/pending-registration-plan.ts';
 import { dispatchConfirmationEmailSafe } from './payments.ts';
 import { getRegistrationPlan, getSpotRegistrationPlans } from '../../../shared/registration-plans.ts';
 import { areTeamEditsOpen, isEditWindowOpen } from '../utils/edit-windows.ts';
@@ -36,7 +37,7 @@ squadRouter.use('*', async (c, next) => {
 const teamSelects = {
   overview: 'id, public_id, team_name, registration_plan, registration_plan_id, original_price, coupon_discount, amount_paid, problem_statement_title, solution_medium, captain_name, captain_email, captain_phone, captain_user_id, status, feedback_token, table_number, referral_code, show_in_top_referrers, created_at, finalProgress:submissions(id), documentationProgress:project_documentation_submissions(id), memberProgress:participants(is_captain,confirmation_status)',
   team: 'id, public_id, team_name, registration_plan, registration_plan_id, original_price, coupon_discount, amount_paid, problem_statement_title, solution_medium, captain_name, captain_email, captain_phone, captain_user_id, status, table_number, referral_code, show_in_top_referrers, participants(id, name, email, phone, college, college_id, participant_status, organization, job_role, degree, graduation_year, is_captain, checked_in_at, confirmation_status, confirmed_at, same_device_as_captain), payments(status,amount)',
-  payment: 'id, public_id, team_name, registration_plan, registration_plan_id, original_price, coupon_discount, amount_paid, status, table_number, captain_name, captain_email, captain_phone, captain_user_id, referral_code, payments(order_id, payment_id, invoice_number, provider, amount, amount_subunits, currency, status, receipt, verified_at, created_at, collection_method)',
+  payment: 'id, public_id, edition_slug, team_name, registration_plan, registration_plan_id, original_price, coupon_discount, amount_paid, checkout_started_at, spot_registration_surcharge, spot_team_pass_price, spot_team_pass_meals_price, status, table_number, captain_name, captain_email, captain_phone, captain_user_id, referral_code, payments(order_id, payment_id, invoice_number, provider, amount, amount_subunits, currency, status, receipt, verified_at, created_at, collection_method)',
   submission: 'id, public_id, team_name, problem_statement_title, solution_medium, captain_name, captain_email, captain_phone, captain_user_id, status, table_number, referral_code, submissions(*), documentationSubmission:project_documentation_submissions(*)',
 } as const;
 
@@ -196,6 +197,8 @@ async function getWorkspaceTeam(c: any, scope: keyof typeof teamSelects) {
   }
   const referralStats = user.impersonation && user.impersonation.mode !== 'account' ? null : await db.getSquadReferralStats(team.id, config?.edition_slug || team.edition_slug).catch(() => null);
   const payload = teamPayload(team, user, config, referralStats);
+  const planChangeOptions = scope === 'payment' && isPlanChangeCaptain(team, user)
+    ? pendingRegistrationPlanOptions(team, config) : [];
   if (scope === 'payment' && payload.payment?.status === 'success') {
     const payment = displayedPayment(team.payments);
     Object.assign(payload.payment, {
@@ -210,6 +213,7 @@ async function getWorkspaceTeam(c: any, scope: keyof typeof teamSelects) {
       ...payload,
       payment: payload.payment ?? null,
       hasPaymentReceipt: (team.payments || []).some(canIssueReceipt),
+      planChangeOptions,
     } : payload,
   });
 }
@@ -240,6 +244,40 @@ squadRouter.get('/overview', (c) => getWorkspaceTeam(c, 'overview'));
 squadRouter.get('/team', (c) => getWorkspaceTeam(c, 'team'));
 squadRouter.get('/payment', (c) => getWorkspaceTeam(c, 'payment'));
 squadRouter.get('/submission', (c) => getWorkspaceTeam(c, 'submission'));
+
+squadRouter.patch('/payment/plan', async (c) => {
+  c.header('Cache-Control', 'private, no-store');
+  const user = c.get('user');
+  const body = await c.req.json().catch(() => null);
+  if (!body || !getRegistrationPlan(body.plan) || !getRegistrationPlan(body.currentPlan)
+    || typeof body.expectedPrice !== 'number' || !Number.isSafeInteger(body.expectedPrice) || body.expectedPrice <= 0) {
+    return c.json({ success: false, error: 'Select a registration plan and review its price.' }, 400);
+  }
+  const db = new DatabaseService(c.env);
+  try {
+    const team = await getUserSquad(db, user, teamSelects.payment);
+    if (!team) return c.json({ success: false, error: 'No squad registration was found for this account.' }, 404);
+    if (!isPlanChangeCaptain(team, user)) return c.json({ success: false, error: 'Only the squad captain can change the registration plan.' }, 403);
+    const config = await db.getEventConfig(team.edition_slug || c.env.EDITION_SLUG || '2026');
+    const options = pendingRegistrationPlanOptions(team, config);
+    const currentPlan = team.registration_plan || team.registration_plan_id;
+    if (team.status !== 'pending_payment' || team.payments?.length || team.checkout_started_at || Number(team.amount_paid ?? 0) !== 0) {
+      return c.json({ success: false, error: planChangeLocked }, 409);
+    }
+    if (currentPlan !== body.currentPlan || !options.some(plan => plan.id === body.plan && plan.price === body.expectedPrice)) {
+      return c.json({ success: false, error: 'This plan or price is no longer available. Refresh and review your options.' }, 409);
+    }
+    await db.changePendingRegistrationPlan({
+      teamId: team.id, actorId: user.id, actorEmail: user.email, currentPlan, plan: body.plan, expectedPrice: body.expectedPrice,
+    });
+    return c.json({ success: true });
+  } catch (error: any) {
+    if (error?.code === '42501') return c.json({ success: false, error: 'Only the squad captain can change the registration plan.' }, 403);
+    if (error?.code === '23514') return c.json({ success: false, error: error.message }, 409);
+    return c.json({ success: false, error: 'Could not confirm your plan change. Check payment details before trying again.' }, 503);
+  }
+});
+
 
 squadRouter.post('/withdraw', async (c) => {
   const user = c.get('user');
@@ -409,6 +447,7 @@ squadRouter.post('/payment/retry', async (c) => {
         provider: requestedProvider, orderId: order.orderId, amount,
         amountSubunits: order.amountSubunits, currency: order.currency || config.currency || 'INR',
         receipt: `RCPT-${String(team.id).slice(0, 8)}`,
+        firstAttempt: { expectedPlan: team.registration_plan || team.registration_plan_id },
       });
       return c.json({ success: true, status: 'pending_payment', payment: {
         provider: requestedProvider, orderId: order.orderId, paymentSessionId: order.paymentSessionId,

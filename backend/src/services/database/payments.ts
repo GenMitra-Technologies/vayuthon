@@ -257,6 +257,7 @@ export class PaymentsService {
     amountSubunits: number;
     currency: string;
     receipt: string;
+    firstAttempt?: { expectedPlan: string };
   }) {
     this.connection.assertCanExecute();
     const record = {
@@ -273,6 +274,15 @@ export class PaymentsService {
 
     const nowIso = new Date().toISOString();
     if (this.connection.isLive && this.connection.client) {
+      if (params.firstAttempt) {
+        const { error } = await this.connection.client.rpc('attach_first_registration_payment', {
+          p_team_id: params.teamId, p_expected_plan: params.firstAttempt.expectedPlan,
+          p_provider: params.provider, p_order_id: params.orderId, p_amount: params.amount,
+          p_amount_subunits: params.amountSubunits, p_currency: params.currency, p_receipt: params.receipt,
+        });
+        if (error) throw new Error(error.message);
+        return;
+      }
       await this.connection.client.from('teams').update({ checkout_started_at: nowIso }).eq('id', params.teamId);
       const { data, error } = await this.connection.client
         .from('payments')
@@ -284,6 +294,14 @@ export class PaymentsService {
     }
 
     const matchedTeam = mockStorage.teams.find((t: any) => t.id === params.teamId);
+    if (params.firstAttempt && (!matchedTeam || matchedTeam.status !== 'pending_payment'
+      || Number(matchedTeam.amount_paid ?? 0) !== 0
+      || (matchedTeam.registration_plan || matchedTeam.registration_plan_id) !== params.firstAttempt.expectedPlan
+      || Number(matchedTeam.original_price) - Number(matchedTeam.coupon_discount || 0) !== params.amount
+      || Math.round(params.amount * 100) !== params.amountSubunits
+      || mockStorage.payments.some(row => row.team_id === params.teamId))) {
+      throw new Error('The squad or checkout changed. Refresh payment details before continuing.');
+    }
     if (matchedTeam) {
       (matchedTeam as any).checkout_started_at = nowIso;
     }
