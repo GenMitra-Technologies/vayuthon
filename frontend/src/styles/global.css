@@ -1993,7 +1993,9 @@ section[id], div[id] {
   top: 44px;
   right: 0;
   width: 340px;
-  max-height: 420px;
+  /* Account for the sticky header and keep the list inside short viewports. */
+  max-height: min(420px, calc(100vh - 84px));
+  max-height: min(420px, calc(100dvh - 84px));
   background: #FFFFFF;
   border: 2px solid var(--text-main);
   border-radius: 12px;
@@ -2004,6 +2006,7 @@ section[id], div[id] {
   overflow: hidden;
 }
 .app-notif-header {
+  flex: 0 0 auto;
   padding: 10px 14px;
   background: var(--text-main);
   color: #FFFFFF;
@@ -2028,11 +2031,13 @@ section[id], div[id] {
   color: #FFFFFF;
 }
 .app-notif-list {
+  min-height: 0;
   padding: 8px;
   display: flex;
   flex-direction: column;
   gap: 8px;
   overflow-y: auto;
+  overscroll-behavior-y: contain;
   max-height: 340px;
 }
 .app-notif-item {
@@ -2412,7 +2417,6 @@ section[id], div[id] {
     z-index: 10001;
   }
   .app-notif-list {
-    min-height: 0;
     max-height: none;
   }
 }

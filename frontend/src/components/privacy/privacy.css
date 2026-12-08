@@ -52,6 +52,15 @@
   .privacy-modal__actions { gap: 10px; margin-top: 12px; }
   .privacy-modal__actions button { flex: 1; min-width: 0; padding: 10px; }
 }
+/* A fixed-size footer can consume the reading area on short screens.
+   Let the entire dialog scroll there, without bypassing the notice scroll. */
+@media (max-height: 440px) {
+  .privacy-modal:modal { overflow-y: auto; }
+  .privacy-modal .privacy-modal__reading { flex: 0 0 auto; }
+  .privacy-modal .privacy-modal__scroll { max-height: clamp(96px, 40dvh, 180px); }
+  .privacy-modal .privacy-modal__footer { position: static; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .privacy-modal *, .privacy-workspace *, .privacy-panel { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
 }
