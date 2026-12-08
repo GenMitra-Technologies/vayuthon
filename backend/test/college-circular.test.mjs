@@ -13,6 +13,7 @@ test('onboarding returns personalized circular text for display and copying', as
   assert.match(data.circularKit.circular_draft, /faculty@college.edu/);
   assert.match(data.circularKit.circular_draft, /subject to institutional approval/);
   assert.match(data.circularKit.whatsapp_message, /19–20 December 2026/);
+  assert.ok(data.circularKit.whatsapp_message.split("\n").includes("*Registration and event details:* https://vayuthon.genmitra.com/"));
 });
 test('coordinator email is required, including when logo is omitted', async () => {
   const { coordinatorEmail, ...withoutEmail } = application;
