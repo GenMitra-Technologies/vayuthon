@@ -28,6 +28,52 @@ for (const width of [390, 1280]) {
   });
 }
 
+for (const width of [320, 1280]) {
+  test(`event-day public pages pass axe checks at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 650 });
+    let broadcasting = false;
+    await page.route('**/*', (route) => {
+      const url = new URL(route.request().url());
+      const headers = { 'Access-Control-Allow-Origin': '*' };
+      if (url.pathname === '/api/config') {
+        return route.fulfill({ headers, json: { success: true, config: {
+          live_stream_status: broadcasting ? 'live' : 'standby',
+          live_stream_url: 'https://www.youtube.com/watch?v=abcdefghijk',
+        } } });
+      }
+      if (url.pathname === '/api/content/announcements') {
+        return route.fulfill({ headers, status: 503, json: { success: false } });
+      }
+      if (url.pathname.startsWith('/api/')) {
+        return route.fulfill({ headers, json: { success: true, schedule: [], rankings: [] } });
+      }
+      if (url.hostname === 'www.youtube-nocookie.com') {
+        return route.fulfill({ contentType: 'text/html', body: '<html lang="en"><title>Mock video</title><main>Mock video</main></html>' });
+      }
+      return url.origin === origin ? route.continue() : route.abort();
+    });
+    async function checkAccessibility() {
+      const result = await new AxeBuilder({ page }).exclude('#liveStreamIframe').analyze();
+      expect(result.violations.map(({ id, nodes }) => ({ id, targets: nodes.map(({ target }) => target) }))).toEqual([]);
+    }
+    for (const path of ['/accommodation/', '/coordinators/']) {
+      await test.step(path, async () => {
+        await page.goto(origin + path);
+        await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+        await checkAccessibility();
+      });
+    }
+    await page.goto(origin + '/live/');
+    await expect(page.getByText(/Announcements are temporarily unavailable/)).toBeVisible();
+    await expect(page.locator('#liveStatusText')).toHaveText('BROADCAST STANDBY');
+    await checkAccessibility();
+    broadcasting = true;
+    await page.reload();
+    await expect(page.locator('#liveStatusText')).toHaveText('LIVE ON AIR');
+    await checkAccessibility();
+  });
+}
+
 test('utility page headers preserve feedback loading and credential lookup', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 850 });
   await page.route('**/*', (route) => {

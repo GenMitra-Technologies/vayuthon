@@ -18,7 +18,7 @@ import Layout from '../layouts/Layout.astro';
       </p>
 
       <div class="page-quick-stats" style="display: flex; gap: 10px; flex-wrap: wrap; margin-top: 16px;">
-        <div class="stat-pill" id="liveStatusPill" style="display: inline-flex; align-items: center; gap: 6px; background: #FEF3C7; color: #D97706; border: 1px solid #FDE68A; font-weight: 800;">
+        <div class="stat-pill" id="liveStatusPill" style="display: inline-flex; align-items: center; gap: 6px; background: #FEF3C7; color: #92400E; border: 1px solid #FDE68A; font-weight: 800;">
           <span id="liveStatusDot" style="width: 8px; height: 8px; border-radius: 50%; background: #D97706; display: inline-block;"></span>
           <span id="liveStatusText">CONNECTING…</span>
         </div>
@@ -178,9 +178,9 @@ import Layout from '../layouts/Layout.astro';
                 TIMETABLE
               </span>
             </div>
-            <h3 style="font-family: var(--font-display); font-size: 17px; font-weight: 800; margin: 0 0 14px; color: #0B0F19;">
+            <h2 style="font-family: var(--font-display); font-size: 17px; font-weight: 800; margin: 0 0 14px; color: #0B0F19;">
               Event Milestones
-            </h3>
+            </h2>
 
             <button id="refreshScheduleBtn" type="button" class="btn-builder-orange" style="padding: 8px 12px; font-size: 12px; margin-bottom: 10px;">
               Refresh schedule
@@ -194,7 +194,7 @@ import Layout from '../layouts/Layout.astro';
           </div>
 
           <div style="margin-top: 18px; padding-top: 14px; border-top: 1px solid #E2E8F0;">
-            <a href="/schedule/" style="font-size: 12px; font-weight: 700; color: #FF5500; text-decoration: none;">
+            <a href="/schedule/" style="font-size: 12px; font-weight: 700; color: #9A3412; text-decoration: underline;">
               View Full 24H Event Timeline &rarr;
             </a>
           </div>
@@ -209,9 +209,9 @@ import Layout from '../layouts/Layout.astro';
                 ● LIVE
               </span>
             </div>
-            <h3 style="font-family: var(--font-display); font-size: 17px; font-weight: 800; margin: 0 0 14px; color: #0B0F19;">
+            <h2 style="font-family: var(--font-display); font-size: 17px; font-weight: 800; margin: 0 0 14px; color: #0B0F19;">
               Event Announcements
-            </h3>
+            </h2>
 
             <div id="liveAnnouncementsFeed" style="display: flex; flex-direction: column; gap: 10px; max-height: 360px; overflow-y: auto;">
               <div style="padding: 16px; text-align: center; color: #64748B; font-size: 12px;">
@@ -236,9 +236,9 @@ import Layout from '../layouts/Layout.astro';
                 VOTE & PARTICIPATE
               </span>
             </div>
-            <h3 style="font-family: var(--font-display); font-size: 17px; font-weight: 800; margin: 0 0 14px; color: #0B0F19;">
+            <h2 style="font-family: var(--font-display); font-size: 17px; font-weight: 800; margin: 0 0 14px; color: #0B0F19;">
               Interactive Grand Finale
-            </h3>
+            </h2>
 
             <div style="display: flex; flex-direction: column; gap: 12px;">
               <!-- Audience Voting Banner -->
@@ -317,7 +317,7 @@ import Layout from '../layouts/Layout.astro';
 
           <div style="margin-top: 18px; padding-top: 14px; border-top: 1px solid #E2E8F0;">
             <span style="font-size: 11.5px; color: #64748B;">
-              Technical issues with the stream? Contact <a href="/contact/" style="color: #FF5500; font-weight: 700;">Broadcast Support</a>.
+              Technical issues with the stream? Contact <a href="/contact/" style="color: #9A3412; font-weight: 700; text-decoration: underline;">Broadcast Support</a>.
             </span>
           </div>
         </div>
@@ -411,7 +411,7 @@ import Layout from '../layouts/Layout.astro';
           // LIVE ON AIR
           if (liveStatusPill && liveStatusDot && liveStatusText) {
             liveStatusPill.style.background = '#FEE2E2';
-            liveStatusPill.style.color = '#DC2626';
+            liveStatusPill.style.color = '#991B1B';
             liveStatusPill.style.borderColor = '#FCA5A5';
             liveStatusDot.style.background = '#DC2626';
             liveStatusDot.style.boxShadow = '0 0 8px rgba(220, 38, 38, 0.8)';
@@ -463,7 +463,7 @@ import Layout from '../layouts/Layout.astro';
           // STANDBY (or no URL configured)
           if (liveStatusPill && liveStatusDot && liveStatusText) {
             liveStatusPill.style.background = '#FEF3C7';
-            liveStatusPill.style.color = '#D97706';
+            liveStatusPill.style.color = '#92400E';
             liveStatusPill.style.borderColor = '#FDE68A';
             liveStatusDot.style.background = '#D97706';
             liveStatusDot.style.boxShadow = 'none';
@@ -601,7 +601,7 @@ import Layout from '../layouts/Layout.astro';
         }
       } catch (e) {
         if (announcementBadge) announcementBadge.textContent = hasAnnouncements ? '● SAVED UPDATES' : '● UNAVAILABLE';
-        if (!hasAnnouncements) announcementsFeed.innerHTML = '<div style="padding: 16px; text-align: center; color: #64748B; font-size: 12px;">Announcements are temporarily unavailable. We will retry automatically. <a href="/contact/" style="color: #FF5500; font-weight: 700;">Contact the helpdesk</a> for urgent updates.</div>';
+        if (!hasAnnouncements) announcementsFeed.innerHTML = '<div style="padding: 16px; text-align: center; color: #64748B; font-size: 12px;">Announcements are temporarily unavailable. We will retry automatically. <a href="/contact/" style="color: #9A3412; font-weight: 700; text-decoration: underline;">Contact the helpdesk</a> for urgent updates.</div>';
       }
     }
 
