@@ -66,3 +66,33 @@ test('a confirmed missing credential is not shown as an outage', async ({ page }
   await expect(page.getByRole('heading', { name: 'Credential Not Found' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Retry verification' })).toBeHidden();
 });
+
+test('a certificate design outage does not invalidate a verified credential or offer fallback artwork', async ({ page }) => {
+  let lookups = 0;
+  let designAvailable = false;
+  await page.route('**/api/config', route => designAvailable
+    ? route.fulfill({ json: { success: true, config: { certificateTemplate: {
+      title: 'Official Event Design', primary: '#123456', accent: '#654321', paper: '#ffffff',
+      elements: [
+        { key: 'title', text: 'Official Event Design', x: 600, y: 300, size: 32, align: 'middle' },
+        { key: 'name', text: '{{name}}', x: 600, y: 460, size: 32, align: 'middle' },
+      ],
+    } } } })
+    : route.fulfill({ status: 503, json: { success: false } }));
+  await page.route('**/api/content/verify/design-credential', route => {
+    lookups++;
+    return route.fulfill({ json: credential('Design Example') });
+  });
+  await page.goto(`${origin}/verify/?id=design-credential`);
+  await expect(page.getByText('VERIFIED IN OFFICIAL LEDGER')).toBeVisible();
+  const download = page.getByRole('button', { name: 'Download certificate SVG' });
+  await expect(download).toBeDisabled();
+  await expect(page.locator('#certificate-artwork')).not.toHaveAttribute('src', /^blob:/);
+  designAvailable = true;
+  await page.getByRole('button', { name: 'Retry certificate design' }).click();
+  await expect(download).toBeEnabled();
+  const svg = await page.locator('#certificate-artwork').evaluate(img => fetch(img.src).then(r => r.text()));
+  expect(svg).toContain('Design Example');
+  expect(svg).toContain('Official Event Design');
+  expect(lookups).toBe(1);
+});

@@ -35,6 +35,21 @@ export interface CertificateTemplateSet {
   winner: CertificateTemplate;
 }
 
+// The built-in design is appropriate only when the server confirms no custom design.
+export async function loadCertificateTemplate(url: string, signal?: AbortSignal): Promise<CertificateTemplate | CertificateTemplateSet | undefined> {
+  const response = await fetch(url, { signal, cache: 'no-store' });
+  if (!response.ok) throw new Error('Certificate design unavailable.');
+  const data = await response.json();
+  if (data?.success !== true || !data.config || typeof data.config !== 'object' || Array.isArray(data.config)) {
+    throw new Error('Certificate design unavailable.');
+  }
+  const template = data.config.certificateTemplate;
+  if (template == null) return undefined;
+  const hasElements = (value: any) => value && typeof value === 'object' && Array.isArray(value.elements);
+  if (hasElements(template) || (hasElements(template.participant) && hasElements(template.winner))) return template;
+  throw new Error('Certificate design unavailable.');
+}
+
 export interface CertificateExportOptions {
   printReady?: boolean;
   bleed?: boolean;
