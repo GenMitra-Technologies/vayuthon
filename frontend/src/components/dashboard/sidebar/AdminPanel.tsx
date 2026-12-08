@@ -3,7 +3,8 @@ import { AdminAccommodation } from './AccommodationWorkspace';
 import AdminOverview, { AdminRegistrationStats } from './admin/AdminOverview';
 import type { SquadRegistration } from './admin/admin-roster-types';
 import { resolveApiBase } from '../../../utils/api-base';
-import { useState, lazy } from 'react';
+import { useState, useRef, useEffect, lazy } from 'react';
+import { createPortal } from 'react-dom';
 import type { AdminSubView, AuthUser, AdminRegistrationSummary } from '../types';
 
 const AdminAccounts = lazy(() => import('./admin/AdminAccounts'));
@@ -40,6 +41,19 @@ const AdminSubmissionReviewPanel = lazy(() => import('./admin/AdminSubmissionRev
 const AdminSquadRoster = lazy(() => import('./admin/AdminSquadRoster'));
 const AdminDirectSquadPanel = lazy(() => import('./admin/AdminDirectSquadPanel'));
 const HelpdeskLeads = lazy(() => import('./HelpdeskLeads'));
+
+function SquadActionIcon({ name }: { name: 'register' | 'followup' | 'capacity' | 'settings' | 'refresh' | 'export' | 'talent' }) {
+  const paths = {
+    register: <><path d="M15 20v-1.5a4.5 4.5 0 0 0-4.5-4.5h-3A4.5 4.5 0 0 0 3 18.5V20"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6m-3-3h6"/></>,
+    followup: <><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 3.5h8M8 9h8m-8 4h5m-5 4h3"/></>,
+    capacity: <><path d="M4 19V5m0 14h16"/><path d="m7 15 4-4 3 2 5-6"/><circle cx="19" cy="7" r="1"/></>,
+    settings: <><path d="m14 6 4 4M4 20l4-.8L19 8a2.1 2.1 0 0 0-3-3L5 16z"/><path d="M13 20h7"/></>,
+    refresh: <><path d="M20 7v5h-5M4 17v-5h5"/><path d="M5.6 9A7 7 0 0 1 18 6l2 2M4 16l2 2a7 7 0 0 0 12.4-3"/></>,
+    export: <><path d="M12 3v12m-5-5 5 5 5-5"/><path d="M5 16v4h14v-4"/></>,
+    talent: <><circle cx="9" cy="8" r="4"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0m2-9 2 2 3-4"/></>,
+  };
+  return <span className="admin-squad-action-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">{paths[name]}</svg></span>;
+}
 
 interface AdminPanelProps {
   adminUsers: any[];
@@ -83,11 +97,56 @@ export default function AdminPanel({
   const isSuperAdmin = userRole === 'super_admin';
   const [exporting, setExporting] = useState(false);
   const [exportingTalent, setExportingTalent] = useState(false);
+  const [squadActionsOpen, setSquadActionsOpen] = useState(false);
+  const squadActionsTrigger = useRef<HTMLButtonElement>(null);
+  const squadActionsMenu = useRef<HTMLDivElement>(null);
+  const squadActionsPosition = useRef({ top: 0, right: 16 });
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const accountView = activeSubView === 'users' && !showCoordinatorWorkstreams;
   const rosterView = activeSubView === 'squads' || activeSubView === 'seating' ? activeSubView : null;
   const [adminPath, adminQuery] = adminHash.split('?');
   const selectedTab = adminPath === `#admin/${activeSubView}` ? new URLSearchParams(adminQuery).get('tab') : null;
+
+  useEffect(() => {
+    if (!squadActionsOpen) return;
+    const positionMenu = () => {
+      const rect = squadActionsTrigger.current?.getBoundingClientRect();
+      if (!rect) return;
+      const menuHeight = squadActionsMenu.current?.getBoundingClientRect().height || 394;
+      const belowTop = rect.bottom + 8;
+      squadActionsPosition.current = {
+        top: belowTop + menuHeight <= window.innerHeight - 12 ? belowTop : Math.max(12, rect.top - menuHeight - 8),
+        right: window.innerWidth <= 520 ? 12 : Math.max(12, window.innerWidth - rect.right),
+      };
+      if (squadActionsMenu.current) {
+        squadActionsMenu.current.style.top = `${squadActionsPosition.current.top}px`;
+        squadActionsMenu.current.style.right = `${squadActionsPosition.current.right}px`;
+      }
+    };
+    const closeOnOutsidePointer = (event: PointerEvent) => {
+      const target = event.target;
+      if (target instanceof Node && !squadActionsTrigger.current?.contains(target) && !squadActionsMenu.current?.contains(target)) {
+        setSquadActionsOpen(false);
+      }
+    };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setSquadActionsOpen(false);
+        squadActionsTrigger.current?.focus();
+      }
+    };
+    positionMenu();
+    document.addEventListener('pointerdown', closeOnOutsidePointer);
+    document.addEventListener('keydown', closeOnEscape);
+    window.addEventListener('resize', positionMenu);
+    window.addEventListener('scroll', positionMenu, true);
+    return () => {
+      document.removeEventListener('pointerdown', closeOnOutsidePointer);
+      document.removeEventListener('keydown', closeOnEscape);
+      window.removeEventListener('resize', positionMenu);
+      window.removeEventListener('scroll', positionMenu, true);
+    };
+  }, [squadActionsOpen]);
   const showIncidentQueue = selectedTab === 'incidents';
   const showCoordinatorActions = selectedTab === 'actions';
   const linkedSquadId = adminPath === `#admin/${activeSubView}`
@@ -376,11 +435,40 @@ export default function AdminPanel({
 
         <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
           {activeSubView === 'squads' && (
-            <div className="admin-squad-header-actions" role="group" aria-label="Registration controls">
-              <AdminDirectSquadPanel apiBase={apiBase} token={token || ''} onCreated={onRefresh} />
-              <a className="btn-builder-white" href="#admin/registrationFollowUp">Registration follow-up</a>
-              <a className="btn-builder-white" href="#admin/config?tab=capacity">Registration capacity</a>
-              {token && <AdminRequestWindow apiBase={apiBase} token={token} kind="teamEdits" />}
+            <div className="admin-squad-actions-dropdown">
+              <button ref={squadActionsTrigger} type="button" className="admin-squad-actions-trigger"
+                aria-label="Squad actions" aria-haspopup="true" aria-expanded={squadActionsOpen}
+                aria-controls="admin-squad-actions-menu" onClick={() => setSquadActionsOpen(open => {
+                  if (!open) {
+                    const rect = squadActionsTrigger.current?.getBoundingClientRect();
+                    if (rect) {
+                      const belowTop = rect.bottom + 8;
+                      const menuHeight = squadActionsMenu.current?.getBoundingClientRect().height || 394;
+                      squadActionsPosition.current = {
+                        top: belowTop + menuHeight <= window.innerHeight - 12 ? belowTop : Math.max(12, rect.top - menuHeight - 8),
+                        right: window.innerWidth <= 520 ? 12 : Math.max(12, window.innerWidth - rect.right),
+                      };
+                    }
+                  }
+                  return !open;
+                })}>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
+                <span>Actions</span>
+              </button>
+              {typeof document !== 'undefined' && createPortal(<div ref={squadActionsMenu} id="admin-squad-actions-menu" className="admin-squad-actions-menu" aria-label="Squad actions" hidden={!squadActionsOpen}
+                style={{ top: squadActionsPosition.current.top, right: squadActionsPosition.current.right }}>
+                <AdminDirectSquadPanel apiBase={apiBase} token={token || ''} onCreated={onRefresh}
+                  triggerClassName="admin-squad-action-item" triggerIcon={<SquadActionIcon name="register" />} onTrigger={() => setSquadActionsOpen(false)} />
+                <a className="admin-squad-action-item" href="#admin/registrationFollowUp" onClick={() => setSquadActionsOpen(false)}><SquadActionIcon name="followup" /><span>Registration follow-up</span></a>
+                <a className="admin-squad-action-item" href="#admin/config?tab=capacity" onClick={() => setSquadActionsOpen(false)}><SquadActionIcon name="capacity" /><span>Registration capacity</span></a>
+                {token && <AdminRequestWindow apiBase={apiBase} token={token} kind="teamEdits"
+                  triggerClassName="admin-squad-action-item" triggerIcon={<SquadActionIcon name="settings" />} onTrigger={() => setSquadActionsOpen(false)} />}
+                <button type="button" className="admin-squad-action-item" onClick={() => { setSquadActionsOpen(false); handleRefreshAll(); }}><SquadActionIcon name="refresh" /><span>Refresh</span></button>
+                <button type="button" className="admin-squad-action-item" disabled={exporting}
+                  onClick={() => { setSquadActionsOpen(false); void handleExportCsv(); }}><SquadActionIcon name="export" /><span>{exporting ? 'Exporting CSV…' : 'Export CSV'}</span></button>
+                <button type="button" className="admin-squad-action-item" disabled={exportingTalent}
+                  onClick={() => { setSquadActionsOpen(false); void handleExportSponsorTalentCsv(); }}><SquadActionIcon name="talent" /><span>{exportingTalent ? 'Exporting talent CSV…' : 'Talent CSV'}</span></button>
+              </div>, document.body)}
             </div>
           )}
           {activeSubView === 'config' && selectedTab === 'capacity' && <a className="btn-builder-white" href="#admin/registrationFollowUp">Registration follow-up</a>}
@@ -406,7 +494,7 @@ export default function AdminPanel({
             </button>
           )}
           {showCoordinatorWorkstreams && <a className="btn-builder-white" href="#admin/users">Back to accounts</a>}
-          {!showCoordinatorWorkstreams && !['feedback', 'deliberation', 'conduct', 'coupons', 'upgrades', 'colleges', 'leaderboard', 'badges', 'credentials', 'complaints', 'coordinatorOps', 'registrationFollowUp', 'leads', 'emailDelivery', 'projectFeedback', 'accommodation'].includes(activeSubView) && (
+          {activeSubView !== 'squads' && !showCoordinatorWorkstreams && !['feedback', 'deliberation', 'conduct', 'coupons', 'upgrades', 'colleges', 'leaderboard', 'badges', 'credentials', 'complaints', 'coordinatorOps', 'registrationFollowUp', 'leads', 'emailDelivery', 'projectFeedback', 'accommodation'].includes(activeSubView) && (
           <button
             type="button"
             onClick={handleRefreshAll}
@@ -427,7 +515,7 @@ export default function AdminPanel({
           </button>
           )}
 
-          {currentHeader.showExport && (
+          {currentHeader.showExport && activeSubView !== 'squads' && (
             <>
               <button
                 type="button"

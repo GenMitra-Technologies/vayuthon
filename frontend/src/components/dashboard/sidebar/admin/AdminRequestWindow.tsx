@@ -1,6 +1,6 @@
 import DashboardLoader from '../../DashboardLoader';
 import { workflowEmailSettings } from '../../../../../../shared/workflow-email-settings';
-import { useEffect, useState, type SubmitEvent } from 'react';
+import { useEffect, useState, type ReactNode, type SubmitEvent } from 'react';
 import ActionDialog from '../../ActionDialog';
 import { toIstDateTimeLocal } from './ist-date-time';
 
@@ -21,7 +21,7 @@ const windows = {
   },
 } as const;
 
-type Props = { apiBase: string; token: string; kind: keyof typeof windows };
+type Props = { apiBase: string; token: string; kind: keyof typeof windows; triggerClassName?: string; triggerIcon?: ReactNode; onTrigger?: () => void };
 type WindowSettings = { enabled: boolean; deadline: string; emails: Record<string, boolean> };
 
 function AdminRequestWindowDialog({ apiBase, token, kind, onClose }: Props & { onClose: () => void }) {
@@ -149,12 +149,13 @@ function AdminRequestWindowDialog({ apiBase, token, kind, onClose }: Props & { o
   );
 }
 
-export default function AdminRequestWindow({ apiBase, token, kind }: Props) {
+export default function AdminRequestWindow({ apiBase, token, kind, triggerClassName, triggerIcon, onTrigger }: Props) {
   const [open, setOpen] = useState(false);
 
   return (
     <>
-      <button type="button" className="btn-builder-white" aria-haspopup="dialog" onClick={() => setOpen(true)}>
+      <button type="button" className={triggerClassName || 'btn-builder-white'} aria-haspopup="dialog" onClick={() => { onTrigger?.(); setOpen(true); }}>
+        {triggerIcon}
         {windows[kind].title}
       </button>
       {open && <AdminRequestWindowDialog apiBase={apiBase} token={token} kind={kind} onClose={() => setOpen(false)} />}

@@ -13,7 +13,7 @@ const emptyMember = (isCaptain = false): Member => ({ name: '', email: '', phone
 const blankRoster = (size: number) => Array.from({ length: Math.max(1, Math.min(5, size)) }, (_value, index) => emptyMember(index === 0));
 const control: React.CSSProperties = { width: '100%', minHeight: 38, padding: '8px 10px', border: '1px solid #CBD5E1', borderRadius: 7, color: '#0B0F19', background: '#FFFFFF', font: '12px Inter, sans-serif' };
 
-export default function AdminDirectSquadPanel({ apiBase, token, onCreated, inline = false }: { apiBase: string; token: string; onCreated?: () => void | Promise<void>; inline?: boolean }) {
+export default function AdminDirectSquadPanel({ apiBase, token, onCreated, inline = false, triggerClassName, triggerIcon, onTrigger }: { apiBase: string; token: string; onCreated?: () => void | Promise<void>; inline?: boolean; triggerClassName?: string; triggerIcon?: React.ReactNode; onTrigger?: () => void }) {
   const [config, setConfig] = useState<DeskConfig | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -220,7 +220,7 @@ export default function AdminDirectSquadPanel({ apiBase, token, onCreated, inlin
 
   if (inline) return <section className="dashboard-panel">{feedback}{loading && <DashboardLoader compact>Loading squad registration settings…</DashboardLoader>}{formContent}</section>;
   return <>
-    <button type="button" className="btn-builder-orange" aria-haspopup="dialog" onClick={() => setExpanded(true)}>Register squad</button>
+    <button type="button" className={triggerClassName || 'btn-builder-orange'} aria-haspopup="dialog" onClick={() => { onTrigger?.(); setExpanded(true); }}>{triggerIcon}<span>Register squad</span></button>
     {!expanded && feedback}
     <ModalPortal isOpen={expanded} onClose={() => { if (!saving) setExpanded(false); }} maxWidth="1040px" ariaLabel="Register a squad">{formContent}</ModalPortal>
   </>;
