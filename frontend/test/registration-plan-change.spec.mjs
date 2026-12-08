@@ -50,3 +50,55 @@ test('the captain can change a deferred plan and payment confirmation removes th
   await expect(change).toHaveCount(0);
   expect(writes).toBe(1);
 });
+
+test('Cashfree cancellation keeps the selection and old price until the gateway confirms', async ({ page }) => {
+  const origin = 'http://127.0.0.1:4321';
+  const user = { id: 'fixture-cash-captain', role: 'captain', fullName: 'Fixture Captain',
+    email: 'captain@example.test', profileComplete: true };
+  const team = { id: 'fixture-cash-squad', teamName: 'Fixture Cashfree Squad', status: 'pending_payment',
+    registrationPlan: 'team_pass', originalPrice: 499,
+    payment: { orderId: 'CF_fixture_123', provider: 'cashfree', status: 'created', amount: 499 },
+    planChangeCancelsCheckout: true,
+    planChangeOptions: [{ id: 'team_pass_meals', name: 'Team Pass + Meals', price: 1199 }] };
+  let requests = 0;
+  await page.addInitScript(user => {
+    localStorage.setItem('vayuthon_token', 'test-session');
+    localStorage.setItem('vayuthon_user', JSON.stringify(user));
+    sessionStorage.setItem('vayuthon_conduct_pending:test', 'pending');
+  }, user);
+  await page.route('**/*', async route => {
+    const request = route.request();
+    const url = new URL(request.url());
+    const reply = data => route.fulfill({ json: { success: true, ...data } });
+    if (url.pathname === '/api/auth/me') return reply({ user });
+    if (url.pathname === '/api/squad/overview') return reply({ team: { id: team.id, teamName: team.teamName, status: team.status } });
+    if (url.pathname === '/api/squad/payment') return reply({ team });
+    if (url.pathname === '/api/squad/payment/plan') {
+      expect(request.postDataJSON()).toEqual({ plan: 'team_pass_meals', currentPlan: 'team_pass', expectedPrice: 1199, cancelCheckout: true });
+      if (++requests === 1) return route.fulfill({ status: 202, json: { success: false, cancellationPending: true } });
+      team.registrationPlan = 'team_pass_meals';
+      team.originalPrice = 1199;
+      team.payment = null;
+      team.planChangeCancelsCheckout = false;
+      team.planChangeOptions = [{ id: 'team_pass', name: 'Team Pass', price: 499 }];
+      return reply({});
+    }
+    if (url.pathname === '/api/squad/payment/retry') throw Error('Checkout must not open during a plan change');
+    if (url.pathname.startsWith('/api/')) return reply({});
+    return url.origin === origin ? route.continue() : route.abort();
+  });
+
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto(origin + '/dashboard/#payment');
+  await page.getByRole('button', { name: 'Cancel checkout & change plan', exact: true }).click();
+  await page.getByLabel('New registration plan').selectOption('team_pass_meals');
+  await page.getByRole('button', { name: 'Cancel checkout and save plan' }).click();
+  await expect(page.getByText('₹499', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Continue payment' })).toHaveCount(0);
+  await expect(page.getByLabel('New registration plan')).toHaveValue('team_pass_meals');
+  await page.getByRole('button', { name: 'Check cancellation' }).click();
+  await expect(page.getByText('Plan changed to Team Pass + Meals. No payment was taken.')).toBeVisible();
+  await expect(page.getByText('₹1199', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Choose payment method' })).toBeVisible();
+  expect(requests).toBe(2);
+});

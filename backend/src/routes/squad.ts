@@ -1,4 +1,4 @@
-import { isPlanChangeCaptain, pendingRegistrationPlanOptions, planChangeLocked } from '../services/pending-registration-plan.ts';
+import { cashfreeOrdersForPlanChange, currentRegistrationPayments, isPlanChangeCaptain, pendingRegistrationPlanOptions, planChangeLocked } from '../services/pending-registration-plan.ts';
 import { dispatchConfirmationEmailSafe } from './payments.ts';
 import { getRegistrationPlan, getSpotRegistrationPlans } from '../../../shared/registration-plans.ts';
 import { areTeamEditsOpen, isEditWindowOpen } from '../utils/edit-windows.ts';
@@ -36,13 +36,13 @@ squadRouter.use('*', async (c, next) => {
 
 const teamSelects = {
   overview: 'id, public_id, team_name, registration_plan, registration_plan_id, original_price, coupon_discount, amount_paid, problem_statement_title, solution_medium, captain_name, captain_email, captain_phone, captain_user_id, status, feedback_token, table_number, referral_code, show_in_top_referrers, created_at, finalProgress:submissions(id), documentationProgress:project_documentation_submissions(id), memberProgress:participants(is_captain,confirmation_status)',
-  team: 'id, public_id, team_name, registration_plan, registration_plan_id, original_price, coupon_discount, amount_paid, problem_statement_title, solution_medium, captain_name, captain_email, captain_phone, captain_user_id, status, table_number, referral_code, show_in_top_referrers, participants(id, name, email, phone, college, college_id, participant_status, organization, job_role, degree, graduation_year, is_captain, checked_in_at, confirmation_status, confirmed_at, same_device_as_captain), payments(status,amount)',
-  payment: 'id, public_id, edition_slug, team_name, registration_plan, registration_plan_id, original_price, coupon_discount, amount_paid, checkout_started_at, spot_registration_surcharge, spot_team_pass_price, spot_team_pass_meals_price, status, table_number, captain_name, captain_email, captain_phone, captain_user_id, referral_code, payments(order_id, payment_id, invoice_number, provider, amount, amount_subunits, currency, status, receipt, verified_at, created_at, collection_method)',
+  team: 'id, public_id, team_name, registration_plan, registration_plan_id, original_price, coupon_discount, amount_paid, problem_statement_title, solution_medium, captain_name, captain_email, captain_phone, captain_user_id, status, table_number, referral_code, show_in_top_referrers, participants(id, name, email, phone, college, college_id, participant_status, organization, job_role, degree, graduation_year, is_captain, checked_in_at, confirmation_status, confirmed_at, same_device_as_captain), payments(status,amount,plan_change_retired_at)',
+  payment: 'id, public_id, edition_slug, team_name, registration_plan, registration_plan_id, original_price, coupon_discount, amount_paid, checkout_started_at, spot_registration_surcharge, spot_team_pass_price, spot_team_pass_meals_price, status, table_number, captain_name, captain_email, captain_phone, captain_user_id, referral_code, payments(order_id, payment_id, invoice_number, provider, amount, amount_subunits, currency, status, receipt, verified_at, created_at, collection_method, plan_change_retired_at, upgrade_for_plan)',
   submission: 'id, public_id, team_name, problem_statement_title, solution_medium, captain_name, captain_email, captain_phone, captain_user_id, status, table_number, referral_code, submissions(*), documentationSubmission:project_documentation_submissions(*)',
 } as const;
 
 function displayedPayment(payments: any[] | undefined) {
-  const attempts = payments || [];
+  const attempts = currentRegistrationPayments(payments);
 
   // A successful payment confirms the squad permanently. A later abandoned
   // checkout attempt must never make a confirmed squad look unpaid.
@@ -214,6 +214,7 @@ async function getWorkspaceTeam(c: any, scope: keyof typeof teamSelects) {
       payment: payload.payment ?? null,
       hasPaymentReceipt: (team.payments || []).some(canIssueReceipt),
       planChangeOptions,
+      planChangeCancelsCheckout: planChangeOptions.length > 0 && cashfreeOrdersForPlanChange(team).length > 0,
     } : payload,
   });
 }
@@ -261,14 +262,50 @@ squadRouter.patch('/payment/plan', async (c) => {
     const config = await db.getEventConfig(team.edition_slug || c.env.EDITION_SLUG || '2026');
     const options = pendingRegistrationPlanOptions(team, config);
     const currentPlan = team.registration_plan || team.registration_plan_id;
-    if (team.status !== 'pending_payment' || team.payments?.length || team.checkout_started_at || Number(team.amount_paid ?? 0) !== 0) {
+    const orders = cashfreeOrdersForPlanChange(team);
+    if (team.status !== 'pending_payment' || Number(team.amount_paid ?? 0) !== 0
+      || (currentRegistrationPayments(team.payments).length > 0 && !orders.length)
+      || (Array.isArray(team.payments) && !team.payments.length && team.checkout_started_at)) {
       return c.json({ success: false, error: planChangeLocked }, 409);
     }
     if (currentPlan !== body.currentPlan || !options.some(plan => plan.id === body.plan && plan.price === body.expectedPrice)) {
       return c.json({ success: false, error: 'This plan or price is no longer available. Refresh and review your options.' }, 409);
     }
+    if (orders.length) {
+      if (body.cancelCheckout !== true) {
+        return c.json({ success: false, error: 'Confirm that you want to cancel the existing Cashfree checkout.' }, 409);
+      }
+      if (await db.getDiscountReservationForTeam(team.id)) {
+        return c.json({ success: false, error: 'This checkout has a coupon attached. Contact Helpdesk before changing the plan.' }, 409);
+      }
+      const gateway = new PaymentService(c.env);
+      const checked = await Promise.all(orders.map((row: any) => gateway.getCashfreeOrder(row.order_id)));
+      for (const [i, order] of checked.entries()) {
+        const row = orders[i];
+        if (!order || order.orderId !== row.order_id || order.currency !== String(row.currency).toUpperCase()
+          || !Number.isSafeInteger(Number(row.amount_subunits)) || Number(row.amount_subunits) <= 0
+          || Math.round(order.amount * 100) !== Number(row.amount_subunits)) {
+          return c.json({ success: false, error: 'Could not verify the existing Cashfree order. The plan has not changed.' }, 502);
+        }
+        if (order.status === 'PAID') {
+          return c.json({ success: false, error: 'Cashfree shows a completed payment. Check payment status; the plan has not changed.' }, 409);
+        }
+        if (!['ACTIVE', 'TERMINATED', 'TERMINATION_REQUESTED'].includes(order.status)) {
+          return c.json({ success: false, error: 'The old Cashfree order could not be confirmed cancelled. Contact Helpdesk before changing the plan.' }, 409);
+        }
+      }
+      const states = await Promise.all(checked.map(order => order!.status === 'ACTIVE'
+        ? gateway.terminateCashfreeOrder(order!.orderId) : order!.status));
+      if (states.some(status => status === 'PAID')) {
+        return c.json({ success: false, error: 'Cashfree shows a completed payment. Check payment status; the plan has not changed.' }, 409);
+      }
+      if (!states.every(status => status === 'TERMINATED')) {
+        return c.json({ success: false, cancellationPending: true }, 202);
+      }
+    }
     await db.changePendingRegistrationPlan({
       teamId: team.id, actorId: user.id, actorEmail: user.email, currentPlan, plan: body.plan, expectedPrice: body.expectedPrice,
+      cancelledCashfreeOrderIds: orders.map((order: any) => order.order_id),
     });
     return c.json({ success: true });
   } catch (error: any) {
@@ -338,7 +375,7 @@ squadRouter.post('/payment/reconcile', async (c) => {
   const user = c.get('user');
   const db = new DatabaseService(c.env);
   try {
-    const team = await getUserSquad(db, user, 'id, status, payments(order_id, provider, amount, amount_subunits, currency, status, created_at)');
+    const team = await getUserSquad(db, user, 'id, status, payments(order_id, provider, amount, amount_subunits, currency, status, created_at, plan_change_retired_at)');
     if (!team) return c.json({ success: false, error: 'No squad registration was found for this account.' }, 404);
 
     const records = team.payments || [];
@@ -347,8 +384,8 @@ squadRouter.post('/payment/reconcile', async (c) => {
     }
 
     const current = displayedPayment(records);
-    if (!current?.order_id || !['created', 'processing'].includes(current.status)
-      || !['razorpay', 'cashfree'].includes(current.provider)) {
+    if (!current?.order_id || !['razorpay', 'cashfree'].includes(current.provider)
+      || !(['created', 'processing'].includes(current.status) || (current.provider === 'cashfree' && current.status === 'failed'))) {
       return c.json({ success: true, status: 'pending_payment' });
     }
     const expected = current.amount_subunits == null
@@ -394,7 +431,7 @@ squadRouter.post('/payment/retry', async (c) => {
   const user = c.get('user');
   const db = new DatabaseService(c.env);
   const team = await getUserSquad(db, user,
-    'id, edition_slug, team_name, captain_name, captain_email, captain_phone, status, registration_plan, registration_plan_id, original_price, coupon_discount, amount_paid, payments(order_id, provider, amount, amount_subunits, currency, status, receipt, created_at)'
+    'id, edition_slug, team_name, captain_name, captain_email, captain_phone, status, registration_plan, registration_plan_id, original_price, coupon_discount, amount_paid, payments(order_id, provider, amount, amount_subunits, currency, status, receipt, created_at, plan_change_retired_at)'
   );
 
   if (!team) return c.json({ success: false, error: 'No squad registration was found for this account.' }, 404);
@@ -402,7 +439,7 @@ squadRouter.post('/payment/retry', async (c) => {
     return c.json({ success: false, error: 'This squad payment is already confirmed.' }, 409);
   }
 
-  const payments = [...(team.payments || [])].sort((left: any, right: any) =>
+  const payments = [...currentRegistrationPayments(team.payments)].sort((left: any, right: any) =>
     String(right.created_at || '').localeCompare(String(left.created_at || ''))
   );
   if (payments.some((payment: any) => payment.status === 'success')) {
@@ -562,6 +599,9 @@ squadRouter.post('/payment/retry', async (c) => {
       return c.json({ success: true, status: 'confirmed', alreadyPaid: true });
       }
 
+      if (existingOrder?.status === 'TERMINATION_REQUESTED') {
+        return c.json({ success: false, error: 'Cashfree is finishing cancellation of this checkout. Wait for confirmation before trying again.' }, 409);
+      }
       if (existingOrder?.status === 'ACTIVE' && existingOrder.paymentSessionId && existingOrder.paymentMethods === 'upi') {
         return c.json({
           success: true,

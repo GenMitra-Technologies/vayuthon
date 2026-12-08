@@ -1,3 +1,4 @@
+import { currentRegistrationPayments } from '../services/pending-registration-plan.ts';
 import { Hono } from 'hono';
 import { DatabaseService } from '../services/supabase.ts';
 import { requireAuth } from '../middleware/auth.ts';
@@ -81,7 +82,7 @@ helpdeskRouter.post('/payment-links', staffOnly, async (c) => {
     const matches = await db.searchHelpdeskSquads(teamId, c.env.EDITION_SLUG || '2026', 1);
     const team = matches.find((item: any) => item.id === teamId);
     if (!team) return c.json({ success: false, error: 'Squad not found in this event edition.' }, 404);
-    const payments = [...(team.payments || [])].sort((a: any, b: any) => String(b.created_at || '').localeCompare(String(a.created_at || '')));
+    const payments = [...currentRegistrationPayments(team.payments)].sort((a: any, b: any) => String(b.created_at || '').localeCompare(String(a.created_at || '')));
     if (['confirmed', 'checked_in'].includes(team.status) || payments.some((payment: any) => payment.status === 'success')) {
       return c.json({ success: false, error: 'This squad already has a successful payment.' }, 409);
     }

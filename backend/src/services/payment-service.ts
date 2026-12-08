@@ -141,6 +141,10 @@ export class PaymentService {
     return { valid: false, error: `Unsupported payment provider: ${provider}` };
   }
 
+  async terminateCashfreeOrder(orderId: string) {
+    return this.cashfree.terminateOrder(orderId);
+  }
+
   async getCashfreeOrder(orderId: string) {
     return this.cashfree.getOrder(orderId);
   }
