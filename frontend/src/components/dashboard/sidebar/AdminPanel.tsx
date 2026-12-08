@@ -107,6 +107,11 @@ export default function AdminPanel({
   const [adminPath, adminQuery] = adminHash.split('?');
   const selectedTab = adminPath === `#admin/${activeSubView}` ? new URLSearchParams(adminQuery).get('tab') : null;
 
+  const closeSquadActionsAndReturnFocus = () => {
+    squadActionsTrigger.current?.focus({ preventScroll: true });
+    setSquadActionsOpen(false);
+  };
+
   useEffect(() => {
     if (!squadActionsOpen) return;
     const positionMenu = () => {
@@ -136,6 +141,8 @@ export default function AdminPanel({
       }
     };
     positionMenu();
+    const actions = squadActionsMenu.current;
+    (actions?.querySelector<HTMLElement>('button:not(:disabled), a[href]') ?? actions)?.focus({ preventScroll: true });
     document.addEventListener('pointerdown', closeOnOutsidePointer);
     document.addEventListener('keydown', closeOnEscape);
     window.addEventListener('resize', positionMenu);
@@ -437,7 +444,7 @@ export default function AdminPanel({
           {activeSubView === 'squads' && (
             <div className="admin-squad-actions-dropdown">
               <button ref={squadActionsTrigger} type="button" className="admin-squad-actions-trigger"
-                aria-label="Squad actions" aria-haspopup="true" aria-expanded={squadActionsOpen}
+                aria-label="Squad actions" aria-expanded={squadActionsOpen}
                 aria-controls="admin-squad-actions-menu" onClick={() => setSquadActionsOpen(open => {
                   if (!open) {
                     const rect = squadActionsTrigger.current?.getBoundingClientRect();
@@ -455,19 +462,23 @@ export default function AdminPanel({
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
                 <span>Actions</span>
               </button>
-              {typeof document !== 'undefined' && createPortal(<div ref={squadActionsMenu} id="admin-squad-actions-menu" className="admin-squad-actions-menu" aria-label="Squad actions" hidden={!squadActionsOpen}
+              {typeof document !== 'undefined' && createPortal(<div ref={squadActionsMenu} id="admin-squad-actions-menu" className="admin-squad-actions-menu" role="group" aria-label="Registration controls" tabIndex={-1} hidden={!squadActionsOpen}
+                onBlur={event => {
+                  const next = event.relatedTarget;
+                  if (next instanceof Node && next !== squadActionsTrigger.current && !event.currentTarget.contains(next)) setSquadActionsOpen(false);
+                }}
                 style={{ top: squadActionsPosition.current.top, right: squadActionsPosition.current.right }}>
                 <AdminDirectSquadPanel apiBase={apiBase} token={token || ''} onCreated={onRefresh}
-                  triggerClassName="admin-squad-action-item" triggerIcon={<SquadActionIcon name="register" />} onTrigger={() => setSquadActionsOpen(false)} />
+                  triggerClassName="admin-squad-action-item" triggerIcon={<SquadActionIcon name="register" />} onTrigger={closeSquadActionsAndReturnFocus} />
                 <a className="admin-squad-action-item" href="#admin/registrationFollowUp" onClick={() => setSquadActionsOpen(false)}><SquadActionIcon name="followup" /><span>Registration follow-up</span></a>
                 <a className="admin-squad-action-item" href="#admin/config?tab=capacity" onClick={() => setSquadActionsOpen(false)}><SquadActionIcon name="capacity" /><span>Registration capacity</span></a>
                 {token && <AdminRequestWindow apiBase={apiBase} token={token} kind="teamEdits"
-                  triggerClassName="admin-squad-action-item" triggerIcon={<SquadActionIcon name="settings" />} onTrigger={() => setSquadActionsOpen(false)} />}
-                <button type="button" className="admin-squad-action-item" onClick={() => { setSquadActionsOpen(false); handleRefreshAll(); }}><SquadActionIcon name="refresh" /><span>Refresh</span></button>
+                  triggerClassName="admin-squad-action-item" triggerIcon={<SquadActionIcon name="settings" />} onTrigger={closeSquadActionsAndReturnFocus} />}
+                <button type="button" className="admin-squad-action-item" onClick={() => { closeSquadActionsAndReturnFocus(); handleRefreshAll(); }}><SquadActionIcon name="refresh" /><span>Refresh</span></button>
                 <button type="button" className="admin-squad-action-item" disabled={exporting}
-                  onClick={() => { setSquadActionsOpen(false); void handleExportCsv(); }}><SquadActionIcon name="export" /><span>{exporting ? 'Exporting CSV…' : 'Export CSV'}</span></button>
+                  onClick={() => { closeSquadActionsAndReturnFocus(); void handleExportCsv(); }}><SquadActionIcon name="export" /><span>{exporting ? 'Exporting CSV…' : 'Export CSV'}</span></button>
                 <button type="button" className="admin-squad-action-item" disabled={exportingTalent}
-                  onClick={() => { setSquadActionsOpen(false); void handleExportSponsorTalentCsv(); }}><SquadActionIcon name="talent" /><span>{exportingTalent ? 'Exporting talent CSV…' : 'Talent CSV'}</span></button>
+                  onClick={() => { closeSquadActionsAndReturnFocus(); void handleExportSponsorTalentCsv(); }}><SquadActionIcon name="talent" /><span>{exportingTalent ? 'Exporting talent CSV…' : 'Talent CSV'}</span></button>
               </div>, document.body)}
             </div>
           )}

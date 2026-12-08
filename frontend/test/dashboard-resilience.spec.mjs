@@ -418,21 +418,42 @@ test('admin workflows link directly to the settings that control them', async ({
   });
 
   await page.goto(`${origin}/dashboard/#admin/squads`);
-  const registrationControls = page.getByRole('group', { name: 'Registration controls' });
+  const actions = page.getByRole('button', { name: 'Squad actions' });
+  const registrationControls = page.locator('#admin-squad-actions-menu');
   const openSettings = registrationControls.getByRole('button', { name: 'Team edit settings' });
   const dialog = page.getByRole('dialog', { name: 'Team edit settings' });
   await expect(dialog).toHaveCount(0);
-  await openSettings.click();
+  await actions.focus();
+  await page.keyboard.press('Enter');
+  const register = registrationControls.getByRole('button', { name: 'Register squad' });
+  await expect(register).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(registrationControls).toBeHidden();
+  await expect(actions).toBeFocused();
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  await expect(openSettings).toBeFocused();
+  await page.keyboard.press('Enter');
   await expect(dialog.getByRole('checkbox', { name: 'Allow team edits' })).toBeChecked();
   await expect(dialog.getByLabel('Team edit deadline (IST)')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
-  await expect(openSettings).toBeFocused();
+  await expect(registrationControls).toBeHidden();
+  await expect(actions).toBeFocused();
+  await actions.click();
   await openSettings.click();
   await dialog.getByRole('checkbox', { name: 'Allow team edits' }).uncheck();
   await expect(dialog.getByRole('button', { name: 'Save settings' })).toBeEnabled();
   await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
   await expect(dialog).toHaveCount(0);
+  await expect(actions).toBeFocused();
+  await actions.click();
+  await expect(registrationControls).toBeVisible();
+  await actions.click();
+  await expect(registrationControls).toBeHidden();
+  await actions.click();
   await registrationControls.getByRole('link', { name: 'Registration capacity' }).click();
   await expect(page).toHaveURL(/#admin\/config\?tab=capacity$/);
   await expect(page.getByRole('tab', { name: 'Capacity & Reminders', selected: true })).toBeVisible();
@@ -875,6 +896,8 @@ test('admin registration modal keeps keyboard focus inside and restores the open
   });
   await page.goto(`${origin}/dashboard/#admin/squads`);
   await expect(page.getByRole('link', { name: 'Desk Consent ↗' })).toHaveCount(0);
+  const actions = page.getByRole('button', { name: 'Squad actions' });
+  await actions.click();
   const opener = page.getByRole('button', { name: 'Register squad', exact: true });
   await opener.click();
   await expect(page).toHaveURL(/#admin\/squads$/);
@@ -888,7 +911,8 @@ test('admin registration modal keeps keyboard focus inside and restores the open
   }
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
-  await expect(opener).toBeFocused();
+  await expect(opener).toBeHidden();
+  await expect(actions).toBeFocused();
 });
 
 test('judges land in the current round and see voting when deliberation is open', async ({ page }) => {
