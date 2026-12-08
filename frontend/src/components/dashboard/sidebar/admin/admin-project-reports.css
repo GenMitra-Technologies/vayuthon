@@ -373,7 +373,6 @@
   overflow-y: hidden;
   overscroll-behavior-x: contain;
   -webkit-overflow-scrolling: touch;
-  touch-action: pan-x;
   scrollbar-width: thin;
   gap: 0.35rem;
   border-bottom: 1px solid var(--report-border);
