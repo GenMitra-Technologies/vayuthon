@@ -39,8 +39,7 @@ import Layout from '../layouts/Layout.astro';
         style="
           position: relative;
           width: 100%;
-          aspect-ratio: 16 / 9;
-          max-height: 720px;
+          display: grid;
           background: #000000;
           border: 2px solid #0B0F19;
           border-radius: 16px;
@@ -54,7 +53,7 @@ import Layout from '../layouts/Layout.astro';
         <iframe
           id="liveStreamIframe"
           title="VAYUTHON Official Live Stream"
-          style="width: 100%; height: 100%; border: none; display: none;"
+          style="position: absolute; inset: 0; width: 100%; height: 100%; border: none; display: none;"
           allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
           allowfullscreen
         ></iframe>
@@ -64,18 +63,12 @@ import Layout from '../layouts/Layout.astro';
           id="streamStandbyOverlay"
           style="
             display: flex;
-            position: absolute;
-            top: 0;
-            left: 0;
-            right: 0;
-            bottom: 0;
             background: rgba(11, 15, 25, 0.96);
             color: #FFFFFF;
             flex-direction: column;
             align-items: center;
             justify-content: center;
             text-align: center;
-            padding: 24px;
             z-index: 10;
           "
         >
@@ -91,7 +84,7 @@ import Layout from '../layouts/Layout.astro';
           <p id="standbyMessage" style="font-size: 14px; color: #94A3B8; max-width: 520px; line-height: 1.5; margin: 0 0 20px;">
             The broadcast will appear here when it is available. Check the event schedule for programme details.
           </p>
-          <div style="display: flex; gap: 12px; flex-wrap: wrap; justify-content: center;">
+          <div class="live-standby-actions" style="display: flex; gap: 12px; flex-wrap: wrap; justify-content: center;">
             <button id="retryStreamBtn" type="button" class="btn-builder-orange" style="padding: 8px 18px; font-size: 13px;">
               🔄 Refresh Status
             </button>
@@ -100,7 +93,13 @@ import Layout from '../layouts/Layout.astro';
             </a>
           </div>
         </div>
+        <div id="fullscreenControls" hidden>
+          <button id="exitFullscreenBtn" type="button" class="btn-builder-white">Exit Fullscreen</button>
+          <p id="exitFullscreenStatus" role="status"></p>
+        </div>
       </div>
+
+      <p id="liveConnectionStatus" role="status"></p>
 
       <!-- Stream Control & Telemetry Bar -->
       <div
@@ -147,6 +146,7 @@ import Layout from '../layouts/Layout.astro';
           <button
             id="fullscreenBtn"
             type="button"
+            hidden
             aria-pressed="false"
             class="btn-builder-white"
             style="padding: 6px 14px; font-size: 12px; font-weight: 700; border-radius: 6px;"
@@ -162,6 +162,7 @@ import Layout from '../layouts/Layout.astro';
             🔗 Copy Share Link
           </button>
         </div>
+        <p id="fullscreenStatus" role="status"></p>
         <span id="streamActionStatus" role="status" aria-live="polite" style="position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;"></span>
       </div>
 
@@ -346,6 +347,7 @@ import Layout from '../layouts/Layout.astro';
 
     const playerContainer = document.getElementById('videoPlayerContainer') as HTMLElement | null;
     const iframe = document.getElementById('liveStreamIframe') as HTMLIFrameElement | null;
+    const connectionStatus = document.getElementById('liveConnectionStatus');
     const standbyOverlay = document.getElementById('streamStandbyOverlay') as HTMLElement | null;
     const standbyEyebrow = document.getElementById('standbyEyebrow') as HTMLElement | null;
     const standbyHeading = document.getElementById('standbyHeading') as HTMLElement | null;
@@ -363,6 +365,10 @@ import Layout from '../layouts/Layout.astro';
 
     const theaterBtn = document.getElementById('theaterModeBtn');
     const fullscreenBtn = document.getElementById('fullscreenBtn');
+    const fullscreenStatus = document.getElementById('fullscreenStatus');
+    const fullscreenControls = document.getElementById('fullscreenControls');
+    const exitFullscreenBtn = document.getElementById('exitFullscreenBtn');
+    const exitFullscreenStatus = document.getElementById('exitFullscreenStatus');
     const shareBtn = document.getElementById('shareStreamBtn');
     const retryBtn = document.getElementById('retryStreamBtn');
     const announcementsFeed = document.getElementById('liveAnnouncementsFeed');
@@ -382,6 +388,7 @@ import Layout from '../layouts/Layout.astro';
         const data = await fetchPublicData('/api/config');
         if (!data.config || typeof data.config !== 'object') throw new Error('Missing event config');
         const cfg = data.config || {};
+        if (connectionStatus) connectionStatus.textContent = '';
 
         const rawUrl = cfg.live_stream_url || cfg.liveStreamUrl || '';
         const status = (cfg.live_stream_status || cfg.liveStreamStatus || 'standby').toLowerCase();
@@ -476,6 +483,13 @@ import Layout from '../layouts/Layout.astro';
           }
         }
       } catch (e) {
+        // A status request can fail even while the already-loaded video is still playing.
+        if (iframe?.style.display === 'block') {
+          if (connectionStatus && !connectionStatus.textContent) {
+            connectionStatus.textContent = 'Could not refresh broadcast status. The last confirmed feed is still open. Retrying automatically.';
+          }
+          return;
+        }
         if (liveStatusText) liveStatusText.textContent = 'STATUS UNAVAILABLE';
         if (liveStatusPill) {
           liveStatusPill.style.background = '#F1F5F9';
@@ -492,6 +506,8 @@ import Layout from '../layouts/Layout.astro';
         if (standbyEyebrow) standbyEyebrow.textContent = '// CONNECTION UNAVAILABLE';
         if (standbyHeading) standbyHeading.textContent = 'Unable to Check Broadcast Status';
         if (standbyMessage) standbyMessage.textContent = 'Please refresh the status or try again shortly. You can still view the event schedule.';
+      } finally {
+        syncFullscreenControl();
       }
     }
 
@@ -599,30 +615,52 @@ import Layout from '../layouts/Layout.astro';
       if (!playerContainer) return;
       isTheater = !isTheater;
       theaterBtn.setAttribute('aria-pressed', String(isTheater));
-      if (isTheater) {
-        playerContainer.style.maxWidth = '100vw';
-        playerContainer.style.maxHeight = '85vh';
-        theaterBtn.textContent = '📺 Default View';
-      } else {
-        playerContainer.style.maxWidth = '';
-        playerContainer.style.maxHeight = '720px';
-        theaterBtn.textContent = '📺 Theater Mode';
-      }
+      playerContainer.toggleAttribute('data-theater', isTheater);
+      theaterBtn.textContent = isTheater ? '📺 Default View' : '📺 Theater Mode';
     });
 
-    // Fullscreen Toggle
-    fullscreenBtn?.addEventListener('click', () => {
-      if (!playerContainer) return;
-      if (!document.fullscreenElement) {
-        playerContainer.requestFullscreen().catch(() => {});
-      } else {
-        document.exitFullscreen().catch(() => {});
+    function canEnterFullscreen() {
+      return document.fullscreenEnabled
+        && typeof playerContainer?.requestFullscreen === 'function'
+        && typeof document.exitFullscreen === 'function';
+    }
+
+    function syncFullscreenControl() {
+      if (!fullscreenBtn) return;
+      const isFullscreen = document.fullscreenElement === playerContainer;
+      const isPlaying = iframe?.style.display === 'block';
+      fullscreenBtn.hidden = !isPlaying || !canEnterFullscreen();
+      fullscreenBtn.setAttribute('aria-pressed', String(isFullscreen));
+      if (fullscreenControls) fullscreenControls.hidden = !isFullscreen;
+      if (!isFullscreen && exitFullscreenStatus) exitFullscreenStatus.textContent = '';
+      if (!isPlaying && fullscreenStatus) fullscreenStatus.textContent = '';
+    }
+
+    fullscreenBtn?.addEventListener('click', async () => {
+      if (!playerContainer || !canEnterFullscreen()) return;
+      if (fullscreenStatus) fullscreenStatus.textContent = '';
+      try {
+        await playerContainer.requestFullscreen();
+      } catch {
+        if (fullscreenStatus) fullscreenStatus.textContent = 'Could not enter fullscreen. Try the fullscreen button inside the video, if available.';
+      }
+    });
+    exitFullscreenBtn?.addEventListener('click', async () => {
+      try {
+        await document.exitFullscreen();
+      } catch {
+        if (exitFullscreenStatus) exitFullscreenStatus.textContent = 'Could not exit fullscreen. Use your browser’s fullscreen controls.';
       }
     });
     document.addEventListener('fullscreenchange', () => {
-      const isFullscreen = document.fullscreenElement === playerContainer;
-      fullscreenBtn?.setAttribute('aria-pressed', String(isFullscreen));
-      if (fullscreenBtn) fullscreenBtn.textContent = isFullscreen ? '⛶ Exit Fullscreen' : '⛶ Fullscreen';
+      const wasFullscreen = fullscreenBtn?.getAttribute('aria-pressed') === 'true';
+      syncFullscreenControl();
+      if (document.fullscreenElement === playerContainer) {
+        exitFullscreenBtn?.focus();
+      } else if (wasFullscreen) {
+        if (fullscreenBtn && !fullscreenBtn.hidden) fullscreenBtn.focus();
+        else retryBtn?.focus();
+      }
     });
 
     // Share Link Action
@@ -663,8 +701,73 @@ import Layout from '../layouts/Layout.astro';
   </script>
 
   <style>
+    /* The aspect-ratio placeholder sizes the video, not the standby content. */
+    #videoPlayerContainer::before {
+      content: '';
+      grid-area: 1 / 1;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      align-self: start;
+      max-height: 720px;
+    }
+
+    #videoPlayerContainer[data-theater]::before { max-height: 85vh; }
+
+    #streamStandbyOverlay {
+      grid-area: 1 / 1;
+      min-width: 0;
+      padding: 24px;
+      overflow-wrap: anywhere;
+    }
+
+    #standbyIconBox { flex-shrink: 0; }
+
+    .live-standby-actions > :is(button, a) {
+      max-width: 100%;
+      white-space: normal;
+    }
+
+    #fullscreenBtn[hidden], #fullscreenControls[hidden] { display: none; }
+    #fullscreenControls {
+      position: absolute;
+      inset: 12px 12px auto auto;
+      z-index: 11;
+      max-width: calc(100% - 24px);
+      text-align: right;
+    }
+    #exitFullscreenStatus:not(:empty) {
+      max-width: 24rem;
+      margin: 8px 0 0;
+      padding: 8px;
+      color: white;
+      background: #0B0F19;
+    }
+    #fullscreenStatus:empty, #liveConnectionStatus:empty {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      margin: 0;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+    #liveConnectionStatus { color: #475569; margin: 0 0 16px; }
+    #fullscreenStatus {
+      flex: 0 0 100%;
+      margin: 0;
+      color: #475569;
+    }
+
+    #videoPlayerContainer:fullscreen { border: 0; border-radius: 0; }
+    #videoPlayerContainer:fullscreen::before { display: none; }
+    #videoPlayerContainer:fullscreen #streamStandbyOverlay {
+      min-height: 0;
+      justify-content: safe center;
+      padding-top: 64px;
+      overflow: auto;
+    }
+
     @media (max-width: 600px) {
-      #videoPlayerContainer { min-height: 340px; }
+      #streamStandbyOverlay { min-height: 340px; }
     }
     @keyframes liveBlink {
       0%, 100% { opacity: 1; transform: scale(1); }
