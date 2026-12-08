@@ -42,6 +42,33 @@ test('plan changes and first checkout serialize, preserving the paid plan and sp
     fails(change(captain, 'team_pass_meals', 'team_pass', 798), /while payment is pending/);
     sql(`UPDATE payments SET status='success' WHERE team_id='${team}'; UPDATE teams SET status='confirmed',amount_paid=1349 WHERE id='${team}';`);
     fails(change(captain, 'team_pass_meals', 'team_pass', 798), /while payment is pending/);
+
+    // A second squad has a predating Cashfree checkout and Helpdesk link.
+    const second = crypto.randomUUID();
+    sql(`INSERT INTO teams(id,edition_slug,team_name,problem_statement_title,solution_medium,captain_name,captain_email,captain_phone,captain_user_id,status,registration_plan,original_price,checkout_started_at)
+      VALUES ('${second}','2026','Cashfree fixture','Cashfree fixture challenge','software','Captain','plan-other@example.test','9876543210','${outsider}','pending_payment','team_pass',499,now());
+      INSERT INTO payments(team_id,edition_slug,provider,order_id,amount,amount_subunits,currency,status,receipt)
+      VALUES ('${second}','2026','cashfree','fixture-old-order',499,49900,'INR','created','fixture-old');
+      INSERT INTO helpdesk_payment_links(token_hash,team_id,order_id,created_by,expires_at)
+      VALUES (repeat('a',64),'${second}','fixture-old-order','${outsider}',now()+interval '1 hour');`);
+    const retire = (orders, expectedPrice = 1199) => `SET ROLE service_role;
+      SELECT public.change_registration_plan_after_cashfree('${second}','${outsider}','plan-other@example.test',
+       'team_pass','team_pass_meals',${expectedPrice},ARRAY[${orders.map(id => "'" + id + "'").join(',')}]::text[]);`;
+    for (const role of ['anon', 'authenticated']) {
+      assert.equal(sql(`SELECT has_function_privilege('${role}', 'public.change_registration_plan_after_cashfree(uuid,uuid,text,text,text,numeric,text[])', 'EXECUTE');`), 'f');
+    }
+    fails(retire(['unrelated-order']), /existing checkout changed/);
+    fails(retire(['fixture-old-order'], 999), /price changed/);
+    assert.equal(sql("SELECT status,plan_change_retired_at IS NULL FROM payments WHERE order_id='fixture-old-order';"), 'created|t');
+    assert.equal(sql("SELECT revoked_at IS NULL FROM helpdesk_payment_links WHERE order_id='fixture-old-order';"), 't');
+    sql(retire(['fixture-old-order']));
+    assert.equal(sql("SELECT status,plan_change_retired_at IS NOT NULL FROM payments WHERE order_id='fixture-old-order';"), 'failed|t');
+    assert.equal(sql("SELECT revoked_at IS NOT NULL FROM helpdesk_payment_links WHERE order_id='fixture-old-order';"), 't');
+    assert.equal(sql(`SELECT status,original_price::int FROM teams WHERE id='${second}';`), 'pending_payment|1199');
+    fails(`INSERT INTO payments(team_id,edition_slug,provider,order_id,amount,amount_subunits,currency,status,receipt)
+      VALUES ('${second}','2026','cashfree','fixture-stale-retry',499,49900,'INR','created','fixture-stale');`, /checkout changed/);
+    sql(`SET ROLE service_role; SELECT public.attach_first_registration_payment('${second}','team_pass_meals','cashfree','fixture-new-order',1199,119900,'INR','fixture-new');`);
+    assert.equal(sql("SELECT status,amount_subunits,registration_plan FROM payments WHERE order_id='fixture-new-order';"), 'created|119900|team_pass_meals');
   } finally {
     execFileSync('dropdb', ['-h', host, database], { stdio: 'pipe' });
   }

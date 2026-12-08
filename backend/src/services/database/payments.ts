@@ -1,3 +1,4 @@
+import { currentRegistrationPayments } from '../pending-registration-plan.ts';
 import {
   confirmGatewayPayment,
   confirmOnSitePayment,
@@ -299,7 +300,7 @@ export class PaymentsService {
       || (matchedTeam.registration_plan || matchedTeam.registration_plan_id) !== params.firstAttempt.expectedPlan
       || Number(matchedTeam.original_price) - Number(matchedTeam.coupon_discount || 0) !== params.amount
       || Math.round(params.amount * 100) !== params.amountSubunits
-      || mockStorage.payments.some(row => row.team_id === params.teamId))) {
+      || currentRegistrationPayments(mockStorage.payments.filter(row => row.team_id === params.teamId)).length > 0)) {
       throw new Error('The squad or checkout changed. Refresh payment details before continuing.');
     }
     if (matchedTeam) {
@@ -352,7 +353,7 @@ export class PaymentsService {
     const clean = query.trim();
     if (this.connection.isLive && this.connection.client) {
       let builder = this.connection.client.from('teams').select(
-        'id, public_id, edition_slug, team_name, captain_name, captain_email, captain_phone, status, registration_plan, registration_plan_id, original_price, coupon_discount, amount_paid, created_at, participants(id, name, email, phone, is_captain), payments(order_id, provider, amount, amount_subunits, currency, status, receipt, verified_at, created_at, collection_method, collection_reference)'
+        'id, public_id, edition_slug, team_name, captain_name, captain_email, captain_phone, status, registration_plan, registration_plan_id, original_price, coupon_discount, amount_paid, created_at, participants(id, name, email, phone, is_captain), payments(order_id, provider, amount, amount_subunits, currency, status, receipt, verified_at, created_at, collection_method, collection_reference, plan_change_retired_at)'
       ).eq('edition_slug', editionSlug);
       if (/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(clean)) builder = builder.eq('id', clean);
       else if (/^VAYU\d{2}-SQ-\d+$/i.test(clean)) builder = builder.ilike('public_id', clean);

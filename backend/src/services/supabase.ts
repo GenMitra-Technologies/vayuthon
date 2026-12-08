@@ -1,4 +1,4 @@
-import { isPlanChangeCaptain, pendingRegistrationPlanOptions, planChangeLocked } from './pending-registration-plan.ts';
+import { cashfreeOrdersForPlanChange, isPlanChangeCaptain, pendingRegistrationPlanOptions, planChangeLocked } from './pending-registration-plan.ts';
 import { WorkflowEmailService } from './database/workflow-emails.ts';
 import { AccommodationService } from './database/accommodation.ts';
 import type { AdditionalRole, AdditionalStaffRole } from '../../../shared/staff-roles.ts';
@@ -400,10 +400,13 @@ export class DatabaseService {
 
   async changePendingRegistrationPlan(params: {
     teamId: string; actorId: string; actorEmail: string; currentPlan: string; plan: string; expectedPrice: number;
+    cancelledCashfreeOrderIds?: string[];
   }) {
     this.assertCanExecute();
     if (this.isLive && this.client) {
-      const { error } = await this.client.rpc('change_pending_registration_plan', {
+      const closed = params.cancelledCashfreeOrderIds || [];
+      const { error } = await this.client.rpc(closed.length ? 'change_registration_plan_after_cashfree' : 'change_pending_registration_plan', {
+        ...(closed.length ? { p_cancelled_cashfree_orders: closed } : {}),
         p_team_id: params.teamId, p_actor_id: params.actorId, p_actor_email: params.actorEmail,
         p_current_plan: params.currentPlan, p_new_plan: params.plan, p_expected_price: params.expectedPrice,
       });
@@ -413,11 +416,21 @@ export class DatabaseService {
     const team: any = mockStorage.teams.find(row => row.id === params.teamId);
     if (!team || !isPlanChangeCaptain(team, { id: params.actorId, email: params.actorEmail })) throw new Error('Only the squad captain can change the registration plan.');
     const reserved = mockStorage.couponRedemptions.some(row => row.team_id === team.id && ['reserved', 'redeemed'].includes(String(row.status)));
-    const selected = pendingRegistrationPlanOptions({
-      ...team, payments: mockStorage.payments.filter(row => row.team_id === team.id),
-    }, mockStorage.config).find(plan => plan.id === params.plan && plan.price === params.expectedPrice);
+    const payments = mockStorage.payments.filter(row => row.team_id === team.id);
+    const selected = pendingRegistrationPlanOptions({ ...team, payments }, mockStorage.config)
+      .find(plan => plan.id === params.plan && plan.price === params.expectedPrice);
+    const existing = cashfreeOrdersForPlanChange({ ...team, payments });
+    const closed = params.cancelledCashfreeOrderIds || [];
+    if (existing.length !== closed.length || !existing.every(row => closed.includes(row.order_id))) {
+      throw new Error(planChangeLocked);
+    }
     const current = team.registration_plan || team.registration_plan_id;
     if (reserved || !selected || current !== params.currentPlan) throw new Error(planChangeLocked);
+    for (const order of existing) {
+      order.plan_change_retired_at = new Date().toISOString();
+      order.status = 'failed';
+    }
+    if (closed.length) team.checkout_started_at = null;
     const previousPrice = team.original_price;
     team.registration_plan = team.registration_plan_id = selected.id;
     team.original_price = selected.price;

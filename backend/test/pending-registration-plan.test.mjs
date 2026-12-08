@@ -50,7 +50,7 @@ test('only a captain can change an unpaid plan before checkout, at the active pr
     assert.equal(mockStorage.payments.some(payment => payment.team_id === team.id), false);
     assert.equal((await patch('captain')).status, 409);
     const db = new DatabaseService({ ENVIRONMENT: 'test' });
-    const order = { teamId: team.id, editionSlug: '2026', provider: 'cashfree', orderId: 'fixture-plan-order',
+    const order = { teamId: team.id, editionSlug: '2026', provider: 'razorpay', orderId: 'fixture-plan-order',
       amount: 798, amountSubunits: 79800, currency: 'INR', receipt: 'fixture-plan', firstAttempt: { expectedPlan: 'team_pass' } };
     await assert.rejects(db.createPaymentAttempt(order), /checkout changed/);
     await db.createPaymentAttempt({ ...order, amount: 1349, amountSubunits: 134900, firstAttempt: { expectedPlan: 'team_pass_meals' } });

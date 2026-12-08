@@ -24,6 +24,7 @@ export default function PaymentWorkspace({ team, apiBase, loadFailed = false, on
   const [showPlanPicker, setShowPlanPicker] = useState(false);
   const [selectedPlanId, setSelectedPlanId] = useState('');
   const [savingPlan, setSavingPlan] = useState(false);
+  const [cashfreeCancellationPending, setCashfreeCancellationPending] = useState(false);
   const [planRefreshNeeded, setPlanRefreshNeeded] = useState(false);
   const [showGatewayPicker, setShowGatewayPicker] = useState(false);
   const [loadingGateways, setLoadingGateways] = useState(false);
@@ -57,8 +58,9 @@ export default function PaymentWorkspace({ team, apiBase, loadFailed = false, on
   const isConfirmed = team.status === 'confirmed' || team.status === 'checked_in' || confirmedByStatusCheck;
   const planOptions = team.planChangeOptions ?? [];
   const canChangePlan = team.status === 'pending_payment' && !isPaid && !isConfirmed && planOptions.length > 0;
+  const cancelsCheckout = team.planChangeCancelsCheckout === true;
   const selectedPlan = planOptions.find(plan => plan.id === selectedPlanId);
-  const canRetry = !planRefreshNeeded && !isConfirmed && (isDeferredPayment || payment?.provider === 'cashfree' || payment?.provider === 'razorpay') && !isPaid;
+  const canRetry = !cashfreeCancellationPending && !planRefreshNeeded && !isConfirmed && (isDeferredPayment || payment?.provider === 'cashfree' || payment?.provider === 'razorpay') && !isPaid;
 
   const savePlan = async () => {
     if (!canChangePlan || !selectedPlan || !team.registrationPlan || savingPlan || retrying || checkingStatus || !onPaymentUpdated) return;
@@ -71,10 +73,20 @@ export default function PaymentWorkspace({ team, apiBase, loadFailed = false, on
       const response = await fetch(`${apiBase}/api/squad/payment/plan`, {
         method: 'PATCH',
         headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ plan: selectedPlan.id, currentPlan: team.registrationPlan, expectedPrice: selectedPlan.price }),
-        signal: AbortSignal.timeout(12000),
+        body: JSON.stringify({ plan: selectedPlan.id, currentPlan: team.registrationPlan, expectedPrice: selectedPlan.price,
+          ...(cancelsCheckout ? { cancelCheckout: true } : {}) }),
+        signal: AbortSignal.timeout(cancelsCheckout ? 20000 : 12000),
       });
       const data = await response.json();
+      if ((response.status === 202 && data.cancellationPending) || (cancelsCheckout && response.status >= 500)) {
+        setCashfreeCancellationPending(true);
+        setPlanRefreshNeeded(false);
+        setMessage(response.status === 202
+          ? { type: 'info', text: 'Cashfree is cancelling the old checkout. Check cancellation before paying.' }
+          : { type: 'error', text: 'Could not confirm cancellation. Check cancellation before continuing.' });
+        return;
+      }
+      setCashfreeCancellationPending(false);
       setShowPlanPicker(false);
       setSelectedPlanId('');
       const status = await onPaymentUpdated().catch(() => null);
@@ -90,8 +102,13 @@ export default function PaymentWorkspace({ team, apiBase, loadFailed = false, on
           : { type: 'info', text: 'The plan was saved. Check payment status to see the updated amount before paying.' });
       }
     } catch (error) {
-      setShowPlanPicker(false);
-      setSelectedPlanId('');
+      if (cancelsCheckout && !(error instanceof Error && error.message === 'Your session has expired. Please sign in again.')) {
+        setCashfreeCancellationPending(true);
+        setPlanRefreshNeeded(false);
+      } else {
+        setShowPlanPicker(false);
+        setSelectedPlanId('');
+      }
       setMessage({ type: 'error', text: error instanceof Error && error.message === 'Your session has expired. Please sign in again.'
         ? error.message : 'Could not confirm the change. Check payment status before continuing.' });
     } finally {
@@ -132,7 +149,7 @@ export default function PaymentWorkspace({ team, apiBase, loadFailed = false, on
       let providerConfirmed = false;
       let providerUnavailable = false;
       if (payment?.orderId && ['cashfree', 'razorpay'].includes(payment.provider)
-          && ['created', 'processing'].includes(payment.status)) {
+          && (['created', 'processing'].includes(payment.status) || (payment.provider === 'cashfree' && payment.status === 'failed'))) {
         try {
           const token = localStorage.getItem('vayuthon_token');
           if (!token) throw new Error('Your session has expired. Please sign in again.');
@@ -314,22 +331,24 @@ export default function PaymentWorkspace({ team, apiBase, loadFailed = false, on
               {canChangePlan && !planRefreshNeeded && onPaymentUpdated && (
                 <button type="button" className="btn-builder-white" aria-expanded={showPlanPicker}
                   onClick={() => { setShowPlanPicker(!showPlanPicker); setShowGatewayPicker(false); setSelectedPlanId(''); }}
-                  disabled={savingPlan || retrying || checkingStatus || loadingGateways}>
-                  {showPlanPicker ? 'Cancel plan change' : 'Change plan'}
+                  disabled={savingPlan || retrying || checkingStatus || loadingGateways || (showPlanPicker && cashfreeCancellationPending)}>
+                  {showPlanPicker ? 'Close plan options' : cancelsCheckout ? 'Cancel checkout & change plan' : 'Change plan'}
                 </button>
               )}
               {canChangePlan && showPlanPicker && (
                 <div className="payment-gateway-picker">
                   <label>
                     <strong>New registration plan</strong>
-                    <select value={selectedPlanId} onChange={event => setSelectedPlanId(event.target.value)} disabled={savingPlan}>
+                    <select value={selectedPlanId} onChange={event => setSelectedPlanId(event.target.value)} disabled={savingPlan || cashfreeCancellationPending}>
                       <option value="">Select a plan</option>
                       {planOptions.map(plan => <option key={plan.id} value={plan.id}>{plan.name} · ₹{plan.price}</option>)}
                     </select>
                   </label>
-                  <p>Changing your plan updates the squad total. It does not charge you.</p>
+                  <p>{cancelsCheckout
+                    ? 'We’ll cancel the existing Cashfree checkout first. If payment goes through, your plan stays locked.'
+                    : 'Changing your plan updates the squad total. It does not charge you.'}</p>
                   <button type="button" onClick={savePlan} disabled={!selectedPlan || savingPlan || planRefreshNeeded || checkingStatus || retrying}>
-                    {savingPlan ? 'Saving plan…' : 'Save plan'}
+                    {savingPlan ? 'Saving plan…' : cashfreeCancellationPending ? 'Check cancellation' : cancelsCheckout ? 'Cancel checkout and save plan' : 'Save plan'}
                   </button>
                 </div>
               )}

@@ -8,10 +8,27 @@ export function isPlanChangeCaptain(team: any, user: any) {
     : Boolean(team.captain_email) && team.captain_email.toLowerCase() === user.email?.toLowerCase());
 }
 
+export function currentRegistrationPayments(payments: any[] | undefined): any[] {
+  // A recorded success/refund remains a lock even if inconsistent historical data
+  // gives it a retirement marker.
+  return (payments || []).filter(row => !row.plan_change_retired_at || ['success', 'refunded'].includes(row.status));
+}
+
+export function cashfreeOrdersForPlanChange(team: any): any[] {
+  const orders = currentRegistrationPayments(team.payments);
+  return orders.length > 0 && orders.length <= 5 && orders.every(row => row.provider === 'cashfree'
+    && ['created', 'processing', 'failed'].includes(row.status) && /^[A-Za-z0-9_-]{8,64}$/.test(row.order_id)
+    && !row.order_id.startsWith('cf_sim_') && !row.upgrade_for_plan)
+    ? orders : [];
+}
+
 export function pendingRegistrationPlanOptions(team: any, config: any) {
   if (!config || team.status !== 'pending_payment' || Number(team.amount_paid ?? 0) !== 0
     || Number(team.coupon_discount ?? 0) !== 0 || Number(team.original_price ?? 0) <= 0
-    || team.checkout_started_at || !Array.isArray(team.payments) || team.payments.length !== 0) return [];
+    || !Array.isArray(team.payments)) return [];
+  const currentPayments = currentRegistrationPayments(team.payments);
+  if (currentPayments.length > 0 && !cashfreeOrdersForPlanChange(team).length) return [];
+  if (team.checkout_started_at && team.payments.length === 0) return [];
   const current = team.registration_plan || team.registration_plan_id;
   if (!Object.hasOwn(REGISTRATION_PLANS, current ?? '')) return [];
   return Object.values(REGISTRATION_PLANS).flatMap((candidate) => {

@@ -302,6 +302,7 @@ export class CashfreeProvider {
     const res = await fetch(`${this.baseUrl}/orders/${orderId}`, {
       method: 'GET',
       headers: this.getHeaders(),
+      signal: AbortSignal.timeout(6000),
     });
 
     if (!res.ok) {
@@ -335,6 +336,26 @@ export class CashfreeProvider {
       paymentSessionId: data.payment_session_id ? String(data.payment_session_id) : undefined,
       paymentMethods: data.order_meta?.payment_methods ? String(data.order_meta.payment_methods).toLowerCase() : null,
     };
+  }
+
+  async terminateOrder(orderId: string): Promise<string> {
+    if (!this.isConfigured() || !/^[A-Za-z0-9_-]{8,64}$/.test(orderId) || orderId.startsWith('cf_sim_')) {
+      throw new Error('Cashfree checkout termination is unavailable.');
+    }
+    // This endpoint uses the documented termination API version. Keep the
+    // configured version unchanged for creating and reading existing orders.
+    const response = await fetch(`${this.baseUrl}/orders/${encodeURIComponent(orderId)}`, {
+      method: 'PATCH',
+      headers: { ...this.getHeaders(), 'x-api-version': '2026-01-01' },
+      body: JSON.stringify({ order_status: 'TERMINATED' }),
+      signal: AbortSignal.timeout(6000),
+    });
+    if (!response.ok) throw new Error('Cashfree did not confirm the cancellation request.');
+    const order = await response.json() as { order_id?: string; order_status?: string };
+    if (order.order_id !== orderId || typeof order.order_status !== 'string') {
+      throw new Error('Cashfree returned an unexpected order.');
+    }
+    return order.order_status.toUpperCase();
   }
 
   async verifyWebhook(timestamp: string, rawBody: string, signature: string): Promise<boolean> {
