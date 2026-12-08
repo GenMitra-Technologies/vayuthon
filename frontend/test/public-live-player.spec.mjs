@@ -85,7 +85,10 @@ test('a phone without container fullscreen can still use the embedded player and
 
 test('a rejected fullscreen request reports an alternative and keeps the player open', async ({ page }) => {
   await page.addInitScript(() => {
-    Object.defineProperty(document, 'fullscreenEnabled', { value: true });
+    Object.defineProperties(document, {
+      fullscreenEnabled: { value: true },
+      exitFullscreen: { value: async () => {} },
+    });
     Object.defineProperty(HTMLElement.prototype, 'requestFullscreen', {
       value: () => Promise.reject(new DOMException('Denied', 'NotAllowedError')),
     });
