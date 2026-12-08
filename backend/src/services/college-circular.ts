@@ -9,7 +9,7 @@ export function buildCollegeCircularKit(college: {
   const contact = [college.coordinatorName, college.coordinatorEmail].filter(Boolean).join(' — ') || '[Institution SPOC contact]';
   const eventDates = '19–20 December 2026';
   const venue = 'Chalapathi University, Guntur';
-  const website = 'https://vayuthon.genmitra.com';
+  const website = 'https://vayuthon.genmitra.com/';
 
   return {
     circular_draft: `${college.name}
