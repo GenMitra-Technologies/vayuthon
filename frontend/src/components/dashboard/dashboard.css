@@ -474,7 +474,6 @@
   padding: 2px 4px 8px 2px;
   overscroll-behavior-x: contain;
   -webkit-overflow-scrolling: touch;
-  touch-action: pan-x;
   scrollbar-width: thin;
   scrollbar-color: #FF5500 transparent;
 }
@@ -890,7 +889,6 @@
   overflow-x: auto;
   overflow-y: hidden;
   -webkit-overflow-scrolling: touch;
-  touch-action: pan-x;
   overscroll-behavior-x: contain;
   scroll-snap-type: x proximity;
   padding: 2px 4px 8px 2px;
@@ -904,7 +902,6 @@
   overflow-y: hidden;
   overscroll-behavior-x: contain;
   -webkit-overflow-scrolling: touch;
-  touch-action: pan-x;
   scrollbar-width: thin;
   scrollbar-color: #FF5500 transparent;
 }
@@ -947,7 +944,6 @@
   overflow-x: auto;
   overflow-y: hidden;
   -webkit-overflow-scrolling: touch;
-  touch-action: pan-x;
   overscroll-behavior-x: contain;
   scroll-snap-type: x proximity;
   scrollbar-width: thin;
@@ -1432,7 +1428,7 @@
     padding: 8px;
     border-radius: 10px;
     box-shadow: 2px 2px 0 #0B0F19;
-    overscroll-behavior-x: contain;
+    overscroll-behavior: auto;
   }
 
   .dash-desktop-logout,
@@ -1458,7 +1454,6 @@
     overflow-x: auto;
     overflow-y: hidden;
     -webkit-overflow-scrolling: touch;
-    touch-action: pan-x;
     overscroll-behavior-x: contain;
     scroll-snap-type: x proximity;
     padding: 1px 1px 5px;
@@ -1728,7 +1723,7 @@
 .profile-privacy-link a:focus-visible { outline: 3px solid var(--brand-indigo); outline-offset: 3px; }
 
 .admin-payments-workspace { display: grid; gap: 16px; min-width: 0; }
-.admin-payment-tabs { display: flex; flex-wrap: nowrap; gap: 8px; min-width: 0; max-width: 100%; padding: 3px 2px 10px; border-bottom: 2px solid #E2E8F0; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; touch-action: pan-x; scrollbar-width: thin; scrollbar-color: #FF5500 transparent; }
+.admin-payment-tabs { display: flex; flex-wrap: nowrap; gap: 8px; min-width: 0; max-width: 100%; padding: 3px 2px 10px; border-bottom: 2px solid #E2E8F0; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; scrollbar-width: thin; scrollbar-color: #FF5500 transparent; }
 .admin-payment-tabs button { flex: 0 0 auto; white-space: nowrap; }
 .admin-payment-tabs button { min-height: 40px; padding: 8px 14px; border: 1px solid #CBD5E1; border-radius: 7px; background: #fff; color: #334155; font: 700 12px/1.35 'Inter', sans-serif; cursor: pointer; }
 .admin-payment-tabs button[aria-pressed="true"] { border: 2px solid #0B0F19; background: #0B0F19; color: #fff; box-shadow: 2px 2px 0 #FF5500; }
@@ -2044,13 +2039,13 @@
 .helpdesk-lead-dialog { overflow: hidden; background: white; }
 .helpdesk-lead-dialog-head { position: relative; display: flex; align-items: center; gap: 11px; padding: 14px 18px; border-bottom: 1px solid #e2e8f0; background: linear-gradient(110deg, #fff7ed, #fff 70%); }
 .helpdesk-lead-avatar.large { flex-basis: 42px; width: 42px; height: 42px; font-size: 17px; }
-.helpdesk-lead-dialog-title { flex: 1; min-width: 0; }
+.helpdesk-lead-dialog-title { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .helpdesk-lead-dialog-title .dashboard-eyebrow { margin: 0 0 5px; }
 .helpdesk-lead-dialog-title h2 { margin: 0; color: #111827; font-size: 18px; line-height: 1.2; }
 .helpdesk-lead-dialog-title p:last-child { margin: 3px 0 0; color: #64748b; font-size: 11px; }
 .helpdesk-dialog-close { display: grid; flex: 0 0 30px; width: 30px; height: 30px; place-items: center; padding: 0; color: #475569; border: 1px solid #e2e8f0; border-radius: 8px; background: white; font-size: 20px; cursor: pointer; }
 .helpdesk-dialog-close:hover { color: #9a3412; border-color: #fdba74; background: #fff7ed; }
-.helpdesk-lead-dialog-body { display: grid; gap: 13px; min-height: 0; max-height: calc(100dvh - 160px); padding: 14px 18px 16px; overflow: auto; }
+.helpdesk-lead-dialog-body { display: grid; gap: 13px; min-height: 0; padding: 14px 18px 16px; overflow: auto; }
 .helpdesk-contact-summary { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) auto; gap: 8px; margin-top: 9px; }
 .helpdesk-contact-summary > div { min-width: 0; padding: 9px 10px; border: 1px solid #e2e8f0; border-radius: 8px; background: #fff; }
 .helpdesk-contact-summary span { display: block; margin-bottom: 3px; color: #64748b; font-size: 10px; }
@@ -2102,7 +2097,7 @@
 .helpdesk-payment:first-of-type { margin-top: 10px; }
 .helpdesk-collect { justify-content: flex-end; }
 .helpdesk-collect .dashboard-control { width: auto; min-width: 145px; }
-@media (max-width: 700px) { .helpdesk-details { grid-template-columns: repeat(2, minmax(0, 1fr)); } .helpdesk-roster > div { grid-template-columns: 1fr; } .helpdesk-payment, .helpdesk-account-head { align-items: stretch; flex-direction: column; } .helpdesk-result { align-items: flex-start; flex-direction: column; } .helpdesk-leads-hero { align-items: stretch; flex-direction: column; } .helpdesk-leads-stats > div { flex: 1; } .helpdesk-lead-row { display: grid; grid-template-columns: 42px minmax(0, 1fr) auto; gap: 10px; } .helpdesk-lead-primary { grid-column: 2 / 4; } .helpdesk-lead-context { grid-column: 2; } .helpdesk-lead-row > .helpdesk-stage-badge { grid-column: 3; grid-row: 2; } .helpdesk-lead-chevron { display: none; } .helpdesk-lead-dialog-head { align-items: center; padding: 11px 13px; } .helpdesk-lead-dialog-head > .helpdesk-stage-badge { display: none; } .helpdesk-lead-dialog-body { max-height: calc(100dvh - 135px); padding: 12px; gap: 11px; } .helpdesk-contact-summary { grid-template-columns: 1fr 1fr; } .helpdesk-contact-summary > div:first-child { grid-column: 1 / -1; } }
+@media (max-width: 700px) { .helpdesk-details { grid-template-columns: repeat(2, minmax(0, 1fr)); } .helpdesk-roster > div { grid-template-columns: 1fr; } .helpdesk-payment, .helpdesk-account-head { align-items: stretch; flex-direction: column; } .helpdesk-result { align-items: flex-start; flex-direction: column; } .helpdesk-leads-hero { align-items: stretch; flex-direction: column; } .helpdesk-leads-stats > div { flex: 1; } .helpdesk-lead-row { display: grid; grid-template-columns: 42px minmax(0, 1fr) auto; gap: 10px; } .helpdesk-lead-primary { grid-column: 2 / 4; } .helpdesk-lead-context { grid-column: 2; } .helpdesk-lead-row > .helpdesk-stage-badge { grid-column: 3; grid-row: 2; } .helpdesk-lead-chevron { display: none; } .helpdesk-lead-dialog-head { align-items: center; padding: 11px 13px; } .helpdesk-lead-dialog-head > .helpdesk-stage-badge { display: none; } .helpdesk-lead-dialog-body { padding: 12px; gap: 11px; } .helpdesk-contact-summary { grid-template-columns: 1fr 1fr; } .helpdesk-contact-summary > div:first-child { grid-column: 1 / -1; } }
 @media (max-width: 420px) { .helpdesk-details, .helpdesk-lead-section .helpdesk-details { grid-template-columns: 1fr; } .helpdesk-lead-participants > div { align-items: flex-start; flex-direction: column; } .helpdesk-lead-participants span { text-align: left; } .helpdesk-leads-list-head { align-items: flex-start; flex-direction: column; } }
 
 .submission-artifact-groups,
@@ -2449,12 +2444,12 @@ body:has(.dashboard-modal[open]) {
 .helpdesk-lead-dialog-head { position: relative; z-index: 2; align-items: center; justify-content: flex-start; flex: 0 0 auto; gap: 10px; min-height: 0; margin: 0 !important; padding: 16px 18px 10px; border-bottom: 1px solid #E2E8F0; background: #fff; }
 .helpdesk-lead-header-badges { display: flex; flex: 0 0 auto; align-items: center; gap: 6px; }
 .helpdesk-pending-badge { display: inline-flex; align-items: center; min-height: 26px; padding: 4px 9px; border-radius: 999px; color: #475569; background: #F1F5F9; font-size: 11px; font-weight: 800; white-space: nowrap; }
-.helpdesk-lead-dialog-body { display: grid; flex: 0 1 auto; gap: 12px; min-height: 0; max-height: calc(82dvh - 90px); margin: -80px 0 0; padding: 12px 18px 16px; overflow-y: auto; overscroll-behavior: contain; align-content: start; }
+.helpdesk-lead-dialog-body { display: grid; flex: 1 1 auto; gap: 12px; min-width: 0; min-height: 0; padding: 12px 18px 16px; overflow-y: auto; overscroll-behavior: contain; align-content: start; }
 .helpdesk-lead-dialog-title .dashboard-eyebrow { margin: 0 0 4px; }
 .helpdesk-lead-dialog-title h2 { font: 800 19px/1.2 'Space Grotesk', sans-serif; }
 .helpdesk-lead-dialog-title p:last-child { margin: 3px 0 0; font-size: 12px; }
 .helpdesk-dialog-close { position: relative; z-index: 3; width: 32px; height: 32px; border: 1px solid #CBD5E1; border-radius: 7px; background: #fff; color: #0B0F19; font-size: 20px; line-height: 1; cursor: pointer; pointer-events: auto; }
-.helpdesk-lead-dialog .helpdesk-lead-section { display: block; min-height: 0; margin: 0; }
+.helpdesk-lead-dialog .helpdesk-lead-section { display: block; min-width: 0; min-height: 0; margin: 0; overflow-wrap: anywhere; }
 .helpdesk-lead-dialog .helpdesk-lead-contact { padding-bottom: 10px; border-bottom: 1px solid #E2E8F0; }
 .helpdesk-lead-dialog .helpdesk-contact-summary { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) auto; margin-top: 5px; }
 .helpdesk-lead-dialog .helpdesk-contact-summary > div { padding: 7px 9px; }
@@ -2462,7 +2457,10 @@ body:has(.dashboard-modal[open]) {
 .helpdesk-lead-dialog .helpdesk-contact-actions .btn-builder-white { min-height: 30px; padding: 5px 9px; }
 .helpdesk-lead-dialog .helpdesk-lead-participants { gap: 4px; margin-top: 4px; }
 .helpdesk-lead-dialog .helpdesk-lead-participants > div { padding: 6px 9px; }
-.helpdesk-lead-dialog .helpdesk-lead-form { gap: 7px; padding: 10px; }
+.helpdesk-lead-dialog .helpdesk-lead-form { gap: 7px; min-width: 0; padding: 10px; }
+.helpdesk-lead-dialog .helpdesk-actions label { min-width: 0; }
+.helpdesk-lead-dialog .helpdesk-note-label { min-width: 0; }
+.helpdesk-lead-dialog .helpdesk-save-row { flex-wrap: wrap; }
 .helpdesk-lead-dialog .helpdesk-lead-form .dashboard-control { min-height: 34px; }
 .helpdesk-lead-dialog .helpdesk-lead-form .helpdesk-note-label textarea { min-height: 56px; }
 .helpdesk-lead-dialog .helpdesk-lead-form { padding: 12px; border: 1px solid #E2E8F0; border-radius: 10px; background: #F8FAFC; }
@@ -2470,7 +2468,10 @@ body:has(.dashboard-modal[open]) {
 .helpdesk-lead-dialog .helpdesk-lead-section > h3 { font: 700 13px/1.3 'Space Grotesk', sans-serif; }
 @media (max-width: 560px) {
   .helpdesk-lead-dialog { max-height: calc(100dvh - 16px); }
-  .helpdesk-lead-dialog-body { max-height: calc(100dvh - 90px); margin-top: -64px; padding: 11px 12px 13px; gap: 10px; }
+  .helpdesk-lead-dialog-body { padding: 11px 12px 13px; gap: 10px; }
+  .helpdesk-lead-dialog-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; }
+  .helpdesk-lead-header-badges { grid-column: 2; grid-row: 2; flex-wrap: wrap; }
+  .helpdesk-dialog-close { grid-column: 3; grid-row: 1; }
   .helpdesk-lead-header-badges { gap: 4px; }
   .helpdesk-lead-header-badges .helpdesk-stage-badge, .helpdesk-pending-badge { font-size: 9px; padding: 3px 6px; }
   .helpdesk-lead-dialog .helpdesk-contact-summary { grid-template-columns: 1fr 1fr; }

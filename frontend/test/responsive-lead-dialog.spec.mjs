@@ -1,0 +1,124 @@
+import { expect, test } from '@playwright/test';
+
+const origin = process.env.VALIDATION_TEST_URL ?? 'http://127.0.0.1:4321';
+const user = { id: 'ops', email: 'ops@example.test', fullName: 'Event Operations', role: 'super_admin', isSystemToken: true };
+const contact = 'long.synthetic.contact.for.layout.checks@example.test';
+const lead = {
+  id: 'pending-squad', account_id: 'pending-squad', account_type: 'squad',
+  captain_name: 'Test Captain With A Deliberately Long Name',
+  captain_email: contact, captain_phone: '9000000000',
+  team_name: 'SyntheticSquadWithOneLongUnbrokenNameThatShouldWrap',
+  status: 'pending_payment',
+  participants: Array.from({ length: 7 }, (_, i) => ({
+    id: `member-${i}`, name: `Synthetic Teammate ${i + 1}`, email: contact,
+  })),
+  notes: [{ id: 'old-note', created_at: '2026-12-01T00:00:00Z', note: 'Earlier synthetic note' }],
+};
+
+async function isReachable(locator) {
+  return locator.evaluate(element => {
+    const box = element.getBoundingClientRect();
+    return [
+      [box.left + box.width / 2, box.top + box.height / 2],
+      [box.left + box.width / 4, box.top + box.height / 4],
+    ].every(([x, y]) => element.contains(document.elementFromPoint(x, y)));
+  });
+}
+
+for (const [width, height, entry] of [
+  [320, 360, 'helpdesk'], [320, 568, 'admin'], [390, 844, 'helpdesk'], [667, 375, 'helpdesk'],
+  [768, 1024, 'admin'], [1024, 768, 'admin'], [1440, 900, 'admin'],
+]) {
+  test(`${entry} lead contact and follow-up remain reachable at ${width}×${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    const activeUser = { ...user, role: entry === 'helpdesk' ? 'helpdesk' : 'super_admin' };
+    await page.addInitScript(sessionUser => {
+      localStorage.setItem('vayuthon_token', 'test-session');
+      localStorage.setItem('vayuthon_user', JSON.stringify(sessionUser));
+      sessionStorage.setItem('vayuthon_conduct_pending:test', 'pending');
+    }, activeUser);
+    const writes = [];
+    await page.route('**/*', route => {
+      const url = new URL(route.request().url());
+      if (url.pathname === '/api/helpdesk/leads') {
+        return route.fulfill({ json: { success: true, leads: [lead], page: 1, total: 1 } });
+      }
+      if (url.pathname === '/api/helpdesk/leads/pending-squad' && route.request().method() === 'PUT') {
+        const { note, stage } = route.request().postDataJSON();
+        writes.push(note);
+        return route.fulfill({ json: { success: true, lead: { stage, notes: [{ id: 'new-note', created_at: '2026-12-07T00:00:00Z', note }] } } });
+      }
+      if (url.pathname.startsWith('/api/')) return route.fulfill({ json: { success: true, user: activeUser } });
+      return url.origin === origin ? route.continue() : route.abort();
+    });
+    await page.goto(`${origin}/dashboard/#${entry === 'helpdesk' ? 'helpdeskLeads' : 'admin/leads'}`);
+    await page.getByRole('row', { name: /Test Captain/ }).click();
+    const dialog = page.getByRole('dialog', { name: 'Lead account details' });
+    const close = dialog.getByRole('button', { name: 'Close lead details' });
+    const email = dialog.getByRole('link', { name: 'Email', exact: true });
+    const body = dialog.locator('.helpdesk-lead-dialog-body');
+    await expect.poll(() => isReachable(close)).toBe(true);
+    const head = await dialog.locator('.helpdesk-lead-dialog-head').boundingBox();
+    expect((await body.boundingBox()).y).toBeGreaterThanOrEqual(head.y + head.height - 1);
+    await email.scrollIntoViewIfNeeded();
+    await expect.poll(() => isReachable(email)).toBe(true);
+    expect(await body.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+    const note = dialog.getByRole('textbox', { name: 'Internal note' });
+    await note.fill('Saved from a responsive layout test');
+    await dialog.getByRole('button', { name: 'Save follow-up' }).click();
+    await expect(dialog.getByRole('status')).toHaveText('Lead details saved.');
+    await expect(dialog.getByText('Saved from a responsive layout test', { exact: true })).toBeVisible();
+    expect(writes).toEqual(['Saved from a responsive layout test']);
+    await expect.poll(() => isReachable(close)).toBe(true);
+    await close.click();
+    await expect(dialog).toHaveCount(0);
+  });
+}
+
+test.describe('touch navigation on a phone', () => {
+  test.use({ viewport: { width: 390, height: 640 }, hasTouch: true, isMobile: true });
+
+  test('dashboard navigation allows horizontal and vertical touch scrolling', async ({ page }) => {
+    await page.addInitScript(sessionUser => {
+      localStorage.setItem('vayuthon_token', 'test-session');
+      localStorage.setItem('vayuthon_user', JSON.stringify(sessionUser));
+    }, user);
+    await page.route('**/*', route => {
+      const url = new URL(route.request().url());
+      if (url.pathname === '/api/helpdesk/leads') {
+        return route.fulfill({ json: { success: true, leads: Array.from({ length: 12 }, (_, index) => ({
+          ...lead, id: String(index), account_id: String(index),
+        })), total: 12, page: 1 } });
+      }
+      if (url.pathname.startsWith('/api/')) return route.fulfill({ json: { success: true, user } });
+      return url.origin === origin ? route.continue() : route.abort();
+    });
+    await page.goto(`${origin}/dashboard/#admin/leads`);
+    await expect(page.getByRole('heading', { name: 'Squad pending & payment pending' })).toBeVisible();
+    const nav = page.locator('.dash-nav-list');
+    await nav.scrollIntoViewIfNeeded();
+    const box = await nav.boundingBox();
+    const x = Math.round(box.x + box.width / 2);
+    const y = Math.round(box.y + box.height / 2);
+    expect(y).toBeGreaterThan(110);
+    const before = await page.evaluate(() => window.scrollY);
+    const cdp = await page.context().newCDPSession(page);
+    const touch = (type, at) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: at === undefined ? [] : [{ x, y: at }] });
+    await touch('touchStart', y);
+    for (let i = 1; i <= 6; i++) await touch('touchMove', y - i * 18);
+    await touch('touchEnd');
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(before + 20);
+
+    await nav.scrollIntoViewIfNeeded();
+    await nav.evaluate(el => { el.scrollLeft = 0; });
+    const after = await nav.boundingBox();
+    const startX = Math.round(after.x + after.width * 0.8);
+    const midY = Math.round(after.y + after.height / 2);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: startX, y: midY }] });
+    for (let i = 1; i <= 6; i++) {
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: startX - i * 18, y: midY }] });
+    }
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await expect.poll(() => nav.evaluate(el => el.scrollLeft)).toBeGreaterThan(20);
+  });
+});
