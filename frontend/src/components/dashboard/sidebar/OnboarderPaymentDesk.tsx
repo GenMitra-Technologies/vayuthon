@@ -134,8 +134,11 @@ export default function OnboarderPaymentDesk({ apiBase, token }: { apiBase: stri
       });
       const data = await response.json();
       if (request.signal.aborted) return;
-      if (!response.ok || !data.success) {
-        setNotice({ text: data.error || 'Could not confirm collection. Check the payment status.', error: true });
+      if (!response.ok || data?.success !== true) {
+        // The confirmation might have reached the server even if this response failed.
+        setTeam(null);
+        const detail = typeof data?.error === 'string' ? data.error : 'Confirmation could not be verified.';
+        setNotice({ text: `${detail} Look up the squad again before recording another collection.`, error: true });
         return;
       }
       confirmedOrders.current.add(payment.order_id);
@@ -143,7 +146,7 @@ export default function OnboarderPaymentDesk({ apiBase, token }: { apiBase: stri
     } catch {
       if (!request.signal.aborted) {
         setTeam(null);
-        setNotice({ text: 'Confirmation could not be verified. Look up the squad again to check the payment status.', error: true });
+        setNotice({ text: 'Confirmation could not be verified. Look up the squad again before recording another collection.', error: true });
       }
     } finally {
       confirmationRequest.current = null;

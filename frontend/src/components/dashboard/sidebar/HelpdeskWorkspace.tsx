@@ -1,5 +1,5 @@
 import DashboardStatus from '../DashboardStatus';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 
 type Props = { apiBase: string; token: string | null };
 
@@ -46,6 +46,7 @@ export default function HelpdeskWorkspace({ apiBase, token }: Props) {
   const [optionsAttempt, setOptionsAttempt] = useState(0);
   const [method, setMethod] = useState<'cash' | 'upi'>('cash');
   const [reference, setReference] = useState('');
+  const confirmedOrders = useRef(new Set<string>());
 
   const headers = { Authorization: `Bearer ${token || ''}`, 'Content-Type': 'application/json' };
   useEffect(() => {
@@ -79,7 +80,7 @@ export default function HelpdeskWorkspace({ apiBase, token }: Props) {
     setSelected(null);
     clearPaymentDraft();
     try {
-      const response = await fetch(`${apiBase}/api/helpdesk/squads/search?q=${encodeURIComponent(lookup)}`, { headers });
+      const response = await fetch(`${apiBase}/api/helpdesk/squads/search?q=${encodeURIComponent(lookup)}`, { headers, cache: 'no-store' });
       const data = await response.json();
       if (!response.ok || !data.success || !Array.isArray(data.squads)) {
         throw new Error(data.error || 'Squad search failed.');
@@ -137,17 +138,27 @@ export default function HelpdeskWorkspace({ apiBase, token }: Props) {
   };
 
   const confirmCollection = async (payment: any) => {
-    if (!selected || busy) return;
+    if (!selected || busy || confirmedOrders.current.has(payment.order_id)) return;
     if (method === 'upi' && reference.trim().length < 6) { setMessage('Enter the UPI UTR number before confirming.'); return; }
     setBusy(true); setMessage('');
     try {
       const response = await fetch(`${apiBase}/api/helpdesk/cash-payments/${encodeURIComponent(payment.order_id)}/confirm`, { method: 'POST', headers, body: JSON.stringify({ method, reference: reference.trim() }) });
       const data = await response.json();
-      if (!response.ok || !data.success) throw new Error(data.error || 'Unable to record this collection.');
+      if (!response.ok || data?.success !== true) {
+        throw new Error(typeof data?.error === 'string' ? data.error : 'Confirmation could not be verified.');
+      }
+      confirmedOrders.current.add(payment.order_id);
       const savedMessage = data.message || 'Collection recorded.';
       setMessage(savedMessage);
       await loadSquads(selected.id, selected.id, savedMessage);
-    } catch (error: any) { setMessage(error.message || 'Unable to record this collection.'); }
+    } catch (error: unknown) {
+      // Never let the pre-confirmation payment status drive a second attempt.
+      setSquads([]);
+      setSelected(null);
+      clearPaymentDraft();
+      const detail = error instanceof Error && error.message ? error.message : 'Confirmation could not be verified.';
+      setMessage(`${detail} Look up the squad again before recording another collection.`);
+    }
     finally { setBusy(false); }
   };
 
@@ -165,7 +176,10 @@ export default function HelpdeskWorkspace({ apiBase, token }: Props) {
   const whatsappHref = whatsappNumber && paymentUrl
     ? `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(`Hello ${selected?.captain_name || 'Squad Lead'}, VAYUTHON support here. The ${selected?.team_name || 'squad'} registration has a pending balance of ${paymentAmount === null ? 'the amount shown on the payment page' : money(paymentAmount, paymentCurrency)}. Please pay securely using this link: ${paymentUrl}${paymentExpiresAt ? ` (link expires ${new Date(paymentExpiresAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })} IST)` : ''}`)}`
     : '';
-  const hasPaid = ['confirmed', 'checked_in'].includes(selected?.status) || payments.some((payment: any) => payment.status === 'success');
+  const staleConfirmedCollection = payments.some((payment: any) =>
+    ['created', 'processing'].includes(payment.status) && confirmedOrders.current.has(payment.order_id));
+  const hasPaid = ['confirmed', 'checked_in'].includes(selected?.status) || payments.some((payment: any) =>
+    payment.status === 'success' || confirmedOrders.current.has(payment.order_id));
   const activeOnline = payments.some((payment: any) => ['created', 'processing'].includes(payment.status) && ['razorpay', 'cashfree'].includes(payment.provider));
 
   return <div className="helpdesk-workspace">
@@ -214,7 +228,8 @@ export default function HelpdeskWorkspace({ apiBase, token }: Props) {
 
       <section className="dashboard-panel dashboard-workspace-panel">
         <p className="dashboard-eyebrow">// PAYMENT RECORDS</p><h2 className="dashboard-panel-title">Payment history</h2>
-        {!payments.length ? <p className="dashboard-panel-copy">No payment attempts are recorded.</p> : payments.map((payment: any) => <div className="helpdesk-payment" key={payment.order_id}><div><strong>{money(payment.amount, payment.currency)} · {payment.provider === 'cash_on_site' ? 'On-site collection' : payment.provider}</strong><span>{payment.status} · {payment.order_id}</span>{payment.collection_reference && <span>Reference: {payment.collection_reference}</span>}</div>{payment.provider === 'cash_on_site' && ['created', 'processing'].includes(payment.status) && <div className="helpdesk-collect"><select className="dashboard-control" aria-label="Collection method" value={method} onChange={(event) => setMethod(event.target.value as typeof method)}><option value="cash">Cash received</option><option value="upi">UPI received</option></select>{method === 'upi' && <input className="dashboard-control" value={reference} onChange={(event) => setReference(event.target.value)} placeholder="UTR number" aria-label="UTR number" minLength={6} maxLength={64} /> }<button type="button" className="btn-builder-orange" onClick={() => confirmCollection(payment)} disabled={busy}>Record collection</button></div>}</div>)}
+        {staleConfirmedCollection && <p className="dashboard-panel-copy" role="alert">This collection was already recorded. The displayed status has not refreshed; do not collect again.</p>}
+        {!payments.length ? <p className="dashboard-panel-copy">No payment attempts are recorded.</p> : payments.map((payment: any) => <div className="helpdesk-payment" key={payment.order_id}><div><strong>{money(payment.amount, payment.currency)} · {payment.provider === 'cash_on_site' ? 'On-site collection' : payment.provider}</strong><span>{payment.status} · {payment.order_id}</span>{payment.collection_reference && <span>Reference: {payment.collection_reference}</span>}</div>{payment.provider === 'cash_on_site' && ['created', 'processing'].includes(payment.status) && !confirmedOrders.current.has(payment.order_id) && <div className="helpdesk-collect"><select className="dashboard-control" aria-label="Collection method" value={method} onChange={(event) => setMethod(event.target.value as typeof method)}><option value="cash">Cash received</option><option value="upi">UPI received</option></select>{method === 'upi' && <input className="dashboard-control" value={reference} onChange={(event) => setReference(event.target.value)} placeholder="UTR number" aria-label="UTR number" minLength={6} maxLength={64} /> }<button type="button" className="btn-builder-orange" onClick={() => confirmCollection(payment)} disabled={busy}>Record collection</button></div>}</div>)}
       </section>
     </>}
   </div>;
