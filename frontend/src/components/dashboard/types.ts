@@ -91,6 +91,7 @@ export interface TeamDocumentationSubmission {
 export interface TeamData {
   teamEditsEnabled?: boolean;
   hasPaymentReceipt?: boolean;
+  planChangeOptions?: Array<{ id: string; name: string; price: number }>;
   id: string;
   publicId?: string;
   teamName: string;

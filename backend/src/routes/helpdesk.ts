@@ -137,7 +137,8 @@ helpdeskRouter.post('/payment-links', staffOnly, async (c) => {
       orderId = order.orderId;
       amount = Number(order.amountSubunits) / 100;
       currency = String(order.currency || currency).toUpperCase();
-      await db.createPaymentAttempt({ teamId: team.id, editionSlug: team.edition_slug, provider, orderId, amount, amountSubunits: order.amountSubunits, currency, receipt: `HELP-${String(team.id).slice(0, 8)}` });
+      await db.createPaymentAttempt({ teamId: team.id, editionSlug: team.edition_slug, provider, orderId, amount, amountSubunits: order.amountSubunits, currency, receipt: `HELP-${String(team.id).slice(0, 8)}`,
+        firstAttempt: payments.length === 0 ? { expectedPlan: team.registration_plan || team.registration_plan_id } : undefined });
     }
 
     if (!Number.isFinite(amount) || amount <= 0) return c.json({ success: false, error: 'The payment order has an invalid amount.' }, 409);

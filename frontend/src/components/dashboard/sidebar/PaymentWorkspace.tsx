@@ -5,6 +5,7 @@ import PaymentReceipt, { getInvoiceNumber, type PaymentReceiptData } from './Pay
 import type { TeamData } from '../types';
 import { getCashfreeMode, loadCashfreeCheckout } from '../../../utils/cashfree';
 import { openRazorpayCheckout } from '../../../utils/razorpay';
+import { getRegistrationPlan } from '../../../../../shared/registration-plans';
 
 export default function PaymentWorkspace({ team, apiBase, loadFailed = false, onRetryLoad, onPaymentUpdated }: {
   team: TeamData | null;
@@ -20,6 +21,10 @@ export default function PaymentWorkspace({ team, apiBase, loadFailed = false, on
   const [checkingStatus, setCheckingStatus] = useState(false);
   const [statusConfirmedTeam, setStatusConfirmedTeam] = useState<string | null>(null);
   const [retrying, setRetrying] = useState(false);
+  const [showPlanPicker, setShowPlanPicker] = useState(false);
+  const [selectedPlanId, setSelectedPlanId] = useState('');
+  const [savingPlan, setSavingPlan] = useState(false);
+  const [planRefreshNeeded, setPlanRefreshNeeded] = useState(false);
   const [showGatewayPicker, setShowGatewayPicker] = useState(false);
   const [loadingGateways, setLoadingGateways] = useState(false);
   const [gatewayOptions, setGatewayOptions] = useState<Array<'razorpay' | 'cashfree'>>([]);
@@ -50,7 +55,49 @@ export default function PaymentWorkspace({ team, apiBase, loadFailed = false, on
   const hasReceipt = team.hasPaymentReceipt ?? (isPaid && Number(payment?.amount) > 0);
   const confirmedByStatusCheck = statusConfirmedTeam === team.id;
   const isConfirmed = team.status === 'confirmed' || team.status === 'checked_in' || confirmedByStatusCheck;
-  const canRetry = !isConfirmed && (isDeferredPayment || payment?.provider === 'cashfree' || payment?.provider === 'razorpay') && !isPaid;
+  const planOptions = team.planChangeOptions ?? [];
+  const canChangePlan = team.status === 'pending_payment' && !isPaid && !isConfirmed && planOptions.length > 0;
+  const selectedPlan = planOptions.find(plan => plan.id === selectedPlanId);
+  const canRetry = !planRefreshNeeded && !isConfirmed && (isDeferredPayment || payment?.provider === 'cashfree' || payment?.provider === 'razorpay') && !isPaid;
+
+  const savePlan = async () => {
+    if (!canChangePlan || !selectedPlan || !team.registrationPlan || savingPlan || retrying || checkingStatus || !onPaymentUpdated) return;
+    setSavingPlan(true);
+    setMessage(null);
+    try {
+      const token = localStorage.getItem('vayuthon_token');
+      if (!token) throw new Error('Your session has expired. Please sign in again.');
+      setPlanRefreshNeeded(true);
+      const response = await fetch(`${apiBase}/api/squad/payment/plan`, {
+        method: 'PATCH',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ plan: selectedPlan.id, currentPlan: team.registrationPlan, expectedPrice: selectedPlan.price }),
+        signal: AbortSignal.timeout(12000),
+      });
+      const data = await response.json();
+      setShowPlanPicker(false);
+      setSelectedPlanId('');
+      const status = await onPaymentUpdated().catch(() => null);
+      if (status) setPlanRefreshNeeded(false);
+      if (status === 'confirmed') {
+        setStatusConfirmedTeam(team.id);
+        setMessage({ type: 'info', text: 'Payment is confirmed. Your registration plan is locked.' });
+      } else if (!response.ok || !data.success) {
+        setMessage({ type: 'error', text: data.error || 'Could not confirm the change. Check payment status before continuing.' });
+      } else {
+        setMessage(status
+          ? { type: 'success', text: `Plan changed to ${selectedPlan.name}. No payment was taken.` }
+          : { type: 'info', text: 'The plan was saved. Check payment status to see the updated amount before paying.' });
+      }
+    } catch (error) {
+      setShowPlanPicker(false);
+      setSelectedPlanId('');
+      setMessage({ type: 'error', text: error instanceof Error && error.message === 'Your session has expired. Please sign in again.'
+        ? error.message : 'Could not confirm the change. Check payment status before continuing.' });
+    } finally {
+      setSavingPlan(false);
+    }
+  };
 
   const openReceipt = async () => {
     if (receipt) {
@@ -78,7 +125,7 @@ export default function PaymentWorkspace({ team, apiBase, loadFailed = false, on
   };
 
   const checkStatus = async () => {
-    if (checkingStatus || retrying || !onPaymentUpdated) return;
+    if (checkingStatus || retrying || savingPlan || !onPaymentUpdated) return;
     setCheckingStatus(true);
     setMessage(null);
     try {
@@ -105,6 +152,7 @@ export default function PaymentWorkspace({ team, apiBase, loadFailed = false, on
       }
 
       const status = await onPaymentUpdated().catch(() => null);
+      if (status && !providerUnavailable) setPlanRefreshNeeded(false);
       if (providerConfirmed || status === 'confirmed') {
         setStatusConfirmedTeam(team.id);
         setMessage({ type: 'success', text: 'Your team registration is confirmed.' });
@@ -144,7 +192,7 @@ export default function PaymentWorkspace({ team, apiBase, loadFailed = false, on
   };
 
   const retryPayment = async (requestedProvider?: 'razorpay' | 'cashfree') => {
-    if (!payment || !canRetry || retrying || checkingStatus) return;
+    if (!payment || !canRetry || retrying || checkingStatus || savingPlan) return;
     setRetrying(true);
     setMessage(null);
     try {
@@ -244,6 +292,7 @@ export default function PaymentWorkspace({ team, apiBase, loadFailed = false, on
         <>
           <div className="dash-detail-grid">
             <Detail label="Status" value={confirmedByStatusCheck && !isPaid ? 'Registration confirmed' : formatPaymentStatus(payment.status)} />
+            <Detail label="Registration plan" value={getRegistrationPlan(team.registrationPlan ?? undefined)?.name} />
             <Detail label="Amount" value={`₹${payment.amount}`} />
             {isPaid && <Detail label="Payment method" value={payment.method || 'Unavailable'} />}
             {isPaid && <Detail label="Invoice number" value={payment.invoiceNumber || 'Unavailable'} />}
@@ -262,7 +311,29 @@ export default function PaymentWorkspace({ team, apiBase, loadFailed = false, on
                   ? 'Your squad is registered and payment is pending. Choose a gateway when you are ready to pay; your registration will be confirmed after checkout.'
                   : 'Online payment is still pending. Complete secure gateway checkout before your squad is confirmed or a check-in pass is issued.'}
               </p>
-              {canRetry && (
+              {canChangePlan && !planRefreshNeeded && onPaymentUpdated && (
+                <button type="button" className="btn-builder-white" aria-expanded={showPlanPicker}
+                  onClick={() => { setShowPlanPicker(!showPlanPicker); setShowGatewayPicker(false); setSelectedPlanId(''); }}
+                  disabled={savingPlan || retrying || checkingStatus || loadingGateways}>
+                  {showPlanPicker ? 'Cancel plan change' : 'Change plan'}
+                </button>
+              )}
+              {canChangePlan && showPlanPicker && (
+                <div className="payment-gateway-picker">
+                  <label>
+                    <strong>New registration plan</strong>
+                    <select value={selectedPlanId} onChange={event => setSelectedPlanId(event.target.value)} disabled={savingPlan}>
+                      <option value="">Select a plan</option>
+                      {planOptions.map(plan => <option key={plan.id} value={plan.id}>{plan.name} · ₹{plan.price}</option>)}
+                    </select>
+                  </label>
+                  <p>Changing your plan updates the squad total. It does not charge you.</p>
+                  <button type="button" onClick={savePlan} disabled={!selectedPlan || savingPlan || planRefreshNeeded || checkingStatus || retrying}>
+                    {savingPlan ? 'Saving plan…' : 'Save plan'}
+                  </button>
+                </div>
+              )}
+              {canRetry && !showPlanPicker && (
                 <div className="payment-workspace-actions">
                   <button type="button" className="btn-builder-orange" onClick={() => isDeferredPayment ? loadGatewayOptions() : retryPayment()} disabled={retrying || checkingStatus || loadingGateways}>
                     {retrying ? 'Opening secure checkout…' : loadingGateways ? 'Loading gateways…' : isDeferredPayment ? 'Choose payment method →' : payment.status === 'failed' ? 'Pay again →' : 'Continue payment →'}
@@ -272,7 +343,7 @@ export default function PaymentWorkspace({ team, apiBase, loadFailed = false, on
                   </button>}
                 </div>
               )}
-              {canRetry && showGatewayPicker && (
+              {canRetry && !showPlanPicker && showGatewayPicker && (
                 <div className="payment-gateway-picker">
                   <strong>{isDeferredPayment ? 'Choose a payment gateway' : 'Choose another gateway'}</strong>
                   <p>{isDeferredPayment ? 'A payment attempt will be created when you continue.' : 'Your existing attempt stays in payment history. Only complete payment once.'}</p>
@@ -287,7 +358,7 @@ export default function PaymentWorkspace({ team, apiBase, loadFailed = false, on
                 </div>
               )}
               {!isPaid && !isConfirmed && onPaymentUpdated && (
-                <button type="button" className="btn-builder-white" onClick={checkStatus} disabled={checkingStatus || retrying}>
+                <button type="button" className="btn-builder-white" onClick={checkStatus} disabled={checkingStatus || retrying || savingPlan}>
                   {checkingStatus ? 'Checking payment status…' : 'Check payment status'}
                 </button>
               )}
