@@ -108,10 +108,11 @@ export default function Step2Roster({
 
             <div className="roster-grid">
               <div className="roster-field">
-                <label className="roster-field-label">
+                <label className="roster-field-label" htmlFor={`${sectionId}-${idx}-name`}>
                   Full Name *
                 </label>
                 <input
+                  id={`${sectionId}-${idx}-name`}
                   type="text"
                   required
                   minLength={2}
@@ -125,10 +126,11 @@ export default function Step2Roster({
               </div>
 
               <div className="roster-field">
-                <label className="roster-field-label">
+                <label className="roster-field-label" htmlFor={`${sectionId}-${idx}-email`}>
                   Email Address *
                 </label>
                 <input
+                  id={`${sectionId}-${idx}-email`}
                   type="email"
                   required
                   maxLength={150}
@@ -144,10 +146,11 @@ export default function Step2Roster({
               </div>
 
               <div className="roster-field">
-                <label className="roster-field-label">
+                <label className="roster-field-label" htmlFor={`${sectionId}-${idx}-phone`}>
                   Phone Number *
                 </label>
                 <input
+                  id={`${sectionId}-${idx}-phone`}
                   type="tel"
                   inputMode="numeric"
                   maxLength={10}
