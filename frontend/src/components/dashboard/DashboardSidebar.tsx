@@ -382,8 +382,8 @@ export default function DashboardSidebar({
 
         {user?.role === 'reviewer' && (
           <>
-            <div className="dash-nav-group-label">Pre-event review</div>
-            {renderSectionBtn('reviewer', 'Project review', icons.rules)}
+            <div className="dash-nav-group-label">Pre-event research</div>
+            {renderSectionBtn('reviewer', 'Research notes', icons.rules)}
             <div className="dash-nav-group-label">Account</div>
             {profileNavBtn}
           </>

@@ -18,7 +18,7 @@ async function open(page, role = 'reviewer', grants = [role], respond = () => un
   await page.goto(origin + '/dashboard/#reviewer');
 }
 
-test('Reviewer researches confirmed squad projects and can save from a small phone', async ({ page }) => {
+test('Reviewer researches squad problem statements and can save from a small phone', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 550 });
   let note = null;
   let saves = 0;
@@ -35,12 +35,10 @@ test('Reviewer researches confirmed squad projects and can save from a small pho
       return route.fulfill({ json: { note } });
     }
     if (url.pathname.endsWith(project.id)) return route.fulfill({ json: {
-      project, note, documentation: { documentation_url: 'https://example.test/docs' },
-      submission: { title: 'Campus Shuttle', summary: 'A trial prototype', live_demo_url: 'https://example.test/demo',
-        evidence_url: 'javascript:alert(1)' },
+      project, note,
     } });
   });
-  await expect(page.getByRole('heading', { name: 'Squad projects' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Squad research' })).toBeVisible();
   await page.getByRole('searchbox', { name: 'Find a squad' }).fill('Missing');
   await page.getByRole('button', { name: 'Search', exact: true }).click();
   await expect(page.getByText('No matching squads.')).toBeVisible();
@@ -49,15 +47,14 @@ test('Reviewer researches confirmed squad projects and can save from a small pho
   await expect(page.getByRole('heading', { name: 'Fixture Squad' })).toBeFocused();
   await expect(page.getByText('Accessible Campus Transit')).toBeVisible();
   await expect(page.getByText('Hybrid (Software + Hardware)')).toBeVisible();
-  await expect(page.getByRole('link', { name: /Documentation/ })).toHaveAttribute('href', 'https://example.test/docs');
-  await expect(page.getByRole('link', { name: /Live demo/ })).toHaveAttribute('href', 'https://example.test/demo');
-  await expect(page.getByRole('link', { name: /Project evidence/ })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Project submissions' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Judging', exact: true })).toHaveCount(0);
   const summary = page.getByRole('textbox', { name: 'Research summary' });
   const draft = 'Look into stop accessibility and ask who tested the prototype.';
   await summary.fill(draft);
   await page.getByRole('button', { name: 'Save research summary' }).click();
   await expect(page.getByRole('alert')).toContainText('The problem statement changed.');
-  await page.getByRole('button', { name: 'Reload project (keep draft)' }).click();
+  await page.getByRole('button', { name: 'Reload problem statement (keep draft)' }).click();
   await expect(summary).toHaveValue(draft);
   await page.getByRole('button', { name: 'Save research summary' }).click();
   await expect(page.getByText('Research summary saved.')).toBeVisible();
@@ -79,5 +76,5 @@ test('an existing staff account can switch to Reviewer only when granted that wo
   await expect(page.getByRole('heading', { name: 'Team evaluations' })).toBeVisible();
   expect(requests).toBe(0);
   await page.getByRole('combobox', { name: 'Switch workspace role' }).selectOption('reviewer');
-  await expect(page.getByText('No confirmed squad projects yet.')).toBeVisible();
+  await expect(page.getByText('No confirmed squads yet.')).toBeVisible();
 });

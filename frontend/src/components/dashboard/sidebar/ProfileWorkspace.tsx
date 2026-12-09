@@ -106,7 +106,7 @@ const ROLE_PROFILE_META: Record<AuthUser['role'], RoleProfileMeta> = {
   reviewer: {
     eyebrow: '// REVIEWER PROFILE',
     title: 'Reviewer Profile',
-    subtitle: 'Manage your account details for pre-event project review.',
+    subtitle: 'Manage your account details for pre-event research.',
     badge: 'REVIEWER',
     badgeColors: { bg: '#EEF2FF', text: '#4F46E5', border: '#C7D2FE' },
     orgLabel: 'COMPANY / INSTITUTION',

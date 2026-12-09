@@ -1,27 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import './reviewer-workspace.css';
 
-type Project = { id: string; team_name: string; problem_statement_title: string; solution_medium: string; domain_tags?: string[]; hardware_details?: string };
+type Project = { id: string; team_name: string; problem_statement_title: string; solution_medium: string };
 type Note = { summary: string; revision: number; problemStatement: string; updatedAt: string };
-type Submission = {
-  title: string; summary: string; results_summary?: string; tech_stack?: string[];
-  hardware_bom?: Record<string, unknown>[];
-  github_url?: string; source_archive_url?: string; demo_video_url?: string; live_demo_url?: string;
-  pitch_deck_url?: string; evidence_url?: string;
-};
-type Detail = { project: Project; note: Note | null; submission: Submission | null; documentation: { documentation_url: string } | null };
+type Detail = { project: Project; note: Note | null };
 type Projects = { projects: Project[]; total: number; pageSize: number };
 type PageState<T> = { data?: T; loading: boolean; error?: string };
 const trackNames: Record<string, string> = { software: 'Software', hardware: 'Hardware', hybrid: 'Hybrid (Software + Hardware)', deeptech_other: 'Other' };
 const labelTrack = (track: string) => trackNames[track] || 'Not specified';
-
-function externalUrl(value: unknown) {
-  if (typeof value !== 'string') return null;
-  try {
-    const url = new URL(value);
-    return ['http:', 'https:'].includes(url.protocol) ? url.href : null;
-  } catch { return null; }
-}
 
 export function ReviewerWorkspace({ apiBase, token }: { apiBase: string; token: string }) {
   const [searchInput, setSearchInput] = useState('');
@@ -113,8 +99,8 @@ export function ReviewerWorkspace({ apiBase, token }: { apiBase: string; token: 
   };
 
   if (!selected) return <section className="dash-card reviewer-card" aria-labelledby="reviewer-projects">
-    <h2 id="reviewer-projects" tabIndex={-1} ref={heading} className="dash-panel-title">Squad projects</h2>
-    <p className="dash-subtitle">Confirmed squads are listed here even if they haven’t submitted yet. Research summaries are private to you and don’t affect scores.</p>
+    <h2 id="reviewer-projects" tabIndex={-1} ref={heading} className="dash-panel-title">Squad research</h2>
+    <p className="dash-subtitle">Choose a squad and research its problem statement. These are private prep notes for judging, not project reviews or scorecards.</p>
     <form className="reviewer-search" role="search" onSubmit={event => {
       event.preventDefault();
       const next = searchInput.trim();
@@ -132,10 +118,10 @@ export function ReviewerWorkspace({ apiBase, token }: { apiBase: string; token: 
         }}>Clear</button>}
       </div>
     </form>
-    {list.loading && <p role="status">Loading squad projects…</p>}
+    {list.loading && <p role="status">Loading squads…</p>}
     {list.error && <><p role="alert">{list.error}</p><button type="button" className="btn-builder-white" onClick={reload}>Retry</button></>}
     {list.data && <>
-      {list.data.total === 0 && <p>{search ? 'No matching squads.' : 'No confirmed squad projects yet.'}</p>}
+      {list.data.total === 0 && <p>{search ? 'No matching squads.' : 'No confirmed squads yet.'}</p>}
       <ul className="reviewer-project-list">
         {list.data.projects.map(project => <li key={project.id}>
           <button type="button" onClick={() => jump(project.id)}>
@@ -153,44 +139,18 @@ export function ReviewerWorkspace({ apiBase, token }: { apiBase: string; token: 
   </section>;
 
   const project = item.data?.project;
-  const submission = item.data?.submission;
-  const links = [
-    ['Documentation', item.data?.documentation?.documentation_url],
-    ['Repository', submission?.github_url], ['Source archive', submission?.source_archive_url],
-    ['Walkthrough video', submission?.demo_video_url], ['Live demo', submission?.live_demo_url],
-    ['Pitch deck', submission?.pitch_deck_url], ['Project evidence', submission?.evidence_url],
-  ].flatMap(([label, value]) => { const href = externalUrl(value); return href ? [{ label, href }] : []; });
   const saved = item.data?.note;
 
   return <div className="reviewer-workspace">
-    <button type="button" className="btn-builder-white reviewer-back" onClick={() => jump(null)} disabled={saving}>Back to squad projects</button>
-    {item.loading && <p role="status">Loading project details…</p>}
+    <button type="button" className="btn-builder-white reviewer-back" onClick={() => jump(null)} disabled={saving}>Back to squads</button>
+    {item.loading && <p role="status">Loading problem statement…</p>}
     {item.error && <section className="dash-card"><p role="alert">{item.error}</p><button type="button" className="btn-builder-white" onClick={reload}>Retry</button></section>}
     {project && <>
       <section className="dash-card reviewer-card" aria-labelledby="review-project-heading">
         <h2 id="review-project-heading" tabIndex={-1} ref={heading} className="dash-panel-title">{project.team_name}</h2>
         <p><strong>Track:</strong> {labelTrack(project.solution_medium)}</p>
-        {project.domain_tags?.length ? <p><strong>Domains:</strong> {project.domain_tags.join(', ')}</p> : null}
         <h3>Problem statement</h3>
         <p className="reviewer-prose">{project.problem_statement_title}</p>
-        {project.hardware_details && <p className="reviewer-prose"><strong>Hardware details:</strong> {project.hardware_details}</p>}
-      </section>
-      <section className="dash-card reviewer-card" aria-labelledby="review-deliverables">
-        <h2 className="dash-panel-title" id="review-deliverables">Project submissions</h2>
-        {!item.data?.documentation && <p>Documentation not submitted yet.</p>}
-        {!submission && <p>Final project not submitted yet.</p>}
-        {submission && <>
-          <h3>{submission.title}</h3>
-          <p className="reviewer-prose">{submission.summary}</p>
-          {submission.results_summary && <p className="reviewer-prose"><strong>Results:</strong> {submission.results_summary}</p>}
-          {submission.tech_stack?.length ? <p><strong>Tech stack:</strong> {submission.tech_stack.join(', ')}</p> : null}
-          {submission.hardware_bom?.length ? <details><summary>Hardware bill of materials</summary>
-            <ul>{submission.hardware_bom.map((part, index) => <li key={index}>{Object.entries(part ?? {}).filter(([, value]) => ['string', 'number'].includes(typeof value)).map(([name, value]) => `${name}: ${value}`).join(', ')}</li>)}</ul>
-          </details> : null}
-        </>}
-        {links.length ? <ul className="reviewer-links">{links.map(link => <li key={link.label}>
-          <a href={link.href} target="_blank" rel="noopener noreferrer">{link.label} <span aria-label="(opens in a new tab)">↗</span></a>
-        </li>)}</ul> : null}
       </section>
       <form className="dash-card reviewer-card" onSubmit={save}>
         <h2 className="dash-panel-title"><label htmlFor="research-summary">Research summary</label></h2>
@@ -210,7 +170,7 @@ export function ReviewerWorkspace({ apiBase, token }: { apiBase: string; token: 
             setNotice(undefined);
             setItem({ loading: true });
             reload();
-          }}>Reload project (keep draft)</button>}
+          }}>Reload problem statement (keep draft)</button>}
         </div>
       </form>
     </>}

@@ -8,7 +8,7 @@ import { RegisterUserInputSchema } from '../src/types/index.ts';
 
 const env = { ENVIRONMENT: 'test', USE_MOCK_STORAGE: 'true', ALLOW_MOCK_FOR_TESTS: 'true', EDITION_SLUG: 'reviewer-test' };
 
-test('reviewer reads project artifacts only and edits only their summary', async () => {
+test('reviewer reads problem statements, not submissions, and edits only their summary', async () => {
   const db = new DatabaseService(env);
   const create = role => db.signUpUser({
     role, email: `${crypto.randomUUID()}@example.test`, password: 'fixture-pass123', fullName: 'Fixture Staff',
@@ -51,10 +51,9 @@ test('reviewer reads project artifacts only and edits only their summary', async
   assert.deepEqual((await list.json()).projects.map(row => row.id), [team.id,draft.id]);
   const detail = await (await request(first, detailPath)).json();
   assert.equal(detail.project.captain_email, undefined);
-  assert.equal(detail.submission.private_feedback, undefined);
-  assert.equal(detail.submission.evidence_url, 'https://example.test/evidence');
-  assert.equal(detail.documentation.documentation_url, 'https://example.test/docs');
-  assert.equal((await (await request(first, 'reviewer/projects/' + draft.id)).json()).submission, null);
+  assert.equal(detail.submission, undefined);
+  assert.equal(detail.documentation, undefined);
+  assert.equal((await (await request(first, 'reviewer/projects/' + draft.id)).json()).submission, undefined);
 
   assert.equal((await request(first, notePath, { ...draftSummary, reviewerId: second.user.id })).status, 400);
   assert.equal((await request(first, notePath, { ...draftSummary, summary: ' ' })).status, 400);

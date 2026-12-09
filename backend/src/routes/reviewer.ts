@@ -10,7 +10,7 @@ reviewerRouter.use('*', async (c, next) => {
 });
 reviewerRouter.use('*', requireAuth(['reviewer']));
 reviewerRouter.use('*', async (c, next) => {
-  if (c.get('user').impersonation) return c.json({ error: 'Switch back to your own account to access project reviews.' }, 403);
+  if (c.get('user').impersonation) return c.json({ error: 'Switch back to your own account to access research notes.' }, 403);
   return next();
 });
 
@@ -58,7 +58,7 @@ reviewerRouter.put('/projects/:teamId/research', async (c) => {
     const code = (error as { code?: string } | null)?.code;
     if (code === '42501') return c.json({ error: 'Reviewer access is no longer available.' }, 403);
     if (code === 'P0002') return c.json({ error: 'Project not found.' }, 404);
-    if (code === 'P0001') return c.json({ error: 'The problem statement or your saved summary changed. Reload the project before saving.' }, 409);
+    if (code === 'P0001') return c.json({ error: 'The problem statement or your saved summary changed. Reload the problem statement before saving.' }, 409);
     return c.json({ error: 'Could not confirm the save. Your draft is still here.' }, 503);
   }
 });
