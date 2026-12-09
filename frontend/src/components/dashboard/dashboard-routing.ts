@@ -5,6 +5,7 @@ export const ROLE_ALLOWED_TABS: Record<string, DashboardTab[]> = {
   captain: ['squad', 'team', 'accommodation', 'profile', 'payment', 'referrals', 'checkinPass', 'complaints', 'network', 'mentorTickets', 'credentials', 'register', 'deliverables', 'project-report', 'presentation'],
   participant: ['squad', 'team', 'accommodation', 'profile', 'payment', 'referrals', 'checkinPass', 'complaints', 'network', 'mentorTickets', 'credentials', 'register', 'deliverables', 'project-report', 'presentation'],
   judge: ['profile', 'judge', 'judgeQueue', 'deliberation', 'presentation', 'network'],
+  reviewer: ['reviewer', 'profile'],
   mentor: ['profile', 'mentor', 'mentorTeams', 'mentorTickets', 'presentation', 'network'],
   volunteer: ['profile', 'eventBadges', 'volunteer', 'volunteerScan', 'volunteerRedeem', 'volunteerVisitors', 'volunteerRoster', 'presentation', 'network'],
   onboarder: ['profile', 'eventBadges', 'onboarderOverview', 'onboarder', 'onboarderPayments', 'onboarderVisitors', 'onboarderVisitorList', 'onboarderCollections', 'volunteerRoster', 'presentation', 'network'],
@@ -41,6 +42,7 @@ export const isAdminRole = (role?: string): boolean => role === 'admin' || role 
 
 export const getDefaultTabForRole = (role?: string): DashboardTab => {
   if (role === 'judge') return 'judgeQueue';
+  if (role === 'reviewer') return 'reviewer';
   if (role === 'mentor') return 'mentorTickets';
   if (role === 'volunteer') return 'volunteer';
   if (role === 'onboarder') return 'onboarderOverview';

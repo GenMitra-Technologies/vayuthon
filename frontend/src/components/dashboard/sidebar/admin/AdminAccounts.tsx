@@ -261,13 +261,13 @@ function AccountDirectory({
             style={{ padding: '7px 10px', borderRadius: '6px', border: '1px solid #CBD5E1', background: '#FFFFFF', color: '#475569', fontSize: '12px', fontWeight: 700, flex: '0 0 180px' }}
           >
             <option value="all">All roles</option>
-            {(['super_admin', 'admin', 'judge', 'mentor', 'volunteer', 'onboarder', 'helpdesk', 'coordinator', 'ambassador', 'captain', 'participant'] as const).map((r) => (
+            {(['super_admin', 'admin', 'judge', 'reviewer', 'mentor', 'volunteer', 'onboarder', 'helpdesk', 'coordinator', 'ambassador', 'captain', 'participant'] as const).map((r) => (
               <option key={r} value={r}>{r.replace('_', ' ').toUpperCase()}</option>
             ))}
           </select>
         </div>
         <div className="admin-user-role-counts" aria-label="User counts by role">
-          {(['judge', 'mentor', 'captain', 'volunteer', 'onboarder', 'helpdesk', 'coordinator', 'ambassador', 'participant'] as const).map((role) => (
+          {(['judge', 'reviewer', 'mentor', 'captain', 'volunteer', 'onboarder', 'helpdesk', 'coordinator', 'ambassador', 'participant'] as const).map((role) => (
             <span key={role} style={{ display: 'inline-flex', alignItems: 'center', gap: '7px', padding: '5px 8px', border: `1px solid ${(roleColors[role] || roleColors.participant).border}`, borderRadius: '7px', background: (roleColors[role] || roleColors.participant).bg, color: (roleColors[role] || roleColors.participant).text, fontSize: '10px', fontWeight: 700, lineHeight: 1, flex: '0 0 auto' }}>
               {role.replace('_', ' ').toUpperCase()}
               <strong style={{ display: 'inline-grid', placeItems: 'center', minWidth: '19px', height: '19px', padding: '0 4px', borderRadius: '5px', background: '#FFFFFFB8', color: (roleColors[role] || roleColors.participant).text, fontSize: '10px' }}>{roleCounts[role] || 0}</strong>
@@ -456,7 +456,7 @@ function AccountDirectory({
         <form className="dashboard-form" onSubmit={saveRole}>
           <label className="dashboard-field">Role
             <select className="dashboard-control" data-dialog-initial-focus value={roleDialogSelection} onChange={(event) => setRoleDialogSelection(event.target.value)}>
-              {(['participant', 'captain', 'judge', 'mentor', 'volunteer', 'onboarder', 'helpdesk', 'coordinator', 'ambassador', 'admin', 'super_admin'] as const).map((role) => <option key={role} value={role}>{role.replace('_', ' ').replace(/\b\w/g, letter => letter.toUpperCase())}</option>)}
+              {(['participant', 'captain', 'judge', 'reviewer', 'mentor', 'volunteer', 'onboarder', 'helpdesk', 'coordinator', 'ambassador', 'admin', 'super_admin'] as const).map((role) => <option key={role} value={role}>{role.replace('_', ' ').replace(/\b\w/g, letter => letter.toUpperCase())}</option>)}
             </select>
           </label>
           <p className="dashboard-panel-copy">Current role: <strong>{String(roleDialogUser.role || '').replace('_', ' ').replace(/\b\w/g, letter => letter.toUpperCase())}</strong></p>
@@ -483,7 +483,7 @@ function AccountDirectory({
             <label className="admin-role-dialog-field">Mobile number<input required type="tel" inputMode="numeric" autoComplete="tel-national" maxLength={10} pattern="[6-9][0-9]{9}" value={staffPhone} onChange={(event) => setStaffPhone(event.target.value.replace(/\D/g, '').slice(0, 10))} placeholder="9876543210" /></label>
             <label className="admin-role-dialog-field">Temporary password<input maxLength={100} required minLength={8} type="password" value={staffPassword} onChange={(event) => setStaffPassword(event.target.value)} placeholder="At least 8 characters" /></label>
             <label className="admin-role-dialog-field">Portal role<select value={staffRole} onChange={(event) => setStaffRole(event.target.value as typeof staffRole)}>
-              <option value="mentor">Mentor</option><option value="judge">Judge</option><option value="volunteer">Volunteer</option><option value="onboarder">Onboarder</option><option value="helpdesk">Helpdesk</option><option value="coordinator">Coordinator</option><option value="ambassador">Ambassador</option><option value="admin">Admin</option><option value="super_admin">Super Admin</option><option value="captain">Captain</option><option value="participant">Participant</option>
+              <option value="mentor">Mentor</option><option value="judge">Judge</option><option value="reviewer">Reviewer</option><option value="volunteer">Volunteer</option><option value="onboarder">Onboarder</option><option value="helpdesk">Helpdesk</option><option value="coordinator">Coordinator</option><option value="ambassador">Ambassador</option><option value="admin">Admin</option><option value="super_admin">Super Admin</option><option value="captain">Captain</option><option value="participant">Participant</option>
             </select></label>
             {staffRole === 'coordinator' && <label className="admin-role-dialog-field">Coordinator access<select value={staffCoordinatorWorkstream} onChange={(event) => setStaffCoordinatorWorkstream(event.target.value as typeof staffCoordinatorWorkstream)}><option value="operations">Operations</option><option value="content">Content</option><option value="both">Operations + content</option></select></label>}
             <div className="admin-role-dialog-actions"><button type="button" className="btn-builder-white" disabled={addingStaff} onClick={() => setAddStaffOpen(false)}>Cancel</button><button type="submit" className="btn-builder" disabled={addingStaff}>{addingStaff ? 'Creating account…' : 'Create account'}</button></div>

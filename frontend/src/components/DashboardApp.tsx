@@ -9,6 +9,7 @@ import { clearBrowserSession, signOutAndOpenLogin, openDashboardSignIn, renewBro
 import { resolveApiBase } from '../utils/api-base';
 import { getDefaultTabForRole, isAdminRole, isTabAllowedForRole, parseDashboardHash } from './dashboard/dashboard-routing';
 import { readSubmissionArtifacts, validateSubmissionArtifacts, type SubmissionArtifacts } from '../../../shared/submission-paths';
+import { ReviewerWorkspace } from './dashboard/sidebar/ReviewerWorkspace';
 import type { JudgeDrafts, JudgeSaveInput, JudgeSaveResult } from '../utils/judge-scorecard';
 import React, { useState, useEffect, useRef, lazy, Suspense } from 'react';
 import type { EventPass } from './dashboard/sidebar/CheckInPass';
@@ -1617,6 +1618,10 @@ export default function DashboardApp() {
                 />
               )}
             </div>
+          )}
+
+          {effectiveTab === 'reviewer' && user?.role === 'reviewer' && token && (
+            <ReviewerWorkspace key={user.id} apiBase={apiBase} token={token} />
           )}
 
           {/* SIDEBAR VIEW 3: JUDGE OVERVIEW (Strictly judge) */}
