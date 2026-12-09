@@ -1,3 +1,4 @@
+import { squadFollowUpStage } from './registration-follow-up-stage.ts';
 import { defaultEmailProvider, zohoSendMailToken } from './email-providers.ts';
 import { accommodationCheckInDate, accommodationPolicy, accommodationReceipt } from '../../../shared/accommodation.ts';
 import { emailLink, escapeEmailHtml, renderEventEmail } from './event-email-template.ts';
@@ -368,7 +369,16 @@ export class ReminderService {
     const apiBase = (this.env.API_BASE_URL || 'http://localhost:8787').replace(/\/+$/, '');
     const token = await this.generateToken(team.id);
 
-    const resumePaymentUrl = `${siteUrl}/dashboard?action=pay&teamId=${team.id}`;
+    const registrationStage = squadFollowUpStage(team);
+    const hasCheckout = registrationStage === 'payment_pending';
+    const needsSquadReview = registrationStage === 'squad_incomplete' || registrationStage === 'waitlisted';
+    const actionUrl = `${siteUrl}/dashboard/#${needsSquadReview ? 'squad' : 'payment'}`;
+    const actionLabel = needsSquadReview ? 'Review squad registration' : hasCheckout ? 'Continue payment' : 'Start checkout';
+    const stageMessage = needsSquadReview
+      ? 'Your squad registration is not complete. Open your dashboard to check what is still needed.'
+      : hasCheckout
+        ? 'Checkout started, but payment is not confirmed. If you were already charged, check payment status before trying again.'
+        : 'Your squad is saved, but checkout has not started. Choose a payment method when you are ready.';
     const unsubscribeUrl = `${apiBase}/api/registrations/unsubscribe?teamId=${team.id}&token=${token}`;
 
     const feedbackUrl = (reason: string) =>
@@ -399,10 +409,15 @@ export class ReminderService {
         : 'Places running low';
     } else {
       subject = 'Final reminder: Confirm your squad for VAYUTHON 2026';
-      headline = 'Final reminder: Confirm your place before registration closes';
+      headline = 'Final reminder: Confirm your squad registration';
       urgencyNote = placesLeft !== null
         ? `This is your final reminder. Only ${placesLeft} places left before the limit is reached.`
-        : 'This is your final reminder. Registration is closing shortly.';
+        : 'This is your final reminder to check your squad registration.';
+    }
+
+    if (needsSquadReview && stage === 1) {
+      subject = 'Review your squad registration for VAYUTHON 2026';
+      headline = 'Review your squad registration.';
     }
 
     const text = [
@@ -411,11 +426,12 @@ export class ReminderService {
       headline,
       '',
       `Squad: ${team.team_name}`,
+      stageMessage,
       `Live status: ${placesText}`,
       '',
       urgencyNote,
       '',
-      `Resume payment directly: ${resumePaymentUrl}`,
+      `${actionLabel}: ${actionUrl}`,
       '',
       'What stopped you from completing registration? Let us know with one click:',
       `- Price: ${feedbackUrl('Price')}`,
@@ -432,10 +448,11 @@ export class ReminderService {
       label: 'Squad confirmation',
       heading: headline,
       body: `<p>Hi <strong>${escapeEmailHtml(team.captain_name || 'Captain')}</strong>,</p>
-        <p>Your squad <strong>${escapeEmailHtml(team.team_name)}</strong> registered for VAYUTHON 2026 and still has a payment pending.</p>
+        <p><strong>Squad:</strong> ${escapeEmailHtml(team.team_name)}</p>
+        <p>${escapeEmailHtml(stageMessage)}</p>
         <p><strong>Live places status:</strong> ${escapeEmailHtml(placesText)}.</p>
-        <p>${escapeEmailHtml(urgencyNote)} Pending payments do not reserve a place.</p>`,
-      action: { url: resumePaymentUrl, label: 'Complete payment' },
+        <p>${escapeEmailHtml(urgencyNote)} Saving a squad or starting checkout does not reserve a place.</p>`,
+      action: { url: actionUrl, label: actionLabel },
       closingNote: `What stopped you from completing registration? ${['Price', 'Teammates', 'Dates', 'Other'].map((reason) => emailLink(feedbackUrl(reason), reason)).join(' &middot; ')}.<br>
         Reminder ${stage} of up to 4. ${emailLink(unsubscribeUrl, 'Unsubscribe from reminder emails')}.`,
     });
