@@ -2945,3 +2945,28 @@ body:has(.dashboard-modal[open]) {
 
 .crm-payment-guidance > p { margin: .4rem 0; color: #334155; font-size: .8125rem; }
 .crm-payment-guidance > button { margin-top: .35rem; }
+
+.crm-last-contact { margin: 0; color: #475569; font-size: .75rem; overflow-wrap: anywhere; }
+.helpdesk-lead-dialog .crm-outreach { padding: 10px 12px; border: 1px solid #e2e8f0; border-radius: 9px; }
+.crm-outreach summary { cursor: pointer; color: #0f172a; font-size: .8125rem; font-weight: 750; }
+.crm-outreach summary span { margin-left: 6px; color: #475569; font-size: .75rem; font-weight: 600; }
+.crm-outreach-content { display: grid; gap: 8px; margin-top: 8px; min-width: 0; }
+.crm-outreach p { margin: 0; color: #475569; font-size: .75rem; }
+.crm-outreach-content label { display: grid; gap: 4px; min-width: 0; color: #334155; font-size: .75rem; font-weight: 650; }
+.crm-outreach-content textarea { resize: vertical; }
+.crm-outreach-content .helpdesk-contact-actions { margin: 0; }
+
+.crm-admin-workspace { display: grid; gap: 14px; min-width: 0; }
+.crm-manager-report > summary { color: #0f172a; font-weight: 750; cursor: pointer; }
+.crm-manager-report > button { margin-top: 10px; }
+.crm-manager-content { display: grid; gap: 12px; margin-top: 12px; min-width: 0; }
+.crm-manager-content p, .crm-manager-report > p { margin: 6px 0; color: #475569; font-size: .8125rem; }
+.crm-manager-metrics, .crm-manager-sections { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); }
+.crm-manager-metrics > div, .crm-manager-sections > section { min-width: 0; padding: 10px; border: 1px solid #e2e8f0; border-radius: 9px; background: #f8fafc; overflow-wrap: anywhere; }
+.crm-manager-metrics span, .crm-manager-content small { display: block; color: #475569; font-size: .75rem; }
+.crm-manager-metrics strong { color: #0f172a; font-size: 1.35rem; }
+.crm-manager-sections h3 { margin: 0 0 6px; font-size: .86rem; }
+.crm-manager-sections ul { margin: 0; padding: 0; list-style: none; }
+.crm-manager-sections li { display: flex; justify-content: space-between; gap: 8px; padding: 5px 0; font-size: .75rem; }
+.crm-manager-sections li + li { border-top: 1px solid #e2e8f0; }
+.crm-manager-sections li span { flex: none; }

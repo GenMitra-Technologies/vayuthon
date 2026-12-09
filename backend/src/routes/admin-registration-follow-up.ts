@@ -7,6 +7,17 @@ import { ReminderService } from '../services/reminder-service.ts';
 // Mounted after the admin router's shared authorization middleware.
 export const adminRegistrationFollowUpRouter = new Hono<{ Bindings: Record<string, string> }>();
 
+// Manager snapshot: a read-only aggregate of current CRM and squad records.
+adminRegistrationFollowUpRouter.get('/crm-manager-report', async (c) => {
+  c.header('Cache-Control', 'private, no-store');
+  try {
+    const report = await new DatabaseService(c.env).getCrmManagerReport(c.env.EDITION_SLUG || '2026');
+    return c.json({ success: true, report });
+  } catch {
+    return c.json({ success: false, error: 'Unable to load the CRM report.' }, 503);
+  }
+});
+
 /**
  * GET /api/admin/unpaid-registrations
  * Read unpaid registrations, abandonment feedback summary, and waitlist counts

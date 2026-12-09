@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { isRegistrationFollowUpStage, registrationFollowUpLabels, type RegistrationFollowUpStage } from '../../../../../shared/registration-follow-up';
 import { crmContactChannels, crmQueues, crmStatuses, matchesCrmQueue, type CrmContactChannel, type CrmQueue } from '../../../../../shared/crm-follow-up';
+import { latestCompletedCrmContact } from '../../../../../shared/crm-outreach';
+import CrmOutreach from './CrmOutreach';
 import CrmPaymentGuidance from './CrmPaymentGuidance';
 import ModalPortal from '../ModalPortal';
 
@@ -27,13 +29,15 @@ function registrationEvents(lead: any) {
   ].filter(item => item.created_at);
 }
 
-function registrationStatus(lead: { registration_stage?: string; account_type?: string; status?: string }) {
+function registrationStageFor(lead: { registration_stage?: string; account_type?: string; status?: string }): RegistrationFollowUpStage {
   if (lead.registration_stage && isRegistrationFollowUpStage(lead.registration_stage)) {
-    return registrationFollowUpLabels[lead.registration_stage];
+    return lead.registration_stage;
   }
-  return registrationFollowUpLabels[lead.account_type === 'user' ? 'squad_pending'
-    : lead.status === 'waitlisted' ? 'waitlisted' : lead.status === 'draft' ? 'squad_incomplete' : 'payment_pending'];
+  return lead.account_type === 'user' ? 'squad_pending'
+    : lead.status === 'waitlisted' ? 'waitlisted' : lead.status === 'draft' ? 'squad_incomplete' : 'payment_pending';
 }
+
+const registrationStatus = (lead: Parameters<typeof registrationStageFor>[0]) => registrationFollowUpLabels[registrationStageFor(lead)];
 
 export default function HelpdeskLeads({ apiBase, token }: Props) {
   const [query, setQuery] = useState('');
@@ -185,6 +189,9 @@ export default function HelpdeskLeads({ apiBase, token }: Props) {
   const currentFailure = loadFailure?.query === activeQuery && loadFailure.registrationStage === registrationStage && loadFailure.queue === queue ? loadFailure : null;
   const ownerNames = useMemo(() => new Map(owners.map(item => [item.id, item.name])), [owners]);
   const ownerName = (id?: string) => id ? selected?.staff_names?.[id] || ownerNames.get(id) || 'Staff member' : 'Unassigned';
+  const lastContact = latestCompletedCrmContact(selected?.notes || selected?.lead?.notes);
+  const outreachBlocked = selected?.unsubscribed_from_reminders ? 'This squad opted out of registration reminders. Don’t use a follow-up draft to contact them.'
+    : ['converted', 'not_interested'].includes(selected?.lead?.stage) ? 'This follow-up is closed. Reopen it before preparing another draft.' : undefined;
   const timeline = selected ? [...registrationEvents(selected), ...(selected.notes || selected.lead?.notes || [])]
     .sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || ''))) : [];
   const eventLabel = (item: any) => {
@@ -250,6 +257,11 @@ export default function HelpdeskLeads({ apiBase, token }: Props) {
       <header className="dashboard-action-dialog-header helpdesk-lead-dialog-head"><div className="helpdesk-lead-avatar large">{String(selected.captain_name || '?').trim().slice(0, 1).toUpperCase()}</div><div className="helpdesk-lead-dialog-title"><p className="dashboard-eyebrow">{selected.account_type === 'user' ? 'USER ACCOUNT' : 'SQUAD ACCOUNT'}</p><h2 id="helpdesk-lead-dialog-title">{selected.captain_name || 'Lead details'}</h2><p>{selected.team_name || 'Participant account'}{selected.public_id ? ` · ${selected.public_id}` : ''}</p></div><div className="helpdesk-lead-header-badges"><span className={`helpdesk-stage-badge stage-${selected.lead?.stage || 'new'}`}>{stageLabel(selected.lead?.stage || 'new')}</span><span className="helpdesk-pending-badge">{registrationStatus(selected)}</span></div><button type="button" className="helpdesk-dialog-close" aria-label="Close lead details" disabled={savingLead} onClick={(event) => { event.preventDefault(); event.stopPropagation(); closeLead(); }}>×</button></header>
       <div className="helpdesk-lead-dialog-body">
       <section className="helpdesk-lead-section helpdesk-lead-contact"><div className="helpdesk-lead-section-heading"><h3>Contact</h3></div><div className="helpdesk-contact-summary"><div><span>Email</span><strong>{selected.captain_email || '—'}</strong></div><div><span>Phone</span><strong>{selected.captain_phone || selected.participants?.find((person: any) => person.is_captain)?.phone || '—'}</strong></div><div><span>Created</span><strong>{selected.created_at ? new Date(selected.created_at).toLocaleDateString() : '—'}</strong></div></div><div className="helpdesk-contact-actions">{selected.captain_email && <a className="btn-builder-white" href={`mailto:${selected.captain_email}`}>Email</a>}{phone && <a className="btn-builder-white" href={`tel:${phone}`}>Call</a>}{waPhone.length >= 10 && <a className="btn-builder-white" href={`https://wa.me/${waPhone}`} target="_blank" rel="noopener noreferrer">WhatsApp</a>}</div></section>
+      <p className="crm-last-contact">{lastContact
+        ? <>Last logged contact: <strong>{crmContactChannels[lastContact.channel]}</strong> · {istDateTime.format(new Date(lastContact.created_at))} IST{lastContact.author_id ? ` · ${ownerName(lastContact.author_id)}` : ''}</>
+        : 'No completed contact logged.'}</p>
+      <CrmOutreach key={`outreach:${selected.id}`} stage={registrationStageFor(selected)} email={selected.captain_email}
+        phone={selected.captain_phone || selected.participants?.find((person: any) => person.is_captain)?.phone} blocked={outreachBlocked} />
       {selected.account_type === 'squad' && <CrmPaymentGuidance key={selected.id} apiBase={apiBase} token={token} teamId={selected.id} />}
       {selected.participants?.length > 0 && <div className="helpdesk-lead-section"><h3>Participants</h3><div className="helpdesk-lead-participants">{selected.participants.map((person: any) => <div key={person.id}><strong>{person.name || 'Participant'}</strong><span>{person.is_captain ? 'Captain · ' : ''}{person.email || person.phone || 'No contact on file'}</span></div>)}</div></div>}
       <form onSubmit={save} className="helpdesk-lead-form">

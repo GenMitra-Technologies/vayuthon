@@ -40,6 +40,7 @@ const AdminAttributionPanel = lazy(() => import('./admin/AdminAttributionPanel')
 const AdminSubmissionReviewPanel = lazy(() => import('./admin/AdminSubmissionReviewPanel'));
 const AdminSquadRoster = lazy(() => import('./admin/AdminSquadRoster'));
 const AdminDirectSquadPanel = lazy(() => import('./admin/AdminDirectSquadPanel'));
+const CrmManagerReport = lazy(() => import('./admin/CrmManagerReport'));
 const HelpdeskLeads = lazy(() => import('./HelpdeskLeads'));
 
 function SquadActionIcon({ name }: { name: 'register' | 'followup' | 'capacity' | 'settings' | 'refresh' | 'export' | 'talent' }) {
@@ -637,7 +638,10 @@ export default function AdminPanel({
 
       {/* SUBVIEW 3: EVENT CONFIG */}
       {activeSubView === 'registrationFollowUp' && <AdminRegistrationFollowUp apiBase={apiBase} token={token || ''} refreshVersion={refreshVersion} />}
-      {activeSubView === 'leads' && <HelpdeskLeads apiBase={apiBase} token={token || ''} />}
+      {activeSubView === 'leads' && <div className="crm-admin-workspace">
+        <CrmManagerReport apiBase={apiBase} token={token || ''} />
+        <HelpdeskLeads apiBase={apiBase} token={token || ''} />
+      </div>}
       {activeSubView === 'config' && <AdminConfigPanel apiBase={apiBase} token={token || ''} selectedTab={selectedTab} />}
       {activeSubView === 'payments' && <AdminPaymentsPanel apiBase={apiBase} token={token || ''} />}
       {activeSubView === 'coupons' && <AdminCouponsPanel apiBase={apiBase} token={token || ''} />}
