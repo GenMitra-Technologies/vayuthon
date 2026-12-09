@@ -1,5 +1,8 @@
 import { squadFollowUpStage } from '../services/registration-follow-up-stage.ts';
 import { Hono } from 'hono';
+import { z } from 'zod';
+import { broadcastDatabase } from '../services/targeted-broadcasts.ts';
+import { DEFAULT_SITE_URL, EVENT_NAME } from '../../../shared/referrals.ts';
 import { capacityPercentFilled } from '../../../shared/registration-capacity.ts';
 import { DatabaseService } from '../services/supabase.ts';
 import { ReminderService } from '../services/reminder-service.ts';
@@ -83,6 +86,47 @@ adminRegistrationFollowUpRouter.get('/unpaid-registrations', async (c) => {
     })),
     feedbackSummary,
   });
+});
+
+const bulkAudience = z.discriminatedUnion('scope', [
+  z.object({ scope: z.literal('all') }).strict(),
+  z.object({ scope: z.literal('selected'), ids: z.array(z.uuid()).min(1).max(1000) }).strict(),
+]);
+const bulkEmail = z.object({
+  requestId: z.uuid(),
+  audience: bulkAudience,
+  digest: z.string().regex(/^[a-f0-9]{32}$/).optional(),
+}).strict();
+
+adminRegistrationFollowUpRouter.post('/unpaid-registrations/pending-squad/bulk-email', async (c) => {
+  c.header('Cache-Control', 'private, no-store');
+  const input = bulkEmail.safeParse(await c.req.json().catch(() => null));
+  if (!input.success) return c.json({ success: false, error: 'Choose all pending accounts or select valid accounts first.' }, 400);
+  const { requestId, audience, digest } = input.data;
+  const subject = `Complete your ${EVENT_NAME} squad registration`;
+  const message = `Your ${EVENT_NAME} account is ready, but it is not linked to an active squad. If you plan to participate, create a squad or join one with a team code. If you already joined a squad, you can ignore this email.
+
+The ${EVENT_NAME} Team`;
+  const link = `${(c.env.PUBLIC_SITE_URL || DEFAULT_SITE_URL).replace(/\/+$/, '')}/how-to-register`;
+  try {
+    const { data, error } = await broadcastDatabase(c.env).rpc('queue_pending_squad_follow_up', {
+      p_id: requestId,
+      p_edition: c.env.EDITION_SLUG || '2026',
+      p_actor: c.get('user').id,
+      p_ids: audience.scope === 'all' ? null : [...new Set(audience.ids)],
+      p_digest: digest ?? null,
+      p_title: subject,
+      p_message: message,
+      p_link: link,
+    });
+    if (error) throw error;
+    if (data?.changed) return c.json({ success: false, error: 'Eligible recipients changed. Preview them again before sending.' }, 409);
+    if (!Number.isInteger(data?.count) || data.count < 0 ||
+      (digest ? data.queued !== true : typeof data.digest !== 'string' || !/^[a-f0-9]{32}$/.test(data.digest))) throw new Error('Invalid bulk email response');
+    return c.json({ success: true, ...data, ...(digest ? {} : { subject, message, link }) });
+  } catch {
+    return c.json({ success: false, error: digest ? 'Could not confirm this email batch. Retry this confirmation to check the same request.' : 'Could not preview eligible recipients. Try again.' }, 503);
+  }
 });
 
 /**

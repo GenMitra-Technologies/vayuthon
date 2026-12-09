@@ -1406,7 +1406,7 @@ squadRouter.on(['GET', 'POST'], '/accommodation', async (c) => {
   const db = new DatabaseService(c.env);
   const edition = c.env.EDITION_SLUG || '2026';
   try {
-    const squad = await getUserSquad(db, user, 'id, team_name, edition_slug, status, amount_paid, participants(id, name, is_captain, phone)');
+    const squad = await getUserSquad(db, user, 'id, team_name, edition_slug, captain_user_id, captain_email, status, amount_paid, participants(id, name, is_captain, phone)');
     if (!squad || squad.edition_slug !== edition) {
       return c.json({ success: false, error: 'No squad registration found for this edition.' }, 404);
     }
@@ -1414,7 +1414,14 @@ squadRouter.on(['GET', 'POST'], '/accommodation', async (c) => {
     const requestsOpen = isEditWindowOpen(config.accommodation_requests_enabled, config.accommodation_requests_close_at);
     if (c.req.method === 'GET') {
       c.header('Cache-Control', 'private, no-store');
-      const request = await db.accommodation.get(edition, squad.id);
+      // The remark also requires matching the original applicant on the
+      // request. A teammate, replacement captain or impersonation is not enough.
+      const legacyCaptainEmail = squad.captain_user_id == null && typeof squad.captain_email === 'string'
+        && user.email && squad.captain_email.trim().toLowerCase() === user.email.trim().toLowerCase()
+        ? squad.captain_email : undefined;
+      const applicantCaptain = !user.impersonation && (squad.captain_user_id === user.id || legacyCaptainEmail)
+        ? { id: user.id, legacyCaptainEmail } : undefined;
+      const request = await db.accommodation.get(edition, squad.id, applicantCaptain);
       const eligible = isAccommodationEligible(squad);
       const roster = eligible ? squad.participants.map(({ id, name, is_captain }: { id: string; name: string; is_captain: boolean }) =>
         ({ id, name, isCaptain: Boolean(is_captain) })) : [];

@@ -17,6 +17,7 @@ test('squad accommodation form and admin review show the same request status', a
   let request = null;
   let invalidAdminResponse = true;
   let submissions = 0;
+  let remarkAttempts = 0;
   let accommodationEnabled = true;
   let receivedEmailsEnabled = true;
   const otherRequests = Array.from({ length: 11 }, (_, index) => ({
@@ -63,6 +64,18 @@ test('squad accommodation form and admin review show the same request status', a
       return reply({ config: { accommodation_requests_enabled: accommodationEnabled, accommodation_requests_close_at: null, accommodation_received_emails_enabled: receivedEmailsEnabled } });
     }
     if (url.pathname === '/api/admin/accommodation') return reply({ requests: invalidAdminResponse ? {} : [request, ...otherRequests] });
+    if (url.pathname === '/api/admin/accommodation/stay-team/remark') {
+      expect(route.request().method()).toBe('PATCH');
+      const { remark, expectedRevision } = route.request().postDataJSON();
+      expect(expectedRevision).toBe(request.captain_remark_revision ?? 0);
+      remarkAttempts += 1;
+      if (remarkAttempts === 1) {
+        return route.fulfill({ status: 503, json: { success: false, error: 'Remark service temporarily unavailable.' } });
+      }
+      request.captain_remark = remark;
+      request.captain_remark_revision = expectedRevision + 1;
+      return reply({ request });
+    }
     if (url.pathname === '/api/admin/accommodation/stay-team') {
       const { status, expectedStatus } = route.request().postDataJSON();
       expect(expectedStatus).toBe(request.status);
@@ -202,6 +215,26 @@ test('squad accommodation form and admin review show the same request status', a
   await table.getByRole('button', { name: `Review ${team.teamName}` }).click();
   const reviewDialog = page.getByRole('dialog', { name: team.teamName });
   await expect(reviewDialog.getByText('Step-free access')).toBeVisible();
+  await page.setViewportSize({ width: 320, height: 600 });
+  await reviewDialog.getByRole('button', { name: 'Add remark' }).click();
+  const remarkInput = reviewDialog.getByRole('textbox', { name: 'Enter a remark' });
+  await expect(remarkInput).toBeFocused();
+  const saveRemark = reviewDialog.getByRole('button', { name: 'Save remark' });
+  await expect(saveRemark).toBeDisabled();
+  await remarkInput.fill('Please use the west entrance.');
+  await saveRemark.click();
+  await expect(reviewDialog.getByRole('alert')).toContainText('Remark service temporarily unavailable.');
+  await expect(remarkInput).toHaveValue('Please use the west entrance.');
+  await saveRemark.click();
+  await expect(reviewDialog.getByText('Remark saved.', { exact: true })).toBeVisible();
+  await expect(reviewDialog.getByText('Awaiting review', { exact: true })).toBeVisible();
+  await reviewDialog.getByRole('button', { name: 'Edit remark' }).click();
+  const editRemark = reviewDialog.getByRole('textbox', { name: 'Edit remark text' });
+  await expect(editRemark).toHaveValue('Please use the west entrance.');
+  await editRemark.fill('Please use the west entrance after 6 PM.');
+  await saveRemark.click();
+  await expect(reviewDialog.getByText('Please use the west entrance after 6 PM.', { exact: true })).toBeVisible();
+  expect(remarkAttempts).toBe(3);
   await reviewDialog.getByRole('button', { name: 'Put on hold' }).click();
   await expect(reviewDialog.getByText('On hold', { exact: true })).toBeVisible();
   await reviewDialog.getByRole('button', { name: 'Approve' }).click();
@@ -217,5 +250,6 @@ test('squad accommodation form and admin review show the same request status', a
   request.details.arrivalWindow = '09_12';
   await page.reload();
   await expect(squad).toContainText('Approved');
+  await expect(squad.getByRole('region', { name: 'Remark from organizers' })).toContainText('Please use the west entrance after 6 PM.');
   await expect(squad.getByText('9 AM to noon IST', { exact: true })).toBeVisible();
 });

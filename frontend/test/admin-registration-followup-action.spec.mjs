@@ -35,7 +35,7 @@ test('admin follow-up keeps a pending email action isolated when switching queue
     return url.origin === origin ? route.continue() : route.abort();
   });
   await page.goto(`${origin}/dashboard/#admin/registrationFollowUp`);
-  await page.getByRole('button', { name: 'Email account' }).click();
+  await page.getByRole('button', { name: 'Email', exact: true }).click();
   const reminder = page.getByRole('button', { name: 'Send reminder to Test Squad' });
   try {
     await expect.poll(() => emails).toBe(1);
@@ -49,4 +49,81 @@ test('admin follow-up keeps a pending email action isolated when switching queue
   await expect(page.getByText('Fixture account email acknowledged.')).toBeVisible();
   await expect(reminder).toBeEnabled();
   expect(reminders).toBe(0);
+});
+
+test('admin previews selected or all eligible account emails before queueing', async ({ page }) => {
+  const origin = 'http://127.0.0.1:4321';
+  const user = { id: 'ops', email: 'ops@example.test', fullName: 'Event Operations', role: 'super_admin', isSystemToken: true };
+  const id1 = '10000000-0000-4000-8000-000000000001';
+  const id2 = '10000000-0000-4000-8000-000000000002';
+  const digest = 'c'.repeat(32);
+  const requests = [];
+  await page.setViewportSize({ width: 360, height: 680 });
+  await page.addInitScript(user => {
+    localStorage.setItem('vayuthon_token', 'test-session');
+    localStorage.setItem('vayuthon_user', JSON.stringify(user));
+  }, user);
+  await page.route('**/*', async route => {
+    const url = new URL(route.request().url());
+    if (url.pathname === '/api/admin/unpaid-registrations') return route.fulfill({ json: {
+      success: true, counts: { confirmed: 0, unpaid: 0, pendingSquad: 2, waitlisted: 0 },
+      pendingSquads: [
+        { id: id1, fullName: 'Test Account', email: 'account@example.test', phone: '9999999999', role: 'participant' },
+        { id: id2, fullName: 'Other Account', email: 'other@example.test', phone: '9111111111', role: 'captain' },
+      ],
+      unpaid: [],
+    } });
+    if (url.pathname.endsWith('/pending-squad/bulk-email')) {
+      const input = route.request().postDataJSON();
+      requests.push(input);
+      if (input.digest && requests.length === 2) {
+        return route.fulfill({ status: 409, json: { success: false, error: 'Eligible recipients changed. Preview them again before sending.' } });
+      }
+      if (input.digest && requests.length === 4) {
+        return route.fulfill({ status: 503, json: { success: false, error: 'Could not confirm this email batch.' } });
+      }
+      if (input.digest) return route.fulfill({ json: { success: true, queued: true, count: 2 } });
+      return route.fulfill({ json: {
+        success: true, digest, count: input.audience.scope === 'all' ? 2 : 1,
+        subject: 'Complete your squad registration', message: 'Review the registration guide.', link: 'https://example.test/how-to-register',
+      } });
+    }
+    if (url.pathname.startsWith('/api/')) return route.fulfill({ json: { success: true, user } });
+    return url.origin === origin ? route.continue() : route.abort();
+  });
+  await page.goto(`${origin}/dashboard/#admin/registrationFollowUp`);
+  const selected = page.getByRole('button', { name: 'Email selected' });
+  await expect(selected).toBeDisabled();
+  const email = page.getByRole('button', { name: 'Email', exact: true }).first();
+  const call = page.getByRole('link', { name: 'Call', exact: true }).first();
+  const emailSize = await email.boundingBox();
+  const callSize = await call.boundingBox();
+  expect(emailSize?.width).toBe(callSize?.width);
+  expect(emailSize?.height).toBe(callSize?.height);
+  await page.getByRole('checkbox', { name: 'Select Test Account for email' }).check();
+  await selected.click();
+  const preview = page.getByRole('dialog', { name: 'Review registration email' });
+  await expect(preview.getByText('1 recipient', { exact: true })).toBeVisible();
+  await expect(preview.getByText('Complete your squad registration')).toBeVisible();
+  expect(requests).toHaveLength(1);
+  expect(requests[0].audience).toEqual({ scope: 'selected', ids: [id1] });
+  expect(requests[0]).not.toHaveProperty('digest');
+  await preview.getByRole('button', { name: 'Queue 1 email' }).click();
+  await expect(page.getByText('Eligible recipients changed. Preview them again before sending.')).toBeVisible();
+  await expect(preview).toHaveCount(0);
+  expect(requests[1]).toEqual({ ...requests[0], digest });
+  await page.getByRole('button', { name: 'Email all eligible' }).click();
+  await expect(preview.getByText('2 recipients', { exact: true })).toBeVisible();
+  expect(requests[2].audience).toEqual({ scope: 'all' });
+  await preview.getByRole('button', { name: 'Queue 2 emails' }).click();
+  await expect(preview.getByRole('alert')).toContainText('Check the same request');
+  await preview.getByRole('button', { name: 'Close for now' }).click();
+  await expect(preview).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Email all eligible' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Resume email confirmation' }).click();
+  await preview.getByRole('button', { name: 'Retry same request' }).click();
+  await expect(page.getByText(/Queued 2 emails for delivery/)).toBeVisible();
+  expect(requests[3]).toEqual({ ...requests[2], digest });
+  expect(requests[4]).toEqual(requests[3]);
+  await expect(selected).toBeDisabled();
 });
