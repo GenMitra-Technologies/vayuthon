@@ -227,13 +227,25 @@ export default function HelpdeskLeads({ apiBase, token }: Props) {
 
   return <div className="helpdesk-workspace">
     <section className="dashboard-panel dashboard-workspace-panel">
-      <div className="helpdesk-leads-hero"><div><p className="dashboard-eyebrow">// PRIVATE SUPPORT DESK</p><h1 className="dashboard-panel-title">Manage leads</h1><p className="dashboard-panel-copy">{source === 'manual' ? 'Prospects added by staff. Registration matches update here without affecting signup.' : 'Only accounts without a squad and squads with incomplete registration.'}</p></div><div className="helpdesk-leads-stats"><div><strong>{resultsMatchFilter ? visibleLeads.length : '—'}</strong><span>{source === 'manual' ? 'Prospects shown' : 'Accounts shown'}</span></div><div><strong>{resultsMatchFilter ? openFollowUps : '—'}</strong><span>Follow-ups set</span></div></div></div>
-      <div className="crm-lead-source-actions" role="group" aria-label="Lead source">
-        <button className="btn-builder-white" type="button" aria-pressed={source === 'registration'} onClick={() => changeSource('registration')}>Registration leads</button>
-        <button className="btn-builder-white" type="button" aria-pressed={source === 'manual'} onClick={() => changeSource('manual')}>Manual leads</button>
-        <button className="btn-builder-orange" type="button" onClick={() => { setLeadAdded(false); setAddOpen(true); }}>Add manual lead</button>
+      <div className="helpdesk-leads-hero crm-board-head">
+        <div><p className="dashboard-eyebrow">CRM · LEAD FOLLOW-UP</p><h1 className="dashboard-panel-title">Manage leads</h1>
+          <p className="dashboard-panel-copy">Track prospects and follow up on incomplete registrations.</p></div>
+        <button className="btn-builder-orange crm-board-add" type="button" onClick={() => { setLeadAdded(false); setAddOpen(true); }}>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+          Add manual lead
+        </button>
       </div>
-      {leadAdded && <p className="helpdesk-message" role="status">Manual lead saved.</p>}
+      <div className="crm-board-toolbar">
+        <div className="crm-lead-source-actions" role="group" aria-label="Lead source">
+          <button type="button" aria-pressed={source === 'registration'} onClick={() => { if (source !== 'registration') changeSource('registration'); }}>Registration leads</button>
+          <button type="button" aria-pressed={source === 'manual'} onClick={() => { if (source !== 'manual') changeSource('manual'); }}>Manual leads</button>
+        </div>
+        <div className="crm-board-counts" aria-label="Current page summary">
+          <span><strong>{resultsMatchFilter ? visibleLeads.length : '—'}</strong> shown</span>
+          <span><strong>{resultsMatchFilter ? openFollowUps : '—'}</strong> with callbacks</span>
+        </div>
+      </div>
+      {leadAdded && <p className="crm-board-saved" role="status"><strong>Manual lead saved.</strong> Open it below to add a note or set a callback.</p>}
       <form className="helpdesk-search helpdesk-leads-search" onSubmit={(event) => { event.preventDefault(); setActiveQuery(query.trim()); if (activeQuery === query.trim()) void load(activeQuery, 1); }}>
         <input className="dashboard-control" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search name, email, phone, organization, or squad" aria-label="Search leads" />
         {source === 'registration' && <label className="helpdesk-registration-filter">Registration stage
@@ -255,8 +267,10 @@ export default function HelpdeskLeads({ apiBase, token }: Props) {
         <button className="btn-builder-orange" type="submit" disabled={busy}>{busy ? 'Loading…' : 'Search'}</button>
         {(query || activeQuery) && <button className="btn-builder-white" type="button" disabled={busy} onClick={() => { setQuery(''); setActiveQuery(''); if (!activeQuery) void load('', 1); }}>Clear</button>}
       </form>
-      <div className="helpdesk-leads-list-head"><div><h2>{source === 'manual' ? 'Manual lead follow-up' : 'Registration follow-up'}</h2><p>{source === 'manual' ? 'Open a lead to log outreach, schedule a callback, and see any registration match.' : 'Filter by registration stage to see who still needs to create a squad or complete checkout.'}</p></div><span>{busy ? 'Refreshing…' : resultsMatchFilter ? `${total} total` : '—'}</span></div>
+      <div className="helpdesk-leads-list-head"><div><h2>{source === 'manual' ? 'Manual lead follow-up' : 'Registration follow-up'}</h2><p>{source === 'manual' ? 'People your staff added. Registration matches appear here without affecting signup.' : 'Filter by registration stage to see who still needs to create a squad or complete checkout.'}</p></div><span>{busy ? 'Refreshing…' : resultsMatchFilter ? `${total} total` : '—'}</span></div>
       {listMessage && <p className="helpdesk-message" role="status">{listMessage}</p>}
+      {source === 'manual' && resultsMatchFilter && !busy && !currentFailure && !activeQuery && !queue && !visibleLeads.length &&
+        <p className="dashboard-panel-copy">Use Add manual lead to save a name and mobile number, then set a callback when you’re ready.</p>}
       {currentFailure && <button className="btn-builder-white" type="button" disabled={busy}
         onClick={() => void load(currentFailure.query, currentFailure.page)}>Retry loading leads</button>}
       <div className="helpdesk-leads-table-wrap"><table className="helpdesk-leads-table crm-tracking-table"><thead><tr>
