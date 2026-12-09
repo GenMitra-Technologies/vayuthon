@@ -78,3 +78,34 @@ test('retrying a failed Helpdesk pagination request keeps the requested page', a
   await expect(page.getByText('Page 2 of 2')).toBeVisible();
   expect(pageTwoReads).toBe(2);
 });
+
+test('registration stage filters follow-ups without changing the contact stage', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 700 });
+  const squad = (id, name, registration_stage) => ({
+    id, account_id: id, account_type: 'squad', captain_name: name, team_name: id,
+    status: 'pending_payment', registration_stage, lead: { stage: 'contacted' },
+  });
+  const rows = [squad('saved', 'Saved Captain', 'squad_created'), squad('started', 'Started Captain', 'payment_pending')];
+  await openLeads(page, (route, params) => {
+    const stage = params.get('registrationStage');
+    expect(params.get('page')).toBe('1');
+    return success(route, stage ? rows.filter(row => row.registration_stage === stage) : rows);
+  });
+  const saved = page.getByRole('row', { name: /Saved Captain.*Squad Created.*Contacted/ });
+  const started = page.getByRole('row', { name: /Started Captain.*Payment Pending.*Contacted/ });
+  await expect(saved).toBeVisible();
+  await expect(started).toBeVisible();
+
+  const filter = page.getByRole('combobox', { name: 'Registration stage' });
+  await filter.selectOption('squad_created');
+  await expect(saved).toBeVisible();
+  await expect(started).toHaveCount(0);
+  await saved.click();
+  const details = page.getByRole('dialog', { name: 'Lead account details' });
+  await expect(details.getByText('Squad Created', { exact: true })).toBeVisible();
+  await expect(details.getByRole('combobox', { name: 'Follow-up stage' })).toHaveValue('contacted');
+  await details.getByRole('button', { name: 'Close lead details' }).click();
+  await filter.selectOption('payment_pending');
+  await expect(started).toBeVisible();
+  await expect(saved).toHaveCount(0);
+});

@@ -65,6 +65,7 @@ export default function RegistrationForm({
   spotPaymentMode,
   enabledGateways: propGateways,
 }: RegistrationFormProps = {}) {
+  const deferCheckout = endpoint === '/api/registrations';
   const draftKey = `vayuthon-registration-draft-v1:${endpoint}:${spotPaymentMode || 'public'}`;
   const [draftReady, setDraftReady] = useState(false);
   const hasRestoredDraft = useRef(false);
@@ -484,14 +485,14 @@ export default function RegistrationForm({
 
       const payload = {
         plan,
-        expectedPrice: spotPaymentMode ? planPrices[plan] : undefined,
+        expectedPrice: planPrices[plan],
         teamName: teamName.trim(),
         problemStatementTitle: problemTitle.trim(),
         solutionMedium,
         captainConsent: true,
         consents: allChoices(choices),
         hardwareDetails: hardwareDetails.trim() || undefined,
-        preferredProvider,
+        preferredProvider: deferCheckout ? undefined : preferredProvider,
         couponCode: couponCode.trim() || undefined,
         theme: theme.trim() || undefined,
         referralCode: referralCode.trim() || undefined,
@@ -823,6 +824,7 @@ export default function RegistrationForm({
       {/* Reusable Step Tracker */}
       <StepTracker
         currentStep={currentStep}
+        deferCheckout={deferCheckout}
         participantsCount={participants.length}
         onGoToStep={goToStep}
       />
@@ -916,6 +918,7 @@ export default function RegistrationForm({
           onSubmit={handleSubmit}
           onBack={() => setCurrentStep(2)}
           spotPaymentMode={spotPaymentMode}
+          deferCheckout={deferCheckout}
           enabledGateways={gateways}
           couponCode={couponCode}
           setCouponCode={setCouponCode}

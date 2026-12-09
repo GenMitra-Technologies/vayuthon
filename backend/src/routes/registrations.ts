@@ -4,7 +4,6 @@ import { allChoices } from '../../../shared/consent.ts';
 import { Hono } from 'hono';
 import { RegisterTeamInputSchema } from '../types/index.ts';
 import { DatabaseService } from '../services/supabase.ts';
-import { PaymentService } from '../services/payment-service.ts';
 import { ReminderService } from '../services/reminder-service.ts';
 import { formatDateTimeIST } from '../utils/timezone.ts';
 import { getRegistrationPlan } from '../../../shared/registration-plans.ts';
@@ -37,7 +36,6 @@ registrationsRouter.post('/', async (c) => {
     return c.json({ success: false, error: 'Cash payment is available only through an onboarder-issued spot-registration account.' }, 403);
   }
   const db = new DatabaseService(c.env);
-  const paymentService = new PaymentService(c.env);
 
   // 1. Fetch current event configuration
   const config = await db.getEventConfig(input.editionSlug);
@@ -49,8 +47,7 @@ registrationsRouter.post('/', async (c) => {
   }
   if (!selectedPlan) return c.json({ success: false, error: 'Select a valid registration plan.' }, 400);
 
-  // The caller sends the price it displayed. Reject stale forms before creating
-  // a gateway order so the captain can review the updated amount first.
+  // Reject a stale displayed price before saving the pending registration.
   if (input.expectedPrice !== undefined && input.expectedPrice !== selectedPlan.price) {
     return c.json({ success: false, error: 'Registration price changed. Refresh and review the current price before continuing.' }, 409);
   }
@@ -127,79 +124,42 @@ registrationsRouter.post('/', async (c) => {
   // Find captain
   const captain = input.participants.find((p) => p.isCaptain) || input.participants[0];
 
-  // 5. Initialize payment order if fee > 0
-  let orderResult = null;
-  let provider = totalFee > 0 ? input.preferredProvider : 'free_exemption';
-
-  if (totalFee > 0) {
-    const enabledGateways = Array.isArray(config.enabled_payment_gateways)
-      ? config.enabled_payment_gateways.filter((gateway: unknown): gateway is 'razorpay' | 'cashfree' => gateway === 'razorpay' || gateway === 'cashfree')
-      : [];
-    if ((provider !== 'razorpay' && provider !== 'cashfree') || !enabledGateways.includes(provider)) {
-      return c.json({ success: false, error: 'The selected payment gateway is not enabled by event administration.' }, 403);
-    }
+  // Register first. The captain chooses a currently enabled gateway later
+  // from Dashboard → Payment. Still reject an explicitly disabled input from
+  // an older client and do not accept unpaid signups with no usable gateway.
+  const enabledGateways = Array.isArray(config.enabled_payment_gateways)
+    ? config.enabled_payment_gateways.filter((gateway: unknown): gateway is 'razorpay' | 'cashfree' => gateway === 'razorpay' || gateway === 'cashfree')
+    : [];
+  const explicitlyRequested = body && typeof body === 'object' && Object.hasOwn(body, 'preferredProvider');
+  const provider = explicitlyRequested ? input.preferredProvider : enabledGateways[0];
+  if ((provider !== 'razorpay' && provider !== 'cashfree') || !enabledGateways.includes(provider)) {
+    return c.json({ success: false, error: 'The selected payment gateway is not enabled by event administration.' }, 403);
   }
 
-  let couponReservation: any = null;
+  let couponReservation: Awaited<ReturnType<typeof db.reserveDiscountCoupon>> | null = null;
   let reservationOrderId: string | null = null;
   try {
-    const orderIdForReservation = `coupon_${crypto.randomUUID()}`;
-    if (input.couponCode && totalFee > 0) {
-      reservationOrderId = orderIdForReservation;
-      couponReservation = await db.reserveDiscountCoupon({ editionSlug: input.editionSlug, code: input.couponCode, email: captain.email!, teamName: input.teamName, orderId: orderIdForReservation, originalAmount: originalFee });
-      if (couponReservation.discountAmount <= 0) throw new Error('This coupon does not reduce the registration fee.');
-
-      // SECURITY FIX: Validate number before using it
-      const finalAmount = Number(couponReservation.finalAmount);
-      if (!Number.isFinite(finalAmount)) {
-        throw new Error('Invalid coupon discount amount received');
-      }
-      if (finalAmount < 0) {
-        throw new Error('Coupon discount cannot make the amount payable negative.');
+    if (input.couponCode) {
+      reservationOrderId = `coupon_${crypto.randomUUID()}`;
+      couponReservation = await db.reserveDiscountCoupon({
+        editionSlug: input.editionSlug, code: input.couponCode, email: captain.email!, teamName: input.teamName,
+        orderId: reservationOrderId, originalAmount: originalFee,
+      });
+      const discount = Number(couponReservation?.discountAmount);
+      const finalAmount = Number(couponReservation?.finalAmount);
+      if (!Number.isFinite(discount) || discount <= 0 || !Number.isFinite(finalAmount) || finalAmount < 0
+        || Math.round((originalFee - discount) * 100) !== Math.round(finalAmount * 100)) {
+        throw new Error('This coupon does not give a valid registration discount.');
       }
       totalFee = finalAmount;
-
-      if (totalFee === 0) provider = 'free_exemption';
     }
-    if (totalFee > 0) {
-    orderResult = await paymentService.createOrder(provider, {
-      teamId: `draft_${Date.now()}`,
-      teamName: input.teamName,
-      editionSlug: input.editionSlug,
-      amount: totalFee,
-      // SECURITY FIX #8: Use safe conversion to prevent overflow
-      amountSubunits: (() => {
-        const subunits = Math.round(totalFee * 100);
-        if (!Number.isSafeInteger(subunits)) {
-          throw new Error(`Amount ${totalFee} results in unsafe integer when converted to subunits`);
-        }
-        return subunits;
-      })(),
-      currency: config.currency || 'INR',
-      customer: {
-        name: captain.name,
-        email: captain.email!,
-        phone: captain.phone!,
-      },
-    });
-    } else orderResult = null;
   } catch (err: any) {
-    if (reservationOrderId) {
-      await db.releaseDiscountReservation(reservationOrderId).catch((releaseErr) => {
-        console.error('Failed to release discount reservation:', releaseErr);
-      });
-    }
-    return c.json(
-      {
-        success: false,
-        error: 'Payment order initialization failed',
-        message: err.message,
-      },
-      502
-    );
+    if (reservationOrderId) await db.releaseDiscountReservation(reservationOrderId).catch(() => {});
+    return c.json({ success: false, error: 'Registration failed', message: err.message }, 400);
   }
 
-  // 6. Execute atomic team & participant write
+  // Save the squad, participants, and quoted amount without a gateway order.
+  let registered = false;
   try {
     const result = await db.createTeamAtomic({
       editionSlug: input.editionSlug,
@@ -233,16 +193,19 @@ registrationsRouter.post('/', async (c) => {
       originalPrice: originalFee,
       couponDiscount: couponReservation ? Number(couponReservation.discountAmount) : 0,
       couponReservationId: reservationOrderId,
-      orderId: totalFee > 0 ? (orderResult?.orderId || null) : (couponReservation ? reservationOrderId : null),
-      provider: provider,
+      orderId: totalFee === 0 ? reservationOrderId : null,
+      provider: totalFee === 0 ? 'free_exemption' : provider,
+      deferredPublicCheckout: true,
     } as any);
+    registered = true;
 
     await db.recordConsentEvents(modalConsentEvents(captain.email!, input.editionSlug, input.consents, 'self_web', evidence));
     const memberLinks = await db.confirmations().initialize(result.team_id, captain.email!, evidence);
     if (totalFee === 0) {
       const team = await db.getTeamById(result.team_id);
       await new ReminderService(c.env).sendPaymentConfirmationEmail({
-        teamId: result.team_id, teamName: input.teamName, captainEmail: captain.email!, captainName: captain.name,
+        teamId: result.team_id,
+        teamName: input.teamName, captainEmail: captain.email!, captainName: captain.name,
         referralCode: team?.referral_code, fee: 0, plan: input.plan,
       }).catch((err) => console.warn('[Registrations] Free coupon confirmation email failed:', err?.message || err));
     }
@@ -253,9 +216,10 @@ registrationsRouter.post('/', async (c) => {
         message:
           totalFee <= 0
             ? 'Team registered and confirmed successfully! (Free Open Access)'
-            : 'Team registration initiated. Complete payment checkout to confirm squad.',
+            : 'Squad saved. Go to Dashboard → Payment when you are ready to pay. Your place is not confirmed yet.',
         memberLinks,
         teamId: result.team_id,
+        teamName: input.teamName,
         status: result.status,
         payment: {
           required: totalFee > 0,
@@ -263,11 +227,9 @@ registrationsRouter.post('/', async (c) => {
           feeUnit: 'per_team',
           plan: selectedPlan,
           currency: config.currency,
-          provider: provider,
-          orderId: orderResult?.orderId,
-          amountSubunits: orderResult?.amountSubunits,
-          paymentSessionId: orderResult?.paymentSessionId,
-          checkoutKeyId: orderResult?.checkoutKeyId,
+          provider: totalFee === 0 ? 'free_exemption' : provider,
+          deferred: totalFee > 0,
+          amountSubunits: Math.round(totalFee * 100),
           originalFee,
           discount: couponReservation ? Number(couponReservation.discountAmount) : 0,
           couponCode: couponReservation?.code,
@@ -276,7 +238,7 @@ registrationsRouter.post('/', async (c) => {
       201
     );
   } catch (err: any) {
-    if (reservationOrderId) await db.releaseDiscountReservation(reservationOrderId).catch(() => {});
+    if (reservationOrderId && !registered) await db.releaseDiscountReservation(reservationOrderId).catch(() => {});
     return c.json(
       {
         success: false,

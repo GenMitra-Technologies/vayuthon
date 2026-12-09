@@ -342,7 +342,9 @@ test('COMPLETE SQUAD & PARTICIPANT WORKFLOW SUITE', async (t) => {
     }, env);
     assert.equal(payRes.status, 200);
     const payData = await payRes.json();
-    assert.equal(payData.team.payment?.amount, 499);
+    assert.equal(payData.team.payment, null);
+    assert.equal(payData.team.originalPrice, 499);
+    assert.equal(mockStorage.payments.some(payment => payment.team_id === teamId), false);
     assert.equal(payData.team.hasPaymentReceipt, false);
     const pendingReceipt = await app.request('/api/squad/receipt', { headers: authHeader(captainUser) }, env);
     assert.equal(pendingReceipt.status, 404);
@@ -449,7 +451,12 @@ test('COMPLETE SQUAD & PARTICIPANT WORKFLOW SUITE', async (t) => {
   // FEATURE 4: CHECK-IN PASS & ADMISSION CREDENTIAL
   // -------------------------------------------------------------
   await t.test('4. Check-in Pass: Gating on payment/confirmation and pass generation', async () => {
-    // 4.1: Confirmed squad member gets check-in pass
+    // 4.1: The captain starts checkout explicitly; confirmed squad member gets a check-in pass.
+    const checkout = await app.request('/api/squad/payment/retry', {
+      method: 'POST', headers: { ...authHeader(captainUser), 'Content-Type': 'application/json' },
+      body: JSON.stringify({ provider: 'razorpay' }),
+    }, env);
+    assert.equal(checkout.status, 201, await checkout.clone().text());
     const testPayment = mockStorage.payments.find((payment) => payment.team_id === teamId);
     if (testPayment) { testPayment.status = 'success'; testPayment.amount = 499; }
     const testTeam = mockStorage.teams.find((team) => team.id === teamId);

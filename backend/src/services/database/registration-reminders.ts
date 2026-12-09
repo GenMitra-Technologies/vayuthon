@@ -32,7 +32,7 @@ export class RegistrationRemindersService {
     if (this.connection.isLive && this.connection.client) {
       const { data, error } = await this.connection.client
         .from('teams')
-        .select('id, edition_slug, team_name, captain_name, captain_email, captain_phone, status, created_at, checkout_started_at, last_reminder_sent_at, reminders_sent_count, unsubscribed_from_reminders, payments(order_id, provider, amount, status, created_at)')
+        .select('id, edition_slug, team_name, captain_name, captain_email, captain_phone, status, created_at, checkout_started_at, last_reminder_sent_at, reminders_sent_count, unsubscribed_from_reminders, payments(order_id, provider, amount, status, created_at, upgrade_for_plan, plan_change_retired_at)')
         .eq('edition_slug', editionSlug)
         .not('status', 'in', '("confirmed","checked_in","cancelled","canceled","waitlisted")')
         .order('created_at', { ascending: false });
