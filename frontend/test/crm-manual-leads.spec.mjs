@@ -77,3 +77,44 @@ test('staff can add and follow up a manual lead at phone width without filling o
   await details.getByRole('button',{name:'Close lead details'}).click();
   await expect(row).toContainText('Registration confirmed');
 });
+
+test('Admin CRM makes the empty college search actionable and keeps footer actions visible', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 510 });
+  await page.addInitScript(u => {
+    localStorage.setItem('vayuthon_token', 'test-session');
+    localStorage.setItem('vayuthon_user', JSON.stringify(u));
+    sessionStorage.setItem('vayuthon_conduct_pending:test', 'pending');
+  }, { ...user, role: 'super_admin' });
+  const saves = [];
+  await page.route('**/*', route => {
+    const url = new URL(route.request().url());
+    if (url.pathname === '/api/auth/me') return ok(route, { user: { ...user, role: 'super_admin' } });
+    if (url.pathname === '/api/colleges/search') return ok(route, { colleges: [] });
+    if (url.pathname === '/api/helpdesk/leads/manual') {
+      saves.push(route.request().postDataJSON());
+      return ok(route, { lead: { id: leadId } }, 201);
+    }
+    if (url.pathname === '/api/helpdesk/leads') return ok(route, { leads: [], page: 1, total: 0 });
+    if (url.pathname === '/api/helpdesk/leads/owners') return ok(route, { owners: [] });
+    if (url.pathname.startsWith('/api/')) return ok(route);
+    return url.origin === origin ? route.continue() : route.abort();
+  });
+  await page.goto(origin + '/dashboard/#admin/leads');
+  await page.getByRole('button', { name: 'Add manual lead', exact: true }).click();
+  const modal = page.getByRole('dialog', { name: 'Add manual lead' });
+  const name = modal.getByRole('textbox', { name: 'Name', exact: true });
+  await expect(name).toBeFocused();
+  await name.fill('Fixture Prospect');
+  await modal.getByRole('textbox', { name: 'Mobile number' }).fill('9876543201');
+  await modal.getByRole('textbox', { name: 'College or organisation (optional)' }).fill('Fixture Robotics Club');
+  await expect(modal.getByRole('status')).toHaveText('No colleges match. You can use the name you typed.');
+  await modal.getByRole('button', { name: 'Use “Fixture Robotics Club” as organisation' }).click();
+  const submit = modal.getByRole('button', { name: 'Save manual lead' });
+  await expect(submit).toBeInViewport({ ratio: 1 });
+  await expect(modal.getByRole('button', { name: 'Cancel', exact: true })).toBeInViewport({ ratio: 1 });
+  expect(await modal.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+  await submit.click();
+  expect(saves[0]).toMatchObject({ name: 'Fixture Prospect', mobile: '9876543201', organization: 'Fixture Robotics Club', collegeId: null });
+  await expect(page.getByRole('button', { name: 'Manual leads', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('status').filter({ hasText: 'Manual lead saved.' })).toBeVisible();
+});
