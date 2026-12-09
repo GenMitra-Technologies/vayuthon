@@ -501,7 +501,7 @@ const structuredData = {
             </div>
             <svg class="mobile-accordion-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M6 9l6 6 6-6"/></svg>
           </button>
-          <div id="mobileCampusesAccordionPanel" class="mobile-drawer-accordion-panel" role="region" aria-labelledby="mobileCampusesAccordionBtn">
+          <div id="mobileCampusesAccordionPanel" class="mobile-drawer-accordion-panel" role="region" aria-labelledby="mobileCampusesAccordionBtn" aria-hidden="true" inert>
             <ul class="mobile-drawer-sublinks">
               <li>
                 <a href="/leaderboard/">
@@ -567,7 +567,7 @@ const structuredData = {
             </div>
             <svg class="mobile-accordion-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M6 9l6 6 6-6"/></svg>
           </button>
-          <div id="mobileMoreAccordionPanel" class="mobile-drawer-accordion-panel" role="region" aria-labelledby="mobileMoreAccordionBtn">
+          <div id="mobileMoreAccordionPanel" class="mobile-drawer-accordion-panel" role="region" aria-labelledby="mobileMoreAccordionBtn" aria-hidden="true" inert>
             <ul class="mobile-drawer-sublinks">
               <li>
                 <a href="/plans/">
@@ -1032,8 +1032,13 @@ const structuredData = {
     const mobileOverlay = document.getElementById('mobileDrawerOverlay');
     const mobileClose = document.getElementById('mobileDrawerClose');
 
+    const mobileNavLayout = window.matchMedia('(max-width: 1080px)');
+    let previousBodyOverflow = '';
+
     function openMobileDrawer() {
-      mobileDrawer?.classList.add('open');
+      if (!mobileDrawer || !mobileNavLayout.matches || mobileDrawer.classList.contains('open')) return;
+      previousBodyOverflow = document.body.style.overflow;
+      mobileDrawer.classList.add('open');
       mobileOverlay?.classList.add('open');
       mobileBtn?.setAttribute('aria-expanded', 'true');
       mobileDrawer?.setAttribute('aria-hidden', 'false');
@@ -1041,16 +1046,23 @@ const structuredData = {
     }
 
     function closeMobileDrawer() {
-      mobileDrawer?.classList.remove('open');
+      if (!mobileDrawer?.classList.contains('open')) return;
+      mobileDrawer.classList.remove('open');
       mobileOverlay?.classList.remove('open');
       mobileBtn?.setAttribute('aria-expanded', 'false');
-      mobileDrawer?.setAttribute('aria-hidden', 'true');
-      document.body.style.overflow = '';
+      document.body.style.overflow = previousBodyOverflow;
+      if (!mobileNavLayout.matches && mobileDrawer.contains(document.activeElement)) {
+        document.getElementById('main-content')?.focus({ preventScroll: true });
+      }
+      mobileDrawer.setAttribute('aria-hidden', 'true');
     }
 
     mobileBtn?.addEventListener('click', openMobileDrawer);
     mobileClose?.addEventListener('click', closeMobileDrawer);
     mobileOverlay?.addEventListener('click', closeMobileDrawer);
+    mobileNavLayout.addEventListener('change', event => {
+      if (!event.matches) closeMobileDrawer();
+    });
 
     // Close on Escape key press
     window.addEventListener('keydown', (e) => {
@@ -1078,6 +1090,10 @@ const structuredData = {
         const mobileCampPanel = document.getElementById('mobileCampusesAccordionPanel');
         mobileCampBtn?.classList.add('active', 'open');
         mobileCampPanel?.classList.add('open');
+        if (mobileCampPanel) {
+          mobileCampPanel.inert = false;
+          mobileCampPanel.removeAttribute('aria-hidden');
+        }
         mobileCampBtn?.setAttribute('aria-expanded', 'true');
       }
       
@@ -1087,6 +1103,10 @@ const structuredData = {
         const mobileMorePanel = document.getElementById('mobileMoreAccordionPanel');
         mobileMoreBtn?.classList.add('active', 'open');
         mobileMorePanel?.classList.add('open');
+        if (mobileMorePanel) {
+          mobileMorePanel.inert = false;
+          mobileMorePanel.removeAttribute('aria-hidden');
+        }
         mobileMoreBtn?.setAttribute('aria-expanded', 'true');
       }
       document.querySelectorAll('.nav-menu a, .mobile-drawer-links a, .dropdown-link, .mobile-drawer-sublinks a').forEach((link) => {
@@ -1154,6 +1174,10 @@ const structuredData = {
     mobileCampBtn?.addEventListener('click', (e) => {
       e.stopPropagation();
       const isOpen = mobileCampPanel?.classList.toggle('open');
+      if (mobileCampPanel) {
+        mobileCampPanel.inert = !isOpen;
+        mobileCampPanel.setAttribute('aria-hidden', String(!isOpen));
+      }
       mobileCampBtn?.classList.toggle('open', isOpen);
       mobileCampBtn?.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
     });
@@ -1163,6 +1187,10 @@ const structuredData = {
     mobileMoreBtn?.addEventListener('click', (e) => {
       e.stopPropagation();
       const isOpen = mobileMorePanel?.classList.toggle('open');
+      if (mobileMorePanel) {
+        mobileMorePanel.inert = !isOpen;
+        mobileMorePanel.setAttribute('aria-hidden', String(!isOpen));
+      }
       mobileMoreBtn?.classList.toggle('open', isOpen);
       mobileMoreBtn?.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
     });
