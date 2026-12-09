@@ -472,6 +472,10 @@ export class DatabaseService {
     return this.paymentsService.listHelpdeskLeads(...args);
   }
 
+  getCrmManagerReport(editionSlug: string) {
+    return this.paymentsService.getCrmManagerReport(editionSlug);
+  }
+
   getCrmPaymentSnapshot(...args: Parameters<PaymentsService['getCrmPaymentSnapshot']>) {
     return this.paymentsService.getCrmPaymentSnapshot(...args);
   }

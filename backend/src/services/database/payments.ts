@@ -1,3 +1,4 @@
+import { summarizeCrmManagerReport } from '../crm-manager-report.ts';
 import { istClock, matchesCrmQueue, type CrmQueue, type CrmContactChannel } from '../../../../shared/crm-follow-up.ts';
 import { squadFollowUpStage } from '../registration-follow-up-stage.ts';
 import type { RegistrationFollowUpStage } from '../../../../shared/registration-follow-up.ts';
@@ -433,7 +434,7 @@ export class PaymentsService {
     if (client) {
       [profiles, teams, participants] = await Promise.all([
         this.readCrmRows(() => client.from('profiles').select('id, full_name, email, phone, role, organization, created_at').in('role', ['participant', 'captain'])),
-        this.readCrmRows(() => client.from('teams').select('id, public_id, edition_slug, team_name, captain_name, captain_email, captain_phone, captain_user_id, status, registration_plan, created_at, payments(status, upgrade_for_plan, plan_change_retired_at, created_at)').eq('edition_slug', editionSlug)),
+        this.readCrmRows(() => client.from('teams').select('id, public_id, edition_slug, team_name, captain_name, captain_email, captain_phone, captain_user_id, status, registration_plan, created_at, unsubscribed_from_reminders, payments(status, upgrade_for_plan, plan_change_retired_at, created_at)').eq('edition_slug', editionSlug)),
         this.readCrmRows(() => client.from('participants').select('id, team_id, name, email, phone, is_captain, user_id').eq('edition_slug', editionSlug)),
       ]);
     } else {
@@ -472,6 +473,29 @@ export class PaymentsService {
       [row.lead?.owner_id, ...row.notes.flatMap((entry: any) => [entry.author_id, entry.owner_id])]
         .filter(id => names.has(id)).map(id => [id, names.get(id)]),
     ) })), total, totalPages, page: currentPage };
+  }
+
+  async getCrmManagerReport(editionSlug: string) {
+    this.connection.assertCanExecute();
+    const client = this.connection.isLive ? this.connection.client : null;
+    const [profiles, teams, participants, owners] = await Promise.all([
+      client ? this.readCrmRows(() => client.from('profiles').select('id, email, role, created_at').in('role', ['participant', 'captain']))
+        : Promise.resolve(mockStorage.profiles),
+      client ? this.readCrmRows(() => client.from('teams')
+        .select('id, captain_user_id, captain_email, status, created_at, referrer_type, referred_by_code, payments(status, provider, upgrade_for_plan, plan_change_retired_at, created_at)')
+        .eq('edition_slug', editionSlug))
+        : Promise.resolve((mockStorage.teams as any[]).filter(team => team.edition_slug === editionSlug)
+          .map(team => ({ ...team, payments: mockStorage.payments.filter(payment => payment.team_id === team.id) }))),
+      client ? this.readCrmRows(() => client.from('participants').select('id, team_id, email, user_id').eq('edition_slug', editionSlug))
+        : Promise.resolve(mockStorage.participants.filter(member => member.edition_slug === editionSlug)),
+      this.listCrmOwners(),
+    ]);
+    const queue = selectPendingCrmLeads(profiles, teams, participants, '');
+    const tracking = await this.readCrmTracking(queue, false);
+    // The report needs tracking fields only. It doesn't return names of leads,
+    // email addresses, internal notes, attribution codes, or payment identifiers.
+    const tracked = attachCrmLeadNotes(queue, tracking.teams, tracking.users);
+    return summarizeCrmManagerReport(teams, tracked, owners);
   }
 
   private async readCrmRows(makeQuery: () => any, orderBy = 'id'): Promise<any[]> {
