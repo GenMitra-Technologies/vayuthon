@@ -1,4 +1,5 @@
 import "./crm-manual-leads.css";
+import "./crm-lead-dialog.css";
 import { crmManualStatusLabels } from '../../../../../shared/crm-manual-leads';
 import CrmManualLeadForm from './CrmManualLeadForm';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -293,18 +294,42 @@ export default function HelpdeskLeads({ apiBase, token }: Props) {
     {addOpen && <CrmManualLeadForm apiBase={apiBase} headers={headers} onClose={() => setAddOpen(false)}
       onSaved={() => { setAddOpen(false); changeSource('manual'); setLeadAdded(true); setReloadKey(key => key + 1); }} />}
     <ModalPortal isOpen={Boolean(selected)} onClose={closeLead} maxWidth="640px" ariaLabel="Lead account details">
-    {selected && <section className="helpdesk-lead-dialog">
-      <header className="dashboard-action-dialog-header helpdesk-lead-dialog-head"><div className="helpdesk-lead-avatar large">{String(selected.captain_name || '?').trim().slice(0, 1).toUpperCase()}</div><div className="helpdesk-lead-dialog-title"><p className="dashboard-eyebrow">{selected.account_type === 'manual' ? 'MANUAL LEAD' : selected.account_type === 'user' ? 'USER ACCOUNT' : 'SQUAD ACCOUNT'}</p><h2 id="helpdesk-lead-dialog-title">{selected.captain_name || 'Lead details'}</h2><p>{selected.account_type === 'manual' ? selected.organization || 'CRM prospect' : selected.team_name || 'Participant account'}{selected.public_id ? ` · ${selected.public_id}` : ''}{selected.matched_public_id ? ` · ${selected.matched_public_id}` : ''}</p></div><div className="helpdesk-lead-header-badges"><span className={`helpdesk-stage-badge stage-${selected.lead?.stage || 'new'}`}>{stageLabel(selected.lead?.stage || 'new')}</span><span className="helpdesk-pending-badge">{registrationStatus(selected)}</span></div><button type="button" className="helpdesk-dialog-close" aria-label="Close lead details" disabled={savingLead} onClick={(event) => { event.preventDefault(); event.stopPropagation(); closeLead(); }}>×</button></header>
-      <div className="helpdesk-lead-dialog-body">
-      <section className="helpdesk-lead-section helpdesk-lead-contact"><div className="helpdesk-lead-section-heading"><h3>Contact</h3></div><div className="helpdesk-contact-summary"><div><span>Email</span><strong>{selected.captain_email || '—'}</strong></div><div><span>Phone</span><strong>{selected.captain_phone || selected.participants?.find((person: any) => person.is_captain)?.phone || '—'}</strong></div><div><span>Created</span><strong>{selected.created_at ? new Date(selected.created_at).toLocaleDateString() : '—'}</strong></div></div><div className="helpdesk-contact-actions">{selected.captain_email && <a className="btn-builder-white" href={`mailto:${selected.captain_email}`}>Email</a>}{phone && <a className="btn-builder-white" href={`tel:${phone}`}>Call</a>}{waPhone.length >= 10 && <a className="btn-builder-white" href={`https://wa.me/${waPhone}`} target="_blank" rel="noopener noreferrer">WhatsApp</a>}</div></section>
-      <p className="crm-last-contact">{lastContact
-        ? <>Last logged contact: <strong>{crmContactChannels[lastContact.channel]}</strong> · {istDateTime.format(new Date(lastContact.created_at))} IST{lastContact.author_id ? ` · ${ownerName(lastContact.author_id)}` : ''}</>
-        : 'No completed contact logged.'}</p>
+    {selected && <section className="helpdesk-lead-dialog crm-lead-detail">
+      <header className="dashboard-action-dialog-header helpdesk-lead-dialog-head">
+        <span className="helpdesk-lead-avatar large" aria-hidden="true">{String(selected.captain_name || '?').trim().slice(0, 1).toUpperCase()}</span>
+        <div className="helpdesk-lead-dialog-title">
+          <p className="dashboard-eyebrow">{selected.account_type === 'manual' ? 'MANUAL LEAD' : selected.account_type === 'user' ? 'USER ACCOUNT' : 'SQUAD ACCOUNT'}</p>
+          <h2 id="helpdesk-lead-dialog-title" tabIndex={-1} data-dialog-initial-focus>{selected.captain_name || 'Lead details'}</h2>
+          <p className="crm-lead-detail-context">{selected.account_type === 'manual' ? selected.organization || 'CRM prospect' : selected.team_name || 'Participant account'}{selected.public_id ? ` · ${selected.public_id}` : ''}{selected.matched_public_id ? ` · ${selected.matched_public_id}` : ''}</p>
+          <div className="helpdesk-lead-header-badges">
+            <span className={`helpdesk-stage-badge stage-${selected.lead?.stage || 'new'}`}>{stageLabel(selected.lead?.stage || 'new')}</span>
+            <span className="helpdesk-pending-badge">{registrationStatus(selected)}</span>
+          </div>
+        </div>
+        <button type="button" className="helpdesk-dialog-close" aria-label="Close lead details" disabled={savingLead} onClick={(event) => { event.preventDefault(); event.stopPropagation(); closeLead(); }}>×</button>
+      </header>
+      <div className="helpdesk-lead-dialog-body" role="region" aria-label="Lead contact, follow-up and activity" tabIndex={0}>
+      <section className="helpdesk-lead-section helpdesk-lead-contact" aria-labelledby="crm-lead-contact-title">
+        <div className="helpdesk-lead-section-heading"><h3 id="crm-lead-contact-title">Contact</h3></div>
+        <div className="helpdesk-contact-summary">
+          <div><span>Email</span><strong>{selected.captain_email || '—'}</strong></div>
+          <div><span>Phone</span><strong>{selected.captain_phone || selected.participants?.find((person: any) => person.is_captain)?.phone || '—'}</strong></div>
+          <div><span>Created</span><strong>{selected.created_at ? new Date(selected.created_at).toLocaleDateString() : '—'}</strong></div>
+        </div>
+        <div className="helpdesk-contact-actions">
+          {selected.captain_email && <a className="btn-builder-white" href={`mailto:${selected.captain_email}`}>Email</a>}
+          {phone && <a className="btn-builder-white" href={`tel:${phone}`}>Call</a>}
+          {waPhone.length >= 10 && <a className="btn-builder-white" href={`https://wa.me/${waPhone}`} target="_blank" rel="noopener noreferrer">WhatsApp</a>}
+        </div>
+        <p className="crm-last-contact">{lastContact
+          ? <>Last logged contact: <strong>{crmContactChannels[lastContact.channel]}</strong> · {istDateTime.format(new Date(lastContact.created_at))} IST{lastContact.author_id ? ` · ${ownerName(lastContact.author_id)}` : ''}</>
+          : 'No completed contact logged.'}</p>
+      </section>
       {selected.account_type !== 'manual' && <CrmOutreach key={`outreach:${selected.id}`} stage={registrationStageFor(selected)} email={selected.captain_email}
         phone={selected.captain_phone || selected.participants?.find((person: any) => person.is_captain)?.phone} blocked={outreachBlocked} />}
       {selected.account_type === 'squad' && <CrmPaymentGuidance key={selected.id} apiBase={apiBase} token={token} teamId={selected.id} />}
       {selected.participants?.length > 0 && <div className="helpdesk-lead-section"><h3>Participants</h3><div className="helpdesk-lead-participants">{selected.participants.map((person: any) => <div key={person.id}><strong>{person.name || 'Participant'}</strong><span>{person.is_captain ? 'Captain · ' : ''}{person.email || person.phone || 'No contact on file'}</span></div>)}</div></div>}
-      <form onSubmit={save} className="helpdesk-lead-form">
+      <form id="crm-lead-follow-up" onSubmit={save} className="helpdesk-lead-form">
         <div className="helpdesk-lead-section-heading"><div><h3>Follow-up</h3><p>Assign the lead and record the next action. This does not change the registration or payment status.</p></div></div><div className="helpdesk-actions">
           <label>Follow-up status<select aria-label="Follow-up status" className="dashboard-control" disabled={savingLead} value={stage} onChange={(event) => setStage(event.target.value)}>{stages.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
           <label>Lead owner<select className="dashboard-control" disabled={savingLead || ownersStatus !== 'ready'} value={owner} onChange={(event) => setOwner(event.target.value)}>
@@ -323,7 +348,6 @@ export default function HelpdeskLeads({ apiBase, token }: Props) {
         </div>
         {ownersStatus === 'error' && <button type="button" className="btn-builder-white" disabled={savingLead} onClick={() => void loadOwners()}>Retry loading lead owners</button>}
         <label className="helpdesk-note-label">Internal note<textarea className="dashboard-control" disabled={savingLead} value={note} onChange={(event) => setNote(event.target.value)} maxLength={2000} rows={3} placeholder="Add a conversation summary or agreed next step…" /></label>
-        <div className="helpdesk-save-row">{saveMessage && <span role="status">{saveMessage}</span>}<button type="submit" className="btn-builder-orange" disabled={savingLead}>{savingLead ? 'Saving…' : 'Save follow-up'}</button></div>
       </form>
       <div className="helpdesk-lead-section">
         <div className="helpdesk-lead-section-heading"><div><h3>Activity timeline</h3><p>Registration milestones and private staff activity. Opening a contact link does not log it as completed.</p></div><span>{timeline.length}</span></div>
@@ -336,6 +360,10 @@ export default function HelpdeskLeads({ apiBase, token }: Props) {
         </article>)}</div> : <p className="helpdesk-notes-empty">No activity recorded yet.</p>}
       </div>
       </div>
+      <footer className="crm-lead-detail-footer">
+        {saveMessage && <p role="status">{saveMessage}</p>}
+        <button type="submit" form="crm-lead-follow-up" className="btn-builder-orange" disabled={savingLead}>{savingLead ? 'Saving…' : 'Save follow-up'}</button>
+      </footer>
     </section>}
     </ModalPortal>
   </div>;

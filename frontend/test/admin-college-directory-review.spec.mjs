@@ -35,7 +35,7 @@ test('directory blocks stale edits after a contact approval until it can load cu
     return route.fulfill({ json: { success: true, user } });
   });
   await page.goto(origin + '/dashboard/#admin/colleges');
-  const edit = page.getByRole('button', { name: /Edit$/ });
+  const edit = page.getByRole('button', { name: 'Edit institution' });
   const directory = page.getByRole('tab', { name: /^Directory/ });
   await expect(edit).toBeVisible();
   await page.getByRole('tab', { name: /Contact & SPOC Requests/ }).click();
