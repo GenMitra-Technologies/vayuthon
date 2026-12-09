@@ -1,5 +1,5 @@
 import DashboardLoader from '../DashboardLoader';
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import QRCode from 'qrcode';
 import PaymentReceipt, { getInvoiceNumber, type PaymentReceiptData } from './PaymentReceipt';
 import type { TeamData } from '../types';
@@ -14,6 +14,7 @@ export default function PaymentWorkspace({ team, apiBase, loadFailed = false, on
   onRetryLoad?: () => void;
   onPaymentUpdated?: () => Promise<'confirmed' | 'pending'>;
 }) {
+  const planPickerId = useId();
   const [qr, setQr] = useState('');
   const [receipts, setReceipts] = useState<PaymentReceiptData[]>([]);
   const [receiptIndex, setReceiptIndex] = useState(0);
@@ -325,42 +326,74 @@ export default function PaymentWorkspace({ team, apiBase, loadFailed = false, on
                   : isOnSiteCollection
                   ? 'At the onboarding desk, show this QR so staff can find your squad and record cash or UPI collection.'
                   : isDeferredPayment
-                  ? 'Your squad is registered and payment is pending. Choose a gateway when you are ready to pay; your registration will be confirmed after checkout.'
-                  : 'Online payment is still pending. Complete secure gateway checkout before your squad is confirmed or a check-in pass is issued.'}
+                  ? 'Your squad is saved. Complete payment when you’re ready to confirm your registration.'
+                  : 'Payment is still pending. Complete checkout to confirm your squad.'}
               </p>
-              {canChangePlan && !planRefreshNeeded && onPaymentUpdated && (
-                <button type="button" className="btn-builder-white" aria-expanded={showPlanPicker}
-                  onClick={() => { setShowPlanPicker(!showPlanPicker); setShowGatewayPicker(false); setSelectedPlanId(''); }}
-                  disabled={savingPlan || retrying || checkingStatus || loadingGateways || (showPlanPicker && cashfreeCancellationPending)}>
-                  {showPlanPicker ? 'Close plan options' : cancelsCheckout ? 'Cancel checkout & change plan' : 'Change plan'}
-                </button>
-              )}
-              {canChangePlan && showPlanPicker && (
-                <div className="payment-gateway-picker">
-                  <label>
-                    <strong>New registration plan</strong>
-                    <select value={selectedPlanId} onChange={event => setSelectedPlanId(event.target.value)} disabled={savingPlan || cashfreeCancellationPending}>
-                      <option value="">Select a plan</option>
-                      {planOptions.map(plan => <option key={plan.id} value={plan.id}>{plan.name} · ₹{plan.price}</option>)}
-                    </select>
-                  </label>
-                  <p>{cancelsCheckout
-                    ? 'We’ll cancel the existing Cashfree checkout first. If payment goes through, your plan stays locked.'
-                    : 'Changing your plan updates the squad total. It does not charge you.'}</p>
-                  <button type="button" onClick={savePlan} disabled={!selectedPlan || savingPlan || planRefreshNeeded || checkingStatus || retrying}>
-                    {savingPlan ? 'Saving plan…' : cashfreeCancellationPending ? 'Check cancellation' : cancelsCheckout ? 'Cancel checkout and save plan' : 'Save plan'}
-                  </button>
-                </div>
-              )}
-              {canRetry && !showPlanPicker && (
-                <div className="payment-workspace-actions">
+              <div className="payment-workspace-actions">
+                {canRetry && !showPlanPicker && (
                   <button type="button" className="btn-builder-orange" onClick={() => isDeferredPayment ? loadGatewayOptions() : retryPayment()} disabled={retrying || checkingStatus || loadingGateways}>
                     {retrying ? 'Opening secure checkout…' : loadingGateways ? 'Loading gateways…' : isDeferredPayment ? 'Choose payment method →' : payment.status === 'failed' ? 'Pay again →' : 'Continue payment →'}
                   </button>
-                  {!isDeferredPayment && <button type="button" className="payment-change-gateway" onClick={loadGatewayOptions} disabled={retrying || checkingStatus || loadingGateways}>
+                )}
+                {canChangePlan && !planRefreshNeeded && onPaymentUpdated && (
+                  <button type="button" className="btn-builder-white" aria-expanded={showPlanPicker} aria-controls={showPlanPicker ? planPickerId : undefined}
+                    onClick={() => { setShowPlanPicker(!showPlanPicker); setShowGatewayPicker(false); setSelectedPlanId(''); }}
+                    disabled={savingPlan || retrying || checkingStatus || loadingGateways || (showPlanPicker && cashfreeCancellationPending)}>
+                    {showPlanPicker ? 'Close plan options' : cancelsCheckout ? 'Cancel checkout & change plan' : 'Change plan'}
+                  </button>
+                )}
+                {!isPaid && !isConfirmed && onPaymentUpdated && (
+                  <button type="button" className="payment-change-gateway" onClick={checkStatus} disabled={checkingStatus || retrying || savingPlan}>
+                    {checkingStatus ? 'Checking payment status…' : 'Check payment status'}
+                  </button>
+                )}
+                {canRetry && !showPlanPicker && !isDeferredPayment && (
+                  <button type="button" className="payment-change-gateway" onClick={loadGatewayOptions} disabled={retrying || checkingStatus || loadingGateways}>
                     {loadingGateways ? 'Loading gateways…' : showGatewayPicker ? 'Cancel change' : 'Change gateway'}
-                  </button>}
-                </div>
+                  </button>
+                )}
+                {hasReceipt && (
+                  <button type="button" className="btn-builder-white" onClick={openReceipt} disabled={receiptLoading} aria-expanded={Boolean(receipt)}>
+                    {receiptLoading ? 'Loading invoice…' : receipt ? 'Hide invoice' : 'View paid invoice'}
+                  </button>
+                )}
+              </div>
+              {canChangePlan && showPlanPicker && (
+                <section id={planPickerId} className="payment-plan-picker" aria-labelledby={`${planPickerId}-title`}>
+                  <div>
+                    <p className="dashboard-eyebrow">// REGISTRATION PLAN</p>
+                    <h3 id={`${planPickerId}-title`}>Choose a new plan</h3>
+                    <p className="payment-plan-picker__intro">Your current plan stays in place until the change is confirmed.</p>
+                  </div>
+                  <fieldset className="payment-plan-options" disabled={savingPlan || cashfreeCancellationPending}>
+                    <legend className="payment-plan-options__legend">Available plans</legend>
+                    {planOptions.map(plan => {
+                      const details = getRegistrationPlan(plan.id);
+                      return (
+                        <label className="payment-plan-option" key={plan.id}>
+                          <input type="radio" name={`${planPickerId}-plan`} value={plan.id}
+                            checked={selectedPlanId === plan.id} onChange={() => setSelectedPlanId(plan.id)} />
+                          <span className="payment-plan-option__name">
+                            <strong>{plan.name}</strong>
+                            {details && <span>{details.mealsIncluded ? 'Includes meals' : 'No meals included'}</span>}
+                          </span>
+                          <span className="payment-plan-option__price">
+                            <strong>₹{plan.price}</strong>
+                            <span>per squad</span>
+                          </span>
+                        </label>
+                      );
+                    })}
+                  </fieldset>
+                  <p className="payment-plan-picker__notice">{cancelsCheckout
+                    ? 'Cashfree must cancel the old checkout before the plan can change. If the old payment goes through, your plan stays locked.'
+                    : 'Saving updates your squad total. You won’t be charged until you choose to pay.'}</p>
+                  <div className="payment-workspace-actions payment-plan-picker__actions">
+                    <button type="button" className="btn-builder-orange" onClick={savePlan} disabled={!selectedPlan || savingPlan || planRefreshNeeded || checkingStatus || retrying}>
+                      {savingPlan ? 'Saving plan…' : cashfreeCancellationPending ? 'Check cancellation' : cancelsCheckout ? 'Cancel checkout and save plan' : 'Save plan'}
+                    </button>
+                  </div>
+                </section>
               )}
               {canRetry && !showPlanPicker && showGatewayPicker && (
                 <div className="payment-gateway-picker">
@@ -375,16 +408,6 @@ export default function PaymentWorkspace({ team, apiBase, loadFailed = false, on
                     {gatewayOptions.filter((gateway) => isDeferredPayment || gateway !== payment.provider).length === 0 && <span>No payment gateway is currently enabled.</span>}
                   </div>
                 </div>
-              )}
-              {!isPaid && !isConfirmed && onPaymentUpdated && (
-                <button type="button" className="btn-builder-white" onClick={checkStatus} disabled={checkingStatus || retrying || savingPlan}>
-                  {checkingStatus ? 'Checking payment status…' : 'Check payment status'}
-                </button>
-              )}
-              {hasReceipt && (
-                <button type="button" className="btn-builder-white" onClick={openReceipt} disabled={receiptLoading} aria-expanded={Boolean(receipt)}>
-                  {receiptLoading ? 'Loading invoice…' : receipt ? 'Hide invoice' : 'View paid invoice'}
-                </button>
               )}
               {message && <p role="status" className={`payment-workspace-message is-${message.type}`}>{message.text}</p>}
             </div>
