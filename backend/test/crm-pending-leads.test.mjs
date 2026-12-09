@@ -123,16 +123,16 @@ for (const { kind, fn, key } of [
     await Promise.all([save('a', 'one'), save('b', 'two')]);
     assert.equal(duplicateInserts, 1);
     assert.equal(row[key], 'lead');
-    assert.deepEqual(row.notes.map(n => n.note).sort(), ['one', 'two']);
+    assert.deepEqual(row.notes.filter(n => n.note).map(n => n.note).sort(), ['one', 'two']);
 
     const firstVersion = row.updated_at;
     await Promise.all([save('a', 'three'), save('b', 'four')]);
     assert.equal(changedRows, 1);
     assert.ok(Date.parse(row.updated_at) >= Date.parse(firstVersion) + 2);
-    assert.deepEqual(row.notes.map(n => n.note).sort(), ['four', 'one', 'three', 'two']);
-    assert.equal(new Set(row.notes.map(n => n.id)).size, 4);
+    assert.deepEqual(row.notes.filter(n => n.note).map(n => n.note).sort(), ['four', 'one', 'three', 'two']);
+    assert.equal(new Set(row.notes.filter(n => n.note).map(n => n.id)).size, 4);
     await Promise.all([save('a', undefined, 'interested'), save('b', 'five')]);
-    assert.deepEqual(row.notes.map(n => n.note).sort(), ['five', 'four', 'one', 'three', 'two']);
+    assert.deepEqual(row.notes.filter(n => n.note).map(n => n.note).sort(), ['five', 'four', 'one', 'three', 'two']);
   });
 }
 
@@ -153,4 +153,94 @@ test('registration stages distinguish saved squads, current attempts and histori
     started: 'payment_pending', retry: 'payment_pending', 'user:account': 'squad_pending',
     draft: 'squad_incomplete', waitlisted: 'waitlisted',
   });
+});
+
+test('CRM keeps the captain’s account history, owner and due date when the squad appears', () => {
+  const captain = { id: 'captain', role: 'captain', created_at: '2026-12-01T15:00:00Z' };
+  const note = { id: 'old', note: 'Asked for callback', created_at: '2026-12-02T15:00:00Z' };
+  const account = { user_id: 'captain', stage: 'follow_up', owner_id: 'staff-a',
+    next_follow_up_at: '2026-12-10', follow_up_time: '09:30:00', notes: [note] };
+  const team = { id: 'squad', status: 'pending_payment', created_at: '2026-12-04T15:00:00Z', captain_user_id: 'captain',
+    payments: [{ status: 'created', created_at: '2026-12-05T20:00:00Z' }] };
+  const records = buildPendingCrmLeads([captain], [team], [], [], [account]);
+  assert.equal(records.length, 1);
+  const [lead] = records;
+  assert.equal(lead.id, 'squad');
+  assert.equal(lead.registration_stage, 'payment_pending');
+  assert.equal(lead.lead.owner_id, 'staff-a');
+  assert.equal(lead.lead.follow_up_time, '09:30:00');
+  assert.equal(lead.checkout_at, '2026-12-05T20:00:00Z');
+  assert.equal(lead.account_created_at, '2026-12-01T15:00:00Z');
+  assert.deepEqual(lead.notes, [note]);
+  const [after] = buildPendingCrmLeads([captain], [team], [], [{
+    team_id: 'squad', stage: 'needs_help', owner_id: null, notes: [{ id: 'new', note: 'New squad note' }],
+  }], [account]);
+  assert.equal(after.lead.owner_id, null, 'clearing an inherited owner does not restore it on refresh');
+  assert.deepEqual(after.notes.map(item => item.id).sort(), ['new', 'old']);
+  assert.deepEqual(buildPendingCrmLeads([captain], [{ ...team, status: 'confirmed' }], [], [], [account]), []);
+});
+
+test('CRM uses India time for due-date boundaries and excludes closed leads from work queues', async () => {
+  const { istClock, matchesCrmQueue, validCrmDate, validCrmTime } = await import('../../shared/crm-follow-up.ts');
+  const clock = istClock(new Date('2026-12-09T18:31:00Z'));
+  assert.deepEqual(clock, { day: '2026-12-10', time: '00:01' });
+  const lead = { owner_id: 'staff-a', stage: 'follow_up', next_follow_up_at: '2026-12-10', follow_up_time: '00:00:00' };
+  assert.equal(matchesCrmQueue(lead, 'mine', 'staff-a', clock), true);
+  assert.equal(matchesCrmQueue(lead, 'mine', 'staff-b', clock), false);
+  assert.equal(matchesCrmQueue(lead, 'today', 'staff-a', clock), true);
+  assert.equal(matchesCrmQueue(lead, 'overdue', 'staff-a', clock), true);
+  assert.equal(matchesCrmQueue({ ...lead, follow_up_time: null }, 'overdue', 'staff-a', clock), false);
+  assert.equal(matchesCrmQueue({ ...lead, next_follow_up_at: '2026-12-09' }, 'overdue', 'staff-a', clock), true);
+  assert.equal(matchesCrmQueue({ ...lead, stage: 'not_interested' }, 'overdue', 'staff-a', clock), false);
+  assert.equal(matchesCrmQueue(null, 'unassigned', 'staff-a', clock), true);
+  assert.equal(validCrmDate('2028-02-29'), true);
+  assert.equal(validCrmDate('2026-02-29'), false);
+  assert.equal(validCrmTime('24:00'), false);
+});
+
+test('CRM applies ownership across the whole queue before pagination', async () => {
+  const { mockStorage } = await import('../src/services/database/mock-storage.ts');
+  const save = { profiles: mockStorage.profiles, teams: mockStorage.teams, participants: mockStorage.participants, helpdeskUserLeadNotes: mockStorage.helpdeskUserLeadNotes };
+  try {
+    mockStorage.profiles = ['latest', 'next', 'assigned-oldest'].map((id, i) => ({
+      id, role: 'participant', full_name: id, created_at: `2026-12-0${9-i}`,
+    }));
+    mockStorage.teams = [];
+    mockStorage.participants = [];
+    mockStorage.helpdeskUserLeadNotes = [{ user_id: 'assigned-oldest', owner_id: 'staff-a' }];
+    const service = new PaymentsService({ isLive: false, assertCanExecute() {} }, {});
+    const mine = await service.listHelpdeskLeads('2026', '', 1, 1, 'squad_pending', 'mine', 'staff-a');
+    assert.deepEqual(mine.leads.map(lead => lead.account_id), ['assigned-oldest']);
+    assert.equal(mine.total, 1);
+    const unassigned = await service.listHelpdeskLeads('2026', '', 1, 2, 'squad_pending', 'unassigned', 'staff-a');
+    assert.deepEqual(unassigned.leads.map(lead => lead.account_id), ['next']);
+    assert.equal(unassigned.total, 2);
+  } finally { Object.assign(mockStorage, save); }
+});
+
+test('CRM preserves inherited tracking on first squad save and rejects stale versions', async () => {
+  const { mockStorage } = await import('../src/services/database/mock-storage.ts');
+  const save = { teams: mockStorage.teams, payments: mockStorage.payments, helpdeskUserLeadNotes: mockStorage.helpdeskUserLeadNotes, helpdeskLeadNotes: mockStorage.helpdeskLeadNotes };
+  try {
+    const stamp = '2026-12-09T12:00:00Z';
+    mockStorage.teams = [{ id: 'squad', captain_user_id: 'captain', edition_slug: '2026', status: 'pending_payment' }];
+    mockStorage.payments = [];
+    mockStorage.helpdeskLeadNotes = [];
+    mockStorage.helpdeskUserLeadNotes = [{ user_id: 'captain', owner_id: 'old-owner', stage: 'follow_up', updated_at: stamp,
+      next_follow_up_at: '2026-12-10', follow_up_time: '09:30:00', notes: [{ id: 'old', note: 'Earlier contact' }] }];
+    const service = new PaymentsService({ isLive: false, assertCanExecute() {} }, {});
+    const edited = await service.updateHelpdeskLead('squad', 'agent', {
+      editionSlug: '2026', expectedUpdatedAt: stamp, stage: 'needs_help', nextFollowUpAt: '2026-12-10', channel: 'call', note: 'Needs checkout guidance',
+    });
+    assert.equal(edited.owner_id, 'old-owner');
+    assert.equal(edited.follow_up_time, '09:30:00');
+    assert.deepEqual(edited.notes.map(entry => [entry.kind, entry.author_id]), [['follow_up', 'agent'], ['contact', 'agent']]);
+    assert.deepEqual(mockStorage.helpdeskUserLeadNotes[0].notes, [{ id: 'old', note: 'Earlier contact' }]);
+    await assert.rejects(service.updateHelpdeskLead('squad', 'agent', {
+      editionSlug: '2026', expectedUpdatedAt: stamp, stage: 'new', nextFollowUpAt: null,
+    }), /Another team member updated/);
+    await assert.rejects(service.updateHelpdeskLead('squad', 'agent', { editionSlug: '2025', stage: 'new', nextFollowUpAt: null }), /registration has moved/);
+    mockStorage.payments.push({ team_id: 'squad', status: 'success' });
+    await assert.rejects(service.updateHelpdeskLead('squad', 'agent', { editionSlug: '2026', stage: 'new', nextFollowUpAt: null }), /registration has moved/);
+  } finally { Object.assign(mockStorage, save); }
 });

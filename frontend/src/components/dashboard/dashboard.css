@@ -2918,3 +2918,27 @@ body:has(.dashboard-modal[open]) {
   overflow-wrap: anywhere;
   white-space: pre-wrap;
 }
+
+/* CRM tracking: keep the whole lead readable without sideways scrolling on phones. */
+.crm-mobile-label { display: none; }
+.crm-tracking-table td { white-space: normal; overflow-wrap: anywhere; }
+.crm-tracking-table .helpdesk-table-squad { display: block; margin-left: 0; margin-top: 2px; }
+.crm-tracking-table tbody tr:focus-visible { outline: 2px solid #c2410c; outline-offset: -2px; }
+.crm-row-detail { display: block; margin-top: 3px; color: #475569; font-size: .75rem; }
+.crm-overdue, .helpdesk-stage-badge.stage-needs_help { color: #991b1b; }
+.helpdesk-stage-badge.stage-needs_help { background: #fee2e2; }
+.helpdesk-notes-timeline strong, .helpdesk-notes-timeline time { display: block; }
+.helpdesk-notes-timeline strong { overflow-wrap: anywhere; font-size: .8125rem; }
+.helpdesk-notes-timeline p { overflow-wrap: anywhere; }
+@media (max-width: 760px) {
+  .dash-main-area table.crm-tracking-table { position: relative; display: block; min-width: 0; }
+  .crm-tracking-table thead { position: absolute; inset: 0 auto auto 0; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .crm-tracking-table tbody { display: grid; }
+  .crm-tracking-table tbody tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border-bottom: 1px solid #e2e8f0; }
+  .crm-tracking-table tbody tr:last-child { border-bottom: 0; }
+  .crm-tracking-table tbody td { display: block; min-width: 0; border: 0; padding: 8px 12px; overflow-wrap: anywhere; }
+  .crm-tracking-table tbody td:first-child { grid-column: 1 / -1; }
+  .crm-tracking-table tbody td.crm-row-chevron { display: none; }
+  .crm-tracking-table .helpdesk-stage-badge { max-width: 100%; white-space: normal; }
+  .crm-mobile-label { display: block; font-size: .6875rem; margin-bottom: 3px; }
+}
