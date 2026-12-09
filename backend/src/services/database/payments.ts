@@ -1,3 +1,5 @@
+import { crmMobile } from '../../../../shared/crm-manual-leads.ts';
+import { matchManualRegistration } from '../crm-manual-matching.ts';
 import { summarizeCrmManagerReport } from '../crm-manager-report.ts';
 import { istClock, matchesCrmQueue, type CrmQueue, type CrmContactChannel } from '../../../../shared/crm-follow-up.ts';
 import { squadFollowUpStage } from '../registration-follow-up-stage.ts';
@@ -473,6 +475,119 @@ export class PaymentsService {
       [row.lead?.owner_id, ...row.notes.flatMap((entry: any) => [entry.author_id, entry.owner_id])]
         .filter(id => names.has(id)).map(id => [id, names.get(id)]),
     ) })), total, totalPages, page: currentPage };
+  }
+
+  async createManualCrmLead(editionSlug: string, actorId: string, input: {
+    name: string; mobile: string; email: string | null; organization: string | null; collegeId: string | null;
+  }) {
+    this.connection.assertCanExecute();
+    const record = { edition_slug: editionSlug, name: input.name, mobile: input.mobile, email: input.email,
+      organization: input.organization, college_id: input.collegeId, created_by: actorId, updated_by: actorId };
+    const client = this.connection.isLive ? this.connection.client : null;
+    if (client) {
+      const { data, error } = await client.from('crm_manual_leads').insert(record).select('id').single();
+      if (error?.code === '23505') throw new CrmLeadMoved('A manual lead for this mobile number already exists. Search for the number in Manual leads.');
+      if (error) throw error;
+      return data;
+    }
+    const rows = ((mockStorage as any).crmManualLeads ||= []) as any[];
+    if (rows.some(row => row.edition_slug === editionSlug && row.mobile === input.mobile)) {
+      throw new CrmLeadMoved('A manual lead for this mobile number already exists. Search for the number in Manual leads.');
+    }
+    const id = crypto.randomUUID();
+    const now = new Date().toISOString();
+    rows.push({ id, ...record, stage: 'new', notes: [], created_at: now, updated_at: now });
+    return { id };
+  }
+
+  async listManualCrmLeads(editionSlug: string, query: string, limit: number, page: number, queue?: CrmQueue, actorId = '') {
+    this.connection.assertCanExecute();
+    const client = this.connection.isLive ? this.connection.client : null;
+    let rows: any[] = client
+      ? await this.readCrmRows(() => client.from('crm_manual_leads')
+        .select('id,name,mobile,email,organization,created_at,' + crmTrackingColumns).eq('edition_slug', editionSlug))
+      : ((mockStorage as any).crmManualLeads || []).filter((row: any) => row.edition_slug === editionSlug);
+    const clean = query.trim().toLowerCase().slice(0, 80);
+    const mobile = crmMobile(clean);
+    const clock = istClock();
+    rows = rows.filter(row => (!clean || [row.name,row.mobile,row.email,row.organization].some(value => String(value || '').toLowerCase().includes(clean))
+      || (mobile && row.mobile === mobile)) && (!queue || matchesCrmQueue(row, queue, actorId, clock)));
+    rows.sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)) || String(a.id).localeCompare(String(b.id)));
+    const size = Math.max(1, Math.min(limit, 100));
+    const total = rows.length;
+    const totalPages = Math.max(1, Math.ceil(total / size));
+    const currentPage = Math.min(Math.max(1, page), totalPages);
+    const visible = rows.slice((currentPage - 1) * size, currentPage * size);
+    if (!visible.length) return { leads: [], total, totalPages, page: currentPage };
+    let profiles: any[], members: any[], teams: any[];
+    let notesById = new Map<string, any[]>();
+    if (client) {
+      const phones = [...new Set<string>(visible.flatMap(({ mobile }) => [mobile, `91${mobile}`, `+91${mobile}`, `0${mobile}`]))];
+      const teamCols = 'id,public_id,created_at,status,captain_user_id,captain_email,captain_phone,payments(status,upgrade_for_plan,plan_change_retired_at)';
+      const memberCols = 'team_id,user_id,email,phone';
+      const initial = await Promise.all([
+        this.readCrmRows(() => client.from('profiles').select('id,email,phone,created_at').in('role', ['participant', 'captain']).in('phone', phones)),
+        this.readCrmRows(() => client.from('participants').select(memberCols).eq('edition_slug', editionSlug).in('phone', phones)),
+        this.readCrmRows(() => client.from('teams').select(teamCols).eq('edition_slug', editionSlug).in('captain_phone', phones)),
+        this.readCrmRows(() => client.from('crm_manual_leads').select('id,notes').eq('edition_slug', editionSlug).in('id', visible.map(row => row.id))),
+      ]);
+      const [foundProfiles, directMembers, directTeams, foundNotes] = initial;
+      profiles = foundProfiles;
+      notesById = new Map(foundNotes.map(row => [row.id, row.notes]));
+      const ids = profiles.map(row => row.id);
+      const [linkedMembers, captainTeams] = ids.length ? await Promise.all([
+        this.readCrmRows(() => client.from('participants').select(memberCols).eq('edition_slug', editionSlug).in('user_id', ids)),
+        this.readCrmRows(() => client.from('teams').select(teamCols).eq('edition_slug', editionSlug).in('captain_user_id', ids)),
+      ]) : [[], []];
+      members = [...directMembers, ...linkedMembers];
+      const memberTeamIds = [...new Set(members.map(row => row.team_id))];
+      const memberTeams = memberTeamIds.length ? await this.readCrmRows(() => client.from('teams')
+        .select(teamCols).eq('edition_slug', editionSlug).in('id', memberTeamIds)) : [];
+      teams = [...new Map([...directTeams, ...captainTeams, ...memberTeams].map(row => [row.id, row])).values()];
+    } else {
+      profiles = mockStorage.profiles.filter(row => ['participant','captain'].includes(String(row.role)));
+      members = mockStorage.participants.filter(row => row.edition_slug === editionSlug);
+      teams = mockStorage.teams.filter(row => row.edition_slug === editionSlug)
+        .map(row => ({ ...row, payments: mockStorage.payments.filter(payment => payment.team_id === row.id) }));
+      notesById = new Map(visible.map(row => [row.id, row.notes]));
+    }
+    const leads = visible.map(row => ({
+      id: `manual:${row.id}`, account_id: row.id, account_type: 'manual', captain_name: row.name,
+      captain_phone: row.mobile, captain_email: row.email, organization: row.organization, created_at: row.created_at,
+      ...matchManualRegistration(row, profiles, teams, members),
+      lead: { stage: row.stage, next_follow_up_at: row.next_follow_up_at, follow_up_time: row.follow_up_time, owner_id: row.owner_id, updated_at: row.updated_at },
+      notes: notesById.get(row.id) || [],
+    }));
+    return { leads, total, totalPages, page: currentPage };
+  }
+
+  async updateManualCrmLead(leadId: string, actorId: string, input: CrmLeadInput & { editionSlug: string }) {
+    this.connection.assertCanExecute();
+    const client = this.connection.isLive ? this.connection.client : null;
+    const columns = 'stage, next_follow_up_at, follow_up_time, owner_id, updated_at, notes';
+    const rows = (mockStorage as any).crmManualLeads || [];
+    const conflict = () => new CrmLeadMoved('This lead changed. Reopen it to get the latest details before saving.');
+    if (client) {
+      const { data: prior, error: readError } = await client.from('crm_manual_leads').select(columns)
+        .eq('id', leadId).eq('edition_slug', input.editionSlug).maybeSingle();
+      if (readError) throw readError;
+      if (!prior || input.expectedUpdatedAt !== prior.updated_at) throw conflict();
+      const at = new Date(Math.max(Date.now(), Date.parse(prior.updated_at) + 1)).toISOString();
+      const notes = [...(prior.notes || []), ...crmEntries(input, prior, actorId, at)];
+      const { data, error } = await client.from('crm_manual_leads')
+        .update({ ...crmFields(input, prior), updated_by: actorId, updated_at: at, notes })
+        .eq('id', leadId).eq('edition_slug', input.editionSlug).eq('updated_at', prior.updated_at).select(columns).maybeSingle();
+      if (error) throw error;
+      if (!data) throw conflict();
+      return data;
+    }
+    const prior = rows.find((row: any) => row.id === leadId && row.edition_slug === input.editionSlug);
+    if (!prior || input.expectedUpdatedAt !== prior.updated_at) throw conflict();
+    const at = new Date(Math.max(Date.now(), Date.parse(prior.updated_at) + 1)).toISOString();
+    const notes = [...prior.notes, ...crmEntries(input, prior, actorId, at)];
+    const record = { ...crmFields(input, prior), updated_at: at, notes };
+    Object.assign(prior, record, { updated_by: actorId });
+    return record;
   }
 
   async getCrmManagerReport(editionSlug: string) {

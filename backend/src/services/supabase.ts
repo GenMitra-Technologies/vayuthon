@@ -472,6 +472,10 @@ export class DatabaseService {
     return this.paymentsService.listHelpdeskLeads(...args);
   }
 
+  createManualCrmLead(...args: Parameters<PaymentsService['createManualCrmLead']>) { return this.paymentsService.createManualCrmLead(...args); }
+  listManualCrmLeads(...args: Parameters<PaymentsService['listManualCrmLeads']>) { return this.paymentsService.listManualCrmLeads(...args); }
+  updateManualCrmLead(...args: Parameters<PaymentsService['updateManualCrmLead']>) { return this.paymentsService.updateManualCrmLead(...args); }
+
   getCrmManagerReport(editionSlug: string) {
     return this.paymentsService.getCrmManagerReport(editionSlug);
   }
