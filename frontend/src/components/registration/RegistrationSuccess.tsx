@@ -86,7 +86,7 @@ export default function RegistrationSuccess({
       </div>
 
       <h3 style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: '24px', fontWeight: 800, marginBottom: '8px', color: '#0B0F19' }}>
-        {isConfirmed ? 'Squad Registered Successfully!' : 'Squad Registration Created'}
+        {isConfirmed ? 'Squad Registered Successfully!' : blockedAtCheckout || !paymentPending ? 'Squad Registration Created' : paymentDeferred ? 'Squad Created' : 'Payment Pending'}
       </h3>
 
       <p style={{ color: '#64748B', fontSize: '14.5px', marginBottom: '24px', lineHeight: 1.6 }}>

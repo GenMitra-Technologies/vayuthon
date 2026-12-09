@@ -468,8 +468,8 @@ export class DatabaseService {
     return this.paymentsService.searchHelpdeskSquads(query, editionSlug, limit);
   }
 
-  async listHelpdeskLeads(editionSlug: string, query = '', limit = 25, page = 1) {
-    return this.paymentsService.listHelpdeskLeads(editionSlug, query, limit, page);
+  async listHelpdeskLeads(...args: Parameters<PaymentsService['listHelpdeskLeads']>) {
+    return this.paymentsService.listHelpdeskLeads(...args);
   }
 
   async updateHelpdeskLead(teamId: string, actorId: string, input: { stage: string; nextFollowUpAt: string | null; note?: string }) {

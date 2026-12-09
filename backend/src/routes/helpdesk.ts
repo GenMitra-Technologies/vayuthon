@@ -1,3 +1,4 @@
+import { isRegistrationFollowUpStage } from '../../../shared/registration-follow-up.ts';
 import { currentRegistrationPayments } from '../services/pending-registration-plan.ts';
 import { Hono } from 'hono';
 import { DatabaseService } from '../services/supabase.ts';
@@ -13,11 +14,13 @@ const leadStages = ['new', 'contacted', 'interested', 'follow_up', 'converted', 
 
 helpdeskRouter.get('/leads', staffOnly, async (c) => {
   const query = (c.req.query('q') || '').trim();
+  const registrationStage = c.req.query('registrationStage') || '';
+  if (registrationStage && !isRegistrationFollowUpStage(registrationStage)) return c.json({ success: false, error: 'Choose a valid registration stage.' }, 400);
   const page = Math.max(1, Math.min(10000, Number.parseInt(c.req.query('page') || '1', 10) || 1));
   const pageSize = Math.max(10, Math.min(100, Number.parseInt(c.req.query('pageSize') || '25', 10) || 25));
   if (query && query.length < 2) return c.json({ success: false, error: 'Enter at least 2 characters to search.' }, 400);
   try {
-    const result = await new DatabaseService(c.env).listHelpdeskLeads(c.env.EDITION_SLUG || '2026', query, pageSize, page);
+    const result = await new DatabaseService(c.env).listHelpdeskLeads(c.env.EDITION_SLUG || '2026', query, pageSize, page, isRegistrationFollowUpStage(registrationStage) ? registrationStage : undefined);
     return c.json({ success: true, ...result, page: result.page, pageSize });
   } catch (error: any) {
     return c.json({ success: false, error: error.message || 'Unable to load leads.' }, 500);

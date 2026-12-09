@@ -16,6 +16,8 @@ test('saving a public squad does not start checkout until the captain chooses to
   let verified = false;
   await page.setViewportSize({ width: 320, height: 568 });
   await page.addInitScript(sessionUser => {
+    let launches = 0;
+    window.Cashfree = () => ({ checkout: async () => ++launches === 1 ? {} : { paymentDetails: {} } });
     localStorage.setItem('vayuthon_token', 'test-session');
     localStorage.setItem('vayuthon_user', JSON.stringify(sessionUser));
     sessionStorage.setItem('vayuthon_conduct_pending:test', 'pending');
@@ -42,13 +44,14 @@ test('saving a public squad does not start checkout until the captain chooses to
     if (url.pathname === '/api/squad/payment/gateways') return reply({ gateways: ['cashfree'] });
     if (url.pathname === '/api/squad/payment/retry') {
       expect(saved).toBe(true);
-      expect(request.postDataJSON()).toEqual({ provider: 'cashfree' });
+      expect(request.postDataJSON()).toEqual(checkoutStarts ? null : { provider: 'cashfree' });
       checkoutStarts++;
-      return reply({ status: 'pending_payment', payment: { orderId: 'cf_sim_fixture', provider: 'cashfree', amountSubunits: 49900 } });
+      team.payment = { orderId: 'cf_test_fixture', provider: 'cashfree', status: 'created', amount: 499 };
+      return reply({ status: 'pending_payment', payment: { orderId: team.payment.orderId, provider: 'cashfree', amountSubunits: 49900, paymentSessionId: 'fixture_session' } });
     }
     if (url.pathname === '/api/payments/verify') {
       team.status = 'confirmed';
-      team.payment = { orderId: 'cf_sim_fixture', provider: 'cashfree', status: 'success', amount: 499 };
+      team.payment = { orderId: 'cf_test_fixture', provider: 'cashfree', status: 'success', amount: 499 };
       verified = true;
       return reply({});
     }
@@ -65,15 +68,21 @@ test('saving a public squad does not start checkout until the captain chooses to
   const notice = page.getByRole('region', { name: 'Privacy notice details' });
   await notice.press('End');
   await page.getByRole('button', { name: /I agree & continue/i }).click();
+  await expect(page.getByRole('heading', { name: 'Squad Created', exact: true })).toBeVisible();
   await expect(page.getByText('No payment was started when you saved.')).toBeVisible();
   expect(checkoutStarts).toBe(0);
   await page.getByRole('button', { name: /Go to Payment/ }).click();
   await expect(page.getByRole('heading', { name: 'Payment status', exact: true })).toBeVisible();
+  await expect(page.getByText('Squad Created', { exact: true })).toBeVisible();
   expect(checkoutStarts).toBe(0);
   await page.getByRole('button', { name: /Choose payment method|Pay now/ }).click();
   expect(checkoutStarts).toBe(0);
   await page.getByRole('button', { name: /Pay with Cashfree/ }).click();
-  await expect(page.getByText('Paid & verified', { exact: true })).toBeVisible();
+  await expect(page.getByText('Payment Pending', { exact: true })).toBeVisible();
   expect(checkoutStarts).toBe(1);
+  expect(verified).toBe(false);
+  await page.getByRole('button', { name: /Continue payment/ }).click();
+  await expect(page.getByText('Paid & verified', { exact: true })).toBeVisible();
+  expect(checkoutStarts).toBe(2);
   expect(verified).toBe(true);
 });

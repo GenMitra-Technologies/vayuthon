@@ -1,3 +1,5 @@
+import { squadFollowUpStage } from '../registration-follow-up-stage.ts';
+import type { RegistrationFollowUpStage } from '../../../../shared/registration-follow-up.ts';
 import { currentRegistrationPayments } from '../pending-registration-plan.ts';
 import {
   confirmGatewayPayment,
@@ -391,7 +393,7 @@ export class PaymentsService {
     }));
   }
 
-  async listHelpdeskLeads(editionSlug: string, query = '', limit = 25, page = 1) {
+  async listHelpdeskLeads(editionSlug: string, query = '', limit = 25, page = 1, registrationStage?: RegistrationFollowUpStage) {
     this.connection.assertCanExecute();
     const clean = query.trim().toLowerCase().slice(0, 80);
     let profiles: any[], teams: any[], participants: any[];
@@ -408,7 +410,7 @@ export class PaymentsService {
       };
       [profiles, teams, participants] = await Promise.all([
         readAll(() => client.from('profiles').select('id, full_name, email, phone, role, organization, created_at').in('role', ['participant', 'captain'])),
-        readAll(() => client.from('teams').select('id, public_id, edition_slug, team_name, captain_name, captain_email, captain_phone, captain_user_id, status, registration_plan, created_at, payments(status, upgrade_for_plan)').eq('edition_slug', editionSlug)),
+        readAll(() => client.from('teams').select('id, public_id, edition_slug, team_name, captain_name, captain_email, captain_phone, captain_user_id, status, registration_plan, created_at, payments(status, upgrade_for_plan, plan_change_retired_at)').eq('edition_slug', editionSlug)),
         readAll(() => client.from('participants').select('id, team_id, name, email, phone, is_captain, user_id').eq('edition_slug', editionSlug)),
       ]);
     } else {
@@ -416,7 +418,8 @@ export class PaymentsService {
       teams = (mockStorage.teams as any[]).filter(team => team.edition_slug === editionSlug).map(team => ({ ...team, payments: (mockStorage.payments as any[]).filter(payment => payment.team_id === team.id) }));
       participants = (mockStorage.participants as any[]).filter(member => member.edition_slug === editionSlug);
     }
-    const records = selectPendingCrmLeads(profiles, teams, participants, clean);
+    const records = selectPendingCrmLeads(profiles, teams, participants, clean)
+      .filter(row => !registrationStage || row.registration_stage === registrationStage);
     const pageSize = Math.max(1, Math.min(limit, 100));
     const total = records.length;
     const totalPages = Math.max(1, Math.ceil(total / pageSize));
@@ -744,12 +747,12 @@ function selectPendingCrmLeads(profiles: any[], teams: any[], participants: any[
       ...(membersByTeam.get(team.id) || []).flatMap(member => [member.name, member.email, member.phone])))
     .map(team => {
       const { payments: _payments, ...record } = team;
-      return { ...record, account_id: team.id, account_type: 'squad', participants: membersByTeam.get(team.id) || [] };
+      return { ...record, account_id: team.id, account_type: 'squad', registration_stage: squadFollowUpStage(team), participants: membersByTeam.get(team.id) || [] };
     });
   const users = profiles.filter(profile => ['participant', 'captain'].includes(profile.role)
     && !linkedIds.has(profile.id) && !linkedEmails.has(email(profile.email))
     && matches(profile.full_name, profile.email, profile.phone, profile.organization))
-    .map(profile => ({ id: `user:${profile.id}`, account_id: profile.id, account_type: 'user', user_id: profile.id, captain_name: profile.full_name, captain_email: profile.email, captain_phone: profile.phone, organization: profile.organization, user_role: profile.role, created_at: profile.created_at, status: 'user_account', team_name: 'No squad linked', participants: [] }));
+    .map(profile => ({ id: `user:${profile.id}`, account_id: profile.id, account_type: 'user', user_id: profile.id, captain_name: profile.full_name, captain_email: profile.email, captain_phone: profile.phone, organization: profile.organization, user_role: profile.role, created_at: profile.created_at, status: 'user_account', registration_stage: 'squad_pending' as const, team_name: 'No squad linked', participants: [] }));
   return [...users, ...squads].sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')) || String(a.id).localeCompare(String(b.id)));
 }
 
