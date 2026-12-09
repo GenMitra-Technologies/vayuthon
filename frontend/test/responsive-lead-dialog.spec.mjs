@@ -43,6 +43,9 @@ for (const [width, height, entry] of [
       if (url.pathname === '/api/helpdesk/leads') {
         return route.fulfill({ json: { success: true, leads: [lead], page: 1, total: 1 } });
       }
+      if (url.pathname === '/api/helpdesk/leads/pending-squad/payment-guidance') {
+        return route.fulfill({ json: { success: true, guidance: { paymentState: 'checkout_started', planAction: 'cancel_cashfree' } } });
+      }
       if (url.pathname === '/api/helpdesk/leads/pending-squad' && route.request().method() === 'PUT') {
         const { note, stage } = route.request().postDataJSON();
         writes.push(note);
@@ -66,7 +69,7 @@ for (const [width, height, entry] of [
     const note = dialog.getByRole('textbox', { name: 'Internal note' });
     await note.fill('Saved from a responsive layout test');
     await dialog.getByRole('button', { name: 'Save follow-up' }).click();
-    await expect(dialog.getByRole('status')).toHaveText('Lead details saved.');
+    await expect(dialog.getByText('Lead details saved.', { exact: true })).toBeVisible();
     await expect(dialog.getByText('Saved from a responsive layout test', { exact: true })).toBeVisible();
     expect(writes).toEqual(['Saved from a responsive layout test']);
     await expect.poll(() => isReachable(close)).toBe(true);
