@@ -548,8 +548,8 @@ test('registration follow-up keeps manual reminders separate from reminder setti
   await expect(page.locator('.registration-follow-up-summary-card b').first()).toHaveText('1');
   await expect(page.getByRole('heading', { name: 'Pending squad' })).toBeVisible();
   await expect(page.getByText('Casey Without Squad')).toBeVisible();
-  await page.getByRole('button', { name: /Pending payment/ }).click();
-  await expect(page.getByRole('heading', { name: 'Pending payment' })).toBeVisible();
+  await page.getByRole('button', { name: /Payment Pending/ }).click();
+  await expect(page.getByRole('heading', { name: 'Payment Pending' })).toBeVisible();
   await expect(page.getByText('Circuit Builders')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Send reminder to Other Squad' })).toBeDisabled();
   await page.getByRole('button', { name: 'Send reminder to Circuit Builders' }).click();

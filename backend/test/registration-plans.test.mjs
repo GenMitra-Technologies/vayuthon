@@ -24,6 +24,16 @@ async function register({ plan, size, couponCode, suffix }) {
   }, env);
 }
 
+let checkoutFixtureIp = 20;
+async function startCheckout(email, fullName, provider = 'razorpay') {
+  const account = await db.signUpUser({ email, password: 'CaptainTestPassword123', fullName,
+    phone: '9876543210', role: 'captain', consents: requiredConsents });
+  return app.request('/api/squad/payment/retry', {
+    method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${account.session.access_token}`, 'CF-Connecting-IP': `198.51.100.${checkoutFixtureIp++}` },
+    body: JSON.stringify({ provider }),
+  }, env);
+}
+
 test('hardware details entered during registration are persisted for the squad workspace', async () => {
   const previous = { ...mockStorage.config };
   Object.assign(mockStorage.config, { status: 'REGISTRATION_OPEN', public_checkout_enabled: true, min_team_size: 1, max_team_size: 5, fee_unit: 'per_team', enabled_payment_gateways: ['razorpay'] });
@@ -67,7 +77,14 @@ test('registration plans have fixed per-team price, persist plan and coupon amou
           assert.equal(result.payment.plan.id, plan);
 
           const team = mockStorage.teams.find((row) => row.id === result.teamId);
-          const payment = mockStorage.payments.find((row) => row.team_id === result.teamId);
+          assert.equal(result.payment.deferred, true);
+          assert.equal(result.payment.orderId, undefined);
+          assert.equal(team.checkout_started_at, null);
+          assert.equal(mockStorage.payments.some(row => row.team_id === result.teamId), false);
+          const checkout = await startCheckout(team.captain_email, team.captain_name);
+          assert.equal(checkout.status, 201, await checkout.clone().text());
+          const details = await checkout.json();
+          const payment = mockStorage.payments.find(row => row.order_id === details.payment.orderId);
           assert.equal(team.registration_plan, plan);
           assert.equal(team.original_price, listPrice);
           assert.equal(team.coupon_discount, discounted ? 200 : 0);
@@ -76,6 +93,11 @@ test('registration plans have fixed per-team price, persist plan and coupon amou
           assert.equal(payment.registration_plan, plan);
           assert.equal(payment.original_amount, listPrice);
           assert.equal(payment.discount_amount, discounted ? 200 : 0);
+          const reservation = mockStorage.couponRedemptions.find(row => row.team_id === team.id);
+          if (discounted) {
+            assert.equal(reservation.payment_order_id, payment.order_id);
+            assert.equal(reservation.status, 'reserved');
+          } else assert.equal(reservation, undefined);
           const insertedParticipants = mockStorage.participants.filter((row) => row.team_id === result.teamId);
           assert.equal(insertedParticipants.length, size);
           assert.ok(insertedParticipants.every((row) => row.checkin_token), 'each participant must have a check-in token');
@@ -91,6 +113,7 @@ test('registration plans have fixed per-team price, persist plan and coupon amou
 
           await db.markPaymentSuccess({ orderId: payment.order_id, capturedAmountSubunits: paid * 100, capturedCurrency: 'INR' });
           assert.equal(team.amount_paid, paid);
+          if (discounted) assert.equal(reservation.status, 'redeemed');
           team.status = 'confirmed';
           mockStorage.config.status = 'DEVELOPMENT';
           const mealKeys = ['meal_day1_lunch', 'meal_day1_dinner'];
@@ -181,7 +204,11 @@ test('five student squad on Team Pass + Meals registers and confirms payment end
     assert.equal(result.status, 'pending_payment');
 
     const team = mockStorage.teams.find((row) => row.id === result.teamId);
-    const payment = mockStorage.payments.find((row) => row.team_id === result.teamId);
+    assert.equal(mockStorage.payments.some(row => row.team_id === result.teamId), false);
+    const checkout = await startCheckout(team.captain_email, team.captain_name);
+    assert.equal(checkout.status, 201, await checkout.clone().text());
+    const details = await checkout.json();
+    const payment = mockStorage.payments.find(row => row.order_id === details.payment.orderId);
     assert.equal(mockStorage.participants.filter((row) => row.team_id === result.teamId).length, 5);
     assert.equal(mockStorage.participants.filter((row) => row.team_id === result.teamId).every((row) => row.graduation_year === 2028), true);
 

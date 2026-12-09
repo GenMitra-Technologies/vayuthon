@@ -19,6 +19,7 @@ interface Step3ReviewProps {
   loading: boolean;
   onSubmit: (choices?: ConsentChoices) => void;
   onBack: () => void;
+  deferCheckout?: boolean;
   spotPaymentMode?: 'portal' | 'cash' | 'both';
   enabledGateways?: Array<'razorpay' | 'cashfree'>;
   couponCode: string;
@@ -40,6 +41,7 @@ export default function Step3Review({
   onSubmit,
   onBack,
   spotPaymentMode,
+  deferCheckout,
   enabledGateways,
   couponCode,
   setCouponCode,
@@ -137,9 +139,10 @@ export default function Step3Review({
       {!spotPaymentMode && <div style={{ marginBottom: 16 }}>
         <label className="form-label" htmlFor="registration-coupon">DISCOUNT COUPON (OPTIONAL)</label>
         <input id="registration-coupon" className="form-input" value={couponCode} onChange={event => setCouponCode(event.target.value.toUpperCase())} maxLength={40} autoComplete="off" placeholder="Enter coupon code" />
-        <div style={{ color: '#64748B', fontSize: 12, marginTop: 5 }}>The coupon and final amount will be checked when you continue to payment.</div>
+        <div style={{ color: '#64748B', fontSize: 12, marginTop: 5 }}>{deferCheckout ? 'The coupon and final amount will be checked when you save your squad.' : 'The coupon and final amount will be checked when you continue to payment.'}</div>
       </div>}
-      <div style={{ marginBottom: '20px' }}>
+      {deferCheckout && <p style={{ fontSize: 13, color: '#475569' }}>Save your squad first, then choose how to pay in your dashboard. Your place is confirmed only after payment.</p>}
+      {!deferCheckout && <div style={{ marginBottom: '20px' }}>
         <label className="form-label">
           PREFERRED PAYMENT GATEWAY (IF FEE ACTIVE)
         </label>
@@ -161,7 +164,7 @@ export default function Step3Review({
           )}
           {spotPaymentMode && spotPaymentMode !== 'portal' && <option value="cash_on_site">Cash or UPI at the desk</option>}
         </select>
-      </div>
+      </div>}
 
       {modalOpen && <ConsentModal variant="adult_captain" onCancel={() => setModalOpen(false)} onAgree={({ optionalOpportunities }) => { setModalOpen(false); onSubmit({ event_processing: true, college_sharing: true, event_media: true, age_18_declaration: true, career_opportunities: optionalOpportunities, study_abroad_partners: optionalOpportunities }); }} />}
       {/* Step 3 Actions */}
@@ -187,7 +190,7 @@ export default function Step3Review({
             border: 'none',
           }}
         >
-          {loading ? 'Submitting Registration...' : planPrice === undefined ? 'Price unavailable' : `Confirm & Proceed to Payment (₹${planPrice.toLocaleString('en-IN')}) →`}
+          {loading ? 'Submitting Registration...' : planPrice === undefined ? 'Price unavailable' : deferCheckout ? 'Save squad →' : `Confirm & Proceed to Payment (₹${planPrice.toLocaleString('en-IN')}) →`}
         </button>
       </div>
     </div>

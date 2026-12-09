@@ -212,6 +212,7 @@ export default function PaymentWorkspace({ team, apiBase, loadFailed = false, on
     if (!payment || !canRetry || retrying || checkingStatus || savingPlan) return;
     setRetrying(true);
     setMessage(null);
+    let refreshStartedCheckout = false;
     try {
       const token = localStorage.getItem('vayuthon_token');
       if (!token) throw new Error('Your session has expired. Please sign in again.');
@@ -241,6 +242,7 @@ export default function PaymentWorkspace({ team, apiBase, loadFailed = false, on
       const provider = retryData.payment?.provider;
       setShowGatewayPicker(false);
       if (!orderId) throw new Error('The gateway did not return a usable payment order.');
+      refreshStartedCheckout = isDeferredPayment;
       let paymentId: string | undefined;
       let signature: string | undefined;
 
@@ -292,11 +294,13 @@ export default function PaymentWorkspace({ team, apiBase, loadFailed = false, on
         throw new Error(verifyData.error || 'Payment has not been confirmed yet. You can retry safely.');
       }
 
+      refreshStartedCheckout = false;
       setMessage({ type: 'success', text: 'Payment verified. Your squad registration is confirmed.' });
       await onPaymentUpdated?.().catch(() => {});
     } catch (error: any) {
       setMessage({ type: 'error', text: error.message || 'Unable to retry payment.' });
     } finally {
+      if (refreshStartedCheckout) await onPaymentUpdated?.().catch(() => null);
       setRetrying(false);
     }
   };
@@ -308,7 +312,7 @@ export default function PaymentWorkspace({ team, apiBase, loadFailed = false, on
       {payment ? (
         <>
           <div className="dash-detail-grid">
-            <Detail label="Status" value={confirmedByStatusCheck && !isPaid ? 'Registration confirmed' : formatPaymentStatus(payment.status)} />
+            <Detail label="Status" value={confirmedByStatusCheck && !isPaid ? 'Registration confirmed' : isDeferredPayment ? 'Squad Created' : payment.status === 'created' || payment.status === 'processing' ? 'Payment Pending' : formatPaymentStatus(payment.status)} />
             <Detail label="Registration plan" value={getRegistrationPlan(team.registrationPlan ?? undefined)?.name} />
             <Detail label="Amount" value={`₹${payment.amount}`} />
             {isPaid && <Detail label="Payment method" value={payment.method || 'Unavailable'} />}
@@ -325,7 +329,7 @@ export default function PaymentWorkspace({ team, apiBase, loadFailed = false, on
                   : isOnSiteCollection
                   ? 'At the onboarding desk, show this QR so staff can find your squad and record cash or UPI collection.'
                   : isDeferredPayment
-                  ? 'Your squad is registered and payment is pending. Choose a gateway when you are ready to pay; your registration will be confirmed after checkout.'
+                  ? 'Your squad is saved. Checkout hasn’t started yet. Choose a payment method when you’re ready to confirm your registration.'
                   : 'Online payment is still pending. Complete secure gateway checkout before your squad is confirmed or a check-in pass is issued.'}
               </p>
               {canChangePlan && !planRefreshNeeded && onPaymentUpdated && (

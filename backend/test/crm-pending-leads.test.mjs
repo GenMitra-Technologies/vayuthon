@@ -26,12 +26,13 @@ test('CRM excludes registered members and lists unpaid squads only once', () => 
 
 test('CRM only fetches notes for leads on the current page', async () => {
   const notesReads = [];
+  const saved = { id: 'd', status: 'pending_payment', team_name: 'Saved Squad', created_at: '2026-12-03', payments: [] };
   const data = {
     profiles: [
       { id: 'b', role: 'participant', created_at: '2026-12-05' },
       { id: 'a', role: 'captain', created_at: '2026-12-04' },
     ],
-    teams: [{ id: 'c', status: 'pending_payment', created_at: '2026-12-06' }],
+    teams: [{ id: 'c', status: 'pending_payment', created_at: '2026-12-06', payments: [{ status: 'created' }] }, saved],
     participants: [],
   };
   const client = {
@@ -52,17 +53,27 @@ test('CRM only fetches notes for leads on the current page', async () => {
   const service = new PaymentsService({ isLive: true, client, assertCanExecute() {} }, {});
   const firstPage = await service.listHelpdeskLeads('2026', '', 2, 1);
   assert.deepEqual(firstPage.leads.map(lead => [lead.id, lead.notes[0].note]), [['c', 'c'], ['user:b', 'b']]);
-  assert.deepEqual([firstPage.total, firstPage.page, firstPage.totalPages], [3, 1, 2]);
+  assert.deepEqual([firstPage.total, firstPage.page, firstPage.totalPages], [4, 1, 2]);
   assert.deepEqual(notesReads, [['helpdesk_leads', 'team_id', ['c']], ['helpdesk_user_leads', 'user_id', ['b']]]);
 
   notesReads.length = 0;
   const secondPage = await service.listHelpdeskLeads('2026', '', 2, 2);
-  assert.deepEqual(secondPage.leads.map(lead => [lead.id, lead.notes[0].note]), [['user:a', 'a']]);
-  assert.deepEqual(notesReads, [['helpdesk_user_leads', 'user_id', ['a']]]);
+  assert.deepEqual(secondPage.leads.map(lead => [lead.id, lead.notes[0].note]), [['user:a', 'a'], ['d', 'd']]);
+  assert.deepEqual(notesReads, [['helpdesk_leads', 'team_id', ['d']], ['helpdesk_user_leads', 'user_id', ['a']]]);
 
   notesReads.length = 0;
   assert.deepEqual((await service.listHelpdeskLeads('2026', 'no match', 2, 1)).leads, []);
   assert.deepEqual(notesReads, []);
+
+  notesReads.length = 0;
+  const createdPage = await service.listHelpdeskLeads('2026', 'saved', 1, 2, 'squad_created');
+  assert.deepEqual([createdPage.total, createdPage.page, createdPage.totalPages], [1, 1, 1]);
+  assert.deepEqual(createdPage.leads.map(({ id, registration_stage, notes }) => [id, registration_stage, notes[0].note]), [['d', 'squad_created', 'd']]);
+  assert.deepEqual(notesReads, [['helpdesk_leads', 'team_id', ['d']]]);
+  saved.payments.push({ status: 'created' });
+  assert.deepEqual((await service.listHelpdeskLeads('2026', 'saved', 1, 1, 'squad_created')).leads, []);
+  const moved = await service.listHelpdeskLeads('2026', 'saved', 1, 1, 'payment_pending');
+  assert.deepEqual(moved.leads.map(({ id, registration_stage, notes }) => [id, registration_stage, notes[0].note]), [['d', 'payment_pending', 'd']]);
 });
 
 for (const { kind, fn, key } of [
@@ -124,3 +135,22 @@ for (const { kind, fn, key } of [
     assert.deepEqual(row.notes.map(n => n.note).sort(), ['five', 'four', 'one', 'three', 'two']);
   });
 }
+
+test('registration stages distinguish saved squads, current attempts and historic checkouts', () => {
+  const teams = [
+    { id: 'saved', status: 'pending_payment', checkout_started_at: '2026-12-01' },
+    { id: 'retired', status: 'pending_payment', payments: [{ status: 'failed', plan_change_retired_at: '2026-12-09' }] },
+    { id: 'upgrade-only', status: 'pending_payment', payments: [{ status: 'created', upgrade_for_plan: 'team_pass_meals' }] },
+    { id: 'started', status: 'pending_payment', payments: [{ status: 'created' }] },
+    { id: 'retry', status: 'pending_payment', payments: [{ status: 'failed' }] },
+    { id: 'draft', status: 'draft' },
+    { id: 'waitlisted', status: 'waitlisted' },
+    { id: 'paid', status: 'pending_payment', payments: [{ status: 'success' }] },
+  ];
+  const actual = Object.fromEntries(buildPendingCrmLeads([{ id: 'account', role: 'captain' }], teams, [], [], []).map(row => [row.id, row.registration_stage]));
+  assert.deepEqual(actual, {
+    saved: 'squad_created', retired: 'squad_created', 'upgrade-only': 'squad_created',
+    started: 'payment_pending', retry: 'payment_pending', 'user:account': 'squad_pending',
+    draft: 'squad_incomplete', waitlisted: 'waitlisted',
+  });
+});

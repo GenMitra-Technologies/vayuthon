@@ -1,3 +1,4 @@
+import { registrationFollowUpLabels, type RegistrationFollowUpStage } from '../../../../../../shared/registration-follow-up';
 import DashboardLoader from '../../DashboardLoader';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
@@ -7,6 +8,7 @@ interface UnpaidSquad {
   captainName: string;
   captainEmail: string;
   status: string;
+  registrationStage?: RegistrationFollowUpStage;
   registeredAt?: string;
   remindersSentCount: number;
   unsubscribed: boolean;
@@ -28,7 +30,7 @@ export default function AdminRegistrationFollowUp({ apiBase, token, refreshVersi
   const sendInFlight = useRef(false);
   const loadVersion = useRef(0);
   const sending = Boolean(sendingId || sendingAccountId);
-  const [selectedQueue, setSelectedQueue] = useState<'pendingSquad' | 'pendingPayment'>('pendingSquad');
+  const [selectedQueue, setSelectedQueue] = useState<'pendingSquad' | 'squadCreated' | 'pendingPayment'>('pendingSquad');
   const [notice, setNotice] = useState<{ error: boolean; text: string }>();
 
   const load = useCallback(async (signal?: AbortSignal) => {
@@ -102,6 +104,10 @@ export default function AdminRegistrationFollowUp({ apiBase, token, refreshVersi
     }
   };
 
+  const needsCheckout = data?.unpaid.filter(squad => squad.registrationStage === 'squad_created' || squad.registrationStage === 'squad_incomplete') || [];
+  const checkoutStarted = data?.unpaid.filter(squad => squad.registrationStage !== 'squad_created' && squad.registrationStage !== 'squad_incomplete') || [];
+  const visibleSquads = selectedQueue === 'squadCreated' ? needsCheckout : checkoutStarted;
+
   return (
     <div className="dashboard-workspace registration-follow-up">
       <section className="dashboard-panel" aria-label="Registration follow-up queues">
@@ -116,10 +122,15 @@ export default function AdminRegistrationFollowUp({ apiBase, token, refreshVersi
                 <span className="registration-follow-up-summary-copy"><strong>Pending squad</strong><small>Recent accounts without a squad</small></span>
                 <b>{data.counts.pendingSquad}</b>
               </button>
+              <button type="button" className={`registration-follow-up-summary-card is-squad${selectedQueue === 'squadCreated' ? ' is-selected' : ''}`} aria-pressed={selectedQueue === 'squadCreated'} onClick={() => setSelectedQueue('squadCreated')}>
+                <span className="registration-follow-up-summary-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="m8 12 3 3 5-6" /></svg></span>
+                <span className="registration-follow-up-summary-copy"><strong>Squad Created</strong><small>Checkout not started</small></span>
+                <b>{needsCheckout.length}</b>
+              </button>
               <button type="button" className={`registration-follow-up-summary-card is-payment${selectedQueue === 'pendingPayment' ? ' is-selected' : ''}`} aria-pressed={selectedQueue === 'pendingPayment'} onClick={() => setSelectedQueue('pendingPayment')}>
                 <span className="registration-follow-up-summary-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18m-14 5h4" /></svg></span>
-                <span className="registration-follow-up-summary-copy"><strong>Pending payment</strong><small>Active squads awaiting payment</small></span>
-                <b>{data.counts.unpaid}</b>
+                <span className="registration-follow-up-summary-copy"><strong>Payment Pending</strong><small>Checkout started, not paid</small></span>
+                <b>{checkoutStarted.length}</b>
               </button>
             </div>
             {selectedQueue === 'pendingSquad' ? <>
@@ -149,14 +160,14 @@ export default function AdminRegistrationFollowUp({ apiBase, token, refreshVersi
             </div>
             </> : <>
             <div className="registration-follow-up-list-heading">
-              <div><h2>Pending payment</h2><p>Only active squads with incomplete payment appear here.</p></div>
-              <span>{data.unpaid.length} {data.unpaid.length === 1 ? 'squad' : 'squads'}</span>
+              <div><h2>{selectedQueue === 'squadCreated' ? 'Squad Created' : 'Payment Pending'}</h2><p>{selectedQueue === 'squadCreated' ? 'Squads that have not started checkout, including incomplete drafts.' : 'Squads that started checkout but have not paid.'}</p></div>
+              <span>{visibleSquads.length} {visibleSquads.length === 1 ? 'squad' : 'squads'}</span>
             </div>
             <div className="dashboard-list">
-              {data.unpaid.map((squad) => (
+              {visibleSquads.map((squad) => (
                 <article className="dashboard-list-card registration-follow-up-card" key={squad.id}>
                   <div className="dashboard-list-card-copy registration-follow-up-card-copy">
-                    <div className="registration-follow-up-card-title"><strong>{squad.teamName}</strong><span className="registration-follow-up-status">{squad.status.replace(/_/g, ' ')}</span></div>
+                    <div className="registration-follow-up-card-title"><strong>{squad.teamName}</strong><span className="registration-follow-up-status">{registrationFollowUpLabels[squad.registrationStage || 'payment_pending']}</span></div>
                     <div className="registration-follow-up-details">
                       <div><span>Captain</span><strong>{squad.captainName}</strong></div>
                       <div><span>Email</span><a href={`mailto:${squad.captainEmail}`}>{squad.captainEmail}</a></div>
@@ -175,7 +186,7 @@ export default function AdminRegistrationFollowUp({ apiBase, token, refreshVersi
                   </button>
                 </article>
               ))}
-              {data.unpaid.length === 0 && <div className="registration-follow-up-empty"><span aria-hidden="true">✓</span><strong>You’re all caught up</strong><p>No squads need registration follow-up right now.</p></div>}
+              {visibleSquads.length === 0 && <div className="registration-follow-up-empty"><span aria-hidden="true">✓</span><strong>You’re all caught up</strong><p>No squads need registration follow-up right now.</p></div>}
             </div>
             </>}
           </>

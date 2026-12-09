@@ -1,3 +1,4 @@
+import { squadFollowUpStage } from '../services/registration-follow-up-stage.ts';
 import { Hono } from 'hono';
 import { capacityPercentFilled } from '../../../shared/registration-capacity.ts';
 import { DatabaseService } from '../services/supabase.ts';
@@ -22,15 +23,16 @@ adminRegistrationFollowUpRouter.get('/unpaid-registrations', async (c) => {
     db.getAbandonmentFeedbackSummary(editionSlug),
   ]);
 
-  const unpaidItems = unpaid.map((t: any) => ({
+  const unpaidItems = unpaid.filter((team: any) => !(team.payments || []).some((payment: any) => payment.status === 'success' && !payment.upgrade_for_plan)).map((t: any) => ({
     id: t.id,
     teamName: t.team_name,
     captainName: t.captain_name,
     captainEmail: t.captain_email,
     captainPhone: t.captain_phone,
     status: t.status,
+    registrationStage: squadFollowUpStage(t),
     registeredAt: t.created_at,
-    checkoutStartedAt: t.checkout_started_at || t.created_at,
+    checkoutStartedAt: t.checkout_started_at || null,
     remindersSentCount: Number(t.reminders_sent_count || 0),
     lastReminderSentAt: t.last_reminder_sent_at || null,
     unsubscribed: Boolean(t.unsubscribed_from_reminders),

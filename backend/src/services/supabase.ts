@@ -345,6 +345,7 @@ export class DatabaseService {
     isSpotRegistration?: boolean;
     spotPrices?: { teamPass: number; meals: number; surcharge: number };
     isAdminRegistration?: boolean;
+    deferredPublicCheckout?: boolean;
     attribution?: Record<string, unknown>;
   }) {
     return this.registrationService.createTeamAtomic(params);
@@ -467,8 +468,8 @@ export class DatabaseService {
     return this.paymentsService.searchHelpdeskSquads(query, editionSlug, limit);
   }
 
-  async listHelpdeskLeads(editionSlug: string, query = '', limit = 25, page = 1) {
-    return this.paymentsService.listHelpdeskLeads(editionSlug, query, limit, page);
+  async listHelpdeskLeads(...args: Parameters<PaymentsService['listHelpdeskLeads']>) {
+    return this.paymentsService.listHelpdeskLeads(...args);
   }
 
   async updateHelpdeskLead(teamId: string, actorId: string, input: { stage: string; nextFollowUpAt: string | null; note?: string }) {

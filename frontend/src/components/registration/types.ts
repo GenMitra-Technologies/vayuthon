@@ -23,7 +23,7 @@ export interface RegistrationSuccessData {
   provider?: string;
   paymentId?: string;
   orderId?: string;
-  payment?: { fee?: number; originalFee?: number; discount?: number; couponCode?: string; plan?: { id: string; name: string; price: number; mealsIncluded: boolean }; required?: boolean; provider?: string; orderId?: string; amountSubunits?: number; paymentSessionId?: string; currency?: string; checkoutKeyId?: string };
+  payment?: { deferred?: boolean; fee?: number; originalFee?: number; discount?: number; couponCode?: string; plan?: { id: string; name: string; price: number; mealsIncluded: boolean }; required?: boolean; provider?: string; orderId?: string; amountSubunits?: number; paymentSessionId?: string; currency?: string; checkoutKeyId?: string };
   [key: string]: any;
 }
 

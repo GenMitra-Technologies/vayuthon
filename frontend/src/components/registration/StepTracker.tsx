@@ -1,10 +1,11 @@
 interface StepTrackerProps {
   currentStep: 1 | 2 | 3;
+  deferCheckout?: boolean;
   participantsCount: number;
   onGoToStep: (step: 1 | 2 | 3) => void;
 }
 
-export default function StepTracker({ currentStep, participantsCount, onGoToStep }: StepTrackerProps) {
+export default function StepTracker({ currentStep, deferCheckout, participantsCount, onGoToStep }: StepTrackerProps) {
   return (
     <div className="step-tracker">
       {/* Step 1 */}
@@ -92,8 +93,8 @@ export default function StepTracker({ currentStep, participantsCount, onGoToStep
             STEP 3
           </div>
           <div className="step-tracker-name" style={{ fontWeight: currentStep === 3 ? 800 : 600, color: currentStep === 3 ? '#0B0F19' : '#64748B' }}>
-            <span className="step-name-full">Review & Pay</span>
-            <span className="step-name-short">Pay</span>
+            <span className="step-name-full">{deferCheckout ? 'Review & Save' : 'Review & Pay'}</span>
+            <span className="step-name-short">{deferCheckout ? 'Review' : 'Pay'}</span>
           </div>
         </div>
       </button>

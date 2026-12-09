@@ -35,6 +35,7 @@ export default function RegistrationSuccess({
   const paymentRequired = successData?.payment?.required === true;
   const isConfirmed = successData?.status === 'confirmed';
   const paymentPending = paymentRequired && !isConfirmed;
+  const paymentDeferred = successData.payment?.deferred === true;
 
   const [referralInfo, setReferralInfo] = useState<{ referralCode?: string; referralLink?: string } | null>(null);
   const [copied, setCopied] = useState(false);
@@ -85,13 +86,15 @@ export default function RegistrationSuccess({
       </div>
 
       <h3 style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: '24px', fontWeight: 800, marginBottom: '8px', color: '#0B0F19' }}>
-        {isConfirmed ? 'Squad Registered Successfully!' : 'Squad Registration Created'}
+        {isConfirmed ? 'Squad Registered Successfully!' : blockedAtCheckout || !paymentPending ? 'Squad Registration Created' : paymentDeferred ? 'Squad Created' : 'Payment Pending'}
       </h3>
 
       <p style={{ color: '#64748B', fontSize: '14.5px', marginBottom: '24px', lineHeight: 1.6 }}>
         {isConfirmed
           ? `Your squad "${teamName}" has been officially registered for VAYUTHON 2026. Welcome aboard!`
-          : `Registration initialized for "${teamName}". Complete the squad checkout to confirm your spot.`}
+          : paymentDeferred
+            ? `"${teamName}" is saved. You can review the plan and pay in your dashboard when ready.`
+            : `Registration initialized for "${teamName}". Complete the squad checkout to confirm your spot.`}
       </p>
 
       {isConfirmed && successData.payment?.couponCode && Number(successData.payment.discount) > 0 && (
@@ -164,7 +167,18 @@ export default function RegistrationSuccess({
               <div style={{ fontSize: '28px', fontWeight: 800, color: '#0B0F19', fontFamily: "'Space Grotesk', sans-serif", marginBottom: '16px' }}>
                 ₹{successData.payment.fee} <span style={{ fontSize: '13px', fontWeight: 500, color: '#64748B' }}>/ team</span>
               </div>
-              {successData.payment.provider === 'cash_on_site' ? (
+              {paymentDeferred ? (
+                <>
+                  {isInsideDashboard && onSuccess ? (
+                    <button type="button" className="btn-builder-orange" onClick={() => onSuccess(successData)}>
+                      Go to Payment →
+                    </button>
+                  ) : (
+                    <a href="/dashboard/#payment" className="btn-builder-orange">Go to Payment →</a>
+                  )}
+                  <p style={{ fontSize: 12, color: '#64748B', marginTop: 10 }}>No payment was started when you saved.</p>
+                </>
+              ) : successData.payment.provider === 'cash_on_site' ? (
                 <p>Pay by cash or UPI at the registration desk. Staff will confirm your payment.</p>
               ) : (
                 <>

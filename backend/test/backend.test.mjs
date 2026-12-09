@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import app from '../src/index.ts';
-import { DatabaseService } from '../src/services/supabase.ts';
+import { DatabaseService, mockStorage } from '../src/services/supabase.ts';
 import { CashfreeProvider } from '../src/services/providers/cashfree.ts';
 import { RazorpayProvider } from '../src/services/providers/razorpay.ts';
 import {
@@ -779,7 +779,10 @@ test('POST /api/registrations creates team atomically when public checkout is en
   assert.equal(data.payment.feeUnit, 'per_team');
   assert.equal(data.payment.currency, 'INR');
   assert.equal(data.payment.amountSubunits, 49900);
-  assert.equal(data.payment.checkoutKeyId, mockEnv.RAZORPAY_KEY_ID);
+  assert.equal(data.payment.deferred, true);
+  assert.equal(data.payment.orderId, undefined);
+  assert.equal(data.payment.checkoutKeyId, undefined);
+  assert.equal(mockStorage.payments.some(row => row.team_id === data.teamId), false);
 });
 
 test('POST /api/registrations rejects duplicate team name and duplicate participant email across submissions', async () => {
@@ -2487,7 +2490,7 @@ test('Cashfree webhook: delayed PAYMENT_FAILED_WEBHOOK on refunded order reflect
   assert.equal(payStillRefunded.status, 'refunded');
 });
 
-test('Paid registration initialization with Cashfree returns paymentSessionId in sandbox mode', async () => {
+test('Paid registration with Cashfree preference does not create an order until checkout', async () => {
   const paidEnv = mockEnv;
 
   const payload = {
@@ -2531,8 +2534,10 @@ test('Paid registration initialization with Cashfree returns paymentSessionId in
   assert.equal(data.payment.provider, 'cashfree');
   assert.equal(data.payment.fee, 499);
   assert.equal(data.payment.amountSubunits, 49900);
-  assert.ok(data.payment.orderId.startsWith('cf_sim_'));
-  assert.ok(data.payment.paymentSessionId.startsWith('session_sim_'));
+  assert.equal(data.payment.deferred, true);
+  assert.equal(data.payment.orderId, undefined);
+  assert.equal(data.payment.paymentSessionId, undefined);
+  assert.equal(mockStorage.payments.some(row => row.team_id === data.teamId), false);
 
   // Reset config back to safe defaults (CLOSED, 999.00)
   await db.updateConfig('2026', { status: 'REGISTRATION_CLOSED', public_checkout_enabled: false, registration_fee: 499.00 });

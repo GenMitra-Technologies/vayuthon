@@ -158,6 +158,7 @@ export class RegistrationService {
     isSpotRegistration?: boolean;
     spotPrices?: { teamPass: number; meals: number; surcharge: number };
     isAdminRegistration?: boolean;
+    deferredPublicCheckout?: boolean;
     attribution?: Record<string, unknown>;
   }) {
     this.connection.assertCanExecute();
@@ -184,7 +185,8 @@ export class RegistrationService {
     }
 
     if (this.connection.isLive && this.connection.client) {
-      const functionName = params.spotPrices ? 'create_priced_spot_team' : params.isAdminRegistration
+      const functionName = params.deferredPublicCheckout ? 'create_deferred_public_team'
+        : params.spotPrices ? 'create_priced_spot_team' : params.isAdminRegistration
         ? 'create_admin_team_with_participants'
         : params.hardwareDetails?.trim() ? 'create_team_with_hardware' : 'create_team_with_participants';
       const registration = {
@@ -218,7 +220,7 @@ export class RegistrationService {
         p_original_fee: params.originalPrice ?? params.fee,
         p_discount_amount: params.couponDiscount ?? 0,
         p_coupon_reservation_id: params.couponReservationId ?? null,
-        ...(functionName === 'create_team_with_hardware'
+        ...(['create_deferred_public_team', 'create_team_with_hardware'].includes(functionName)
           ? { p_hardware_details: params.hardwareDetails?.trim() || null }
           : {}),
       });
@@ -235,7 +237,7 @@ export class RegistrationService {
       // Older spot/admin RPCs have no wrapper yet, so keep their follow-up
       // update best-effort: a secondary write failure must not tell the caller
       // that an already-created squad failed to register.
-      if (params.hardwareDetails?.trim() && data?.team_id && functionName !== 'create_team_with_hardware') {
+      if (params.hardwareDetails?.trim() && data?.team_id && !['create_deferred_public_team', 'create_team_with_hardware'].includes(functionName)) {
         const { error: detailsError } = await this.connection.client
           .from('teams')
           .update({ hardware_details: params.hardwareDetails.trim() })
@@ -402,6 +404,8 @@ export class RegistrationService {
         ? REGISTRATION_PLANS.team_pass_meals.price + params.spotPrices.surcharge
         : undefined,
       coupon_discount: params.couponDiscount ?? 0,
+      public_checkout_deferred: Boolean(params.deferredPublicCheckout && params.fee > 0),
+      deferred_coupon_reservation_id: params.deferredPublicCheckout && params.fee > 0 ? params.couponReservationId : null,
       amount_paid: 0,
       problem_statement_title: params.problemStatement.trim(),
       solution_medium: params.solutionMedium,
@@ -499,6 +503,7 @@ export class RegistrationService {
       );
       if (!redemption) throw new Error('Coupon reservation does not match this registration.');
       redemption.team_id = teamId;
+      if (params.deferredPublicCheckout && !redemption.reserved_at) redemption.reserved_at = new Date().toISOString();
       redemption.payment_order_id = params.orderId || params.couponReservationId;
       redemption.captain_email = params.captainEmail.toLowerCase().trim();
       if (params.fee <= 0) {
