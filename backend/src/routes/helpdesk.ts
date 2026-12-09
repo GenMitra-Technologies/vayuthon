@@ -1,3 +1,4 @@
+import { crmMobile } from '../../../shared/crm-manual-leads.ts';
 import { describeCrmPayment } from '../services/crm-payment-guidance.ts';
 import { crmContactChannels, crmQueues, crmStatuses, validCrmDate, validCrmTime, type CrmQueue } from '../../../shared/crm-follow-up.ts';
 import { CrmLeadMoved } from '../services/database/payments.ts';
@@ -28,6 +29,38 @@ helpdeskRouter.get('/leads/owners', ...crmStaffOnly, async (c) => {
   }
 });
 
+helpdeskRouter.post('/leads/manual', ...crmStaffOnly, async (c) => {
+  const body = await c.req.json().catch(() => null);
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return c.json({ success: false, error: 'Malformed lead details.' }, 400);
+  const name = typeof body.name === 'string' ? body.name.trim() : '';
+  const mobile = crmMobile(body.mobile);
+  const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
+  const organization = typeof body.organization === 'string' ? body.organization.trim() : '';
+  const collegeId = body.collegeId ?? null;
+  if (!name || name.length > 120) return c.json({ success: false, error: 'Enter a name of at most 120 characters.' }, 400);
+  if (!mobile) return c.json({ success: false, error: 'Enter a valid 10-digit Indian mobile number.' }, 400);
+  if ((body.email != null && typeof body.email !== 'string') || (email && (email.length > 254 || !/^[a-z0-9._+'-]+@[a-z0-9.-]+\.[a-z]{2,}$/.test(email)))) {
+    return c.json({ success: false, error: 'Enter a valid email address or leave it blank.' }, 400);
+  }
+  if ((body.organization != null && typeof body.organization !== 'string') || organization.length > 160) {
+    return c.json({ success: false, error: 'Enter a college or organisation of at most 160 characters.' }, 400);
+  }
+  if (collegeId !== null && (typeof collegeId !== 'string' || !crmUuid.test(collegeId))) {
+    return c.json({ success: false, error: 'Select a valid college or type its name.' }, 400);
+  }
+  try {
+    const db = new DatabaseService(c.env);
+    const college = collegeId ? await db.getCollegeById(collegeId) : null;
+    if (collegeId && college?.status !== 'approved') return c.json({ success: false, error: 'That college is no longer listed. Type its name instead.' }, 400);
+    const lead = await db.createManualCrmLead(c.env.EDITION_SLUG || '2026', c.get('user').id,
+      { name, mobile, email: email || null, organization: college?.name || organization || null, collegeId });
+    return c.json({ success: true, lead }, 201);
+  } catch (error) {
+    if (error instanceof CrmLeadMoved) return c.json({ success: false, error: error.message }, 409);
+    return c.json({ success: false, error: 'Unable to save the manual lead. Please try again.' }, 503);
+  }
+});
+
 helpdeskRouter.get('/leads', ...crmStaffOnly, async (c) => {
   const query = (c.req.query('q') || '').trim();
   const registrationStage = c.req.query('registrationStage') || '';
@@ -37,10 +70,18 @@ helpdeskRouter.get('/leads', ...crmStaffOnly, async (c) => {
   const page = Math.max(1, Math.min(10000, Number.parseInt(c.req.query('page') || '1', 10) || 1));
   const pageSize = Math.max(10, Math.min(100, Number.parseInt(c.req.query('pageSize') || '25', 10) || 25));
   if (query && query.length < 2) return c.json({ success: false, error: 'Enter at least 2 characters to search.' }, 400);
+  const manual = c.req.query('source') === 'manual';
   try {
-    const result = await new DatabaseService(c.env).listHelpdeskLeads(c.env.EDITION_SLUG || '2026', query, pageSize, page, isRegistrationFollowUpStage(registrationStage) ? registrationStage : undefined, queue ? queue as CrmQueue : undefined, c.get('user').id);
-    return c.json({ success: true, ...result, page: result.page, pageSize });
+    const db = new DatabaseService(c.env);
+    const edition = c.env.EDITION_SLUG || '2026';
+    const filter = queue ? queue as CrmQueue : undefined;
+    const actor = c.get('user').id;
+    const result = manual
+      ? await db.listManualCrmLeads(edition, query, Math.min(25, pageSize), page, filter, actor)
+      : await db.listHelpdeskLeads(edition, query, pageSize, page, isRegistrationFollowUpStage(registrationStage) ? registrationStage : undefined, filter, actor);
+    return c.json({ success: true, ...result, page: result.page, pageSize: manual ? Math.min(25, pageSize) : pageSize });
   } catch (error: any) {
+    if (manual) return c.json({ success: false, error: 'Unable to load manual leads. Please try again.' }, 503);
     return c.json({ success: false, error: error.message || 'Unable to load leads.' }, 500);
   }
 });
@@ -78,16 +119,17 @@ helpdeskRouter.put('/leads/:teamId', ...crmStaffOnly, async (c) => {
   try {
     const target = c.req.param('teamId') || '';
     const account = target.startsWith('user:');
-    const id = account ? target.slice(5) : target;
+    const manual = target.startsWith('manual:');
+    const id = account ? target.slice(5) : manual ? target.slice(7) : target;
     if (!crmUuid.test(id)) return c.json({ success: false, error: 'Select a valid lead first.' }, 400);
     const db = new DatabaseService(c.env);
     if (ownerId && !(await db.listCrmOwners()).some(owner => owner.id === ownerId)) {
       return c.json({ success: false, error: 'Select a lead owner with current CRM access.' }, 400);
     }
     const input = { stage, nextFollowUpAt, note, ownerId, followUpTime, channel, expectedUpdatedAt, editionSlug: c.env.EDITION_SLUG || '2026' };
-    const result = account
-      ? await db.updateHelpdeskUserLead(id, c.get('user').id, input)
-      : await db.updateHelpdeskLead(id, c.get('user').id, input);
+    const result = manual ? await db.updateManualCrmLead(id, c.get('user').id, input)
+      : account ? await db.updateHelpdeskUserLead(id, c.get('user').id, input)
+        : await db.updateHelpdeskLead(id, c.get('user').id, input);
     return c.json({ success: true, lead: result });
   } catch (error: any) {
     if (error instanceof CrmLeadMoved) return c.json({ success: false, error: error.message }, 409);

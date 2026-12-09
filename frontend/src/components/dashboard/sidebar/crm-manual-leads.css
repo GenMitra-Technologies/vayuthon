@@ -1,0 +1,5 @@
+/* Manual CRM leads share the existing responsive lead cards and dialog. */
+.crm-lead-source-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 14px; }
+.crm-lead-source-actions [aria-pressed="true"] { border-color: #4f46e5; color: #3730a3; background: #eef2ff; }
+.crm-college-results { display: grid; gap: 6px; padding: 0; margin: 0; list-style: none; max-height: 220px; overflow: auto; }
+.crm-college-results button { width: 100%; justify-content: start; text-align: left; white-space: normal; overflow-wrap: anywhere; }
