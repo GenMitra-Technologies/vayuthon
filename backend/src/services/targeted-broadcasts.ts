@@ -11,14 +11,54 @@ export function broadcastDatabase(env: Record<string, string>) {
   });
 }
 
+type BroadcastEmailJob = { broadcast_id: string; email: string; title: string; message: string; link: string | null; claimed_at: string };
+
 export async function processBroadcastEmails(env: Record<string, string>) {
   const db = broadcastDatabase(env);
   const edition = env.EDITION_SLUG || '2026';
   const { data, error } = await db.rpc('claim_targeted_broadcast_emails', { p_edition: edition });
   if (error) throw Object.assign(new Error(error.message), { code: error.code });
+  const jobs: BroadcastEmailJob[] = data ?? [];
+  if (!jobs.length) return;
+  const update = async (job: typeof jobs[number], status: string) => {
+    const { error } = await db.from('targeted_broadcast_email').update({ status })
+      .eq('broadcast_id', job.broadcast_id).eq('email', job.email)
+      .eq('status', 'sending').eq('claimed_at', job.claimed_at);
+    if (error) console.error('[Broadcasts] Could not record email result', error.code);
+  };
+
+  // Determine which jobs are pending-squad emails, then recheck eligibility at
+  // dispatch. If the read fails no mail has been attempted; restore the claim.
+  const broadcastIds = [...new Set(jobs.map(job => job.broadcast_id))];
+  const { data: broadcasts, error: broadcastsError } = await db.from('targeted_broadcasts')
+    .select('id, audience').in('id', broadcastIds);
+  if (broadcastsError || !broadcasts || broadcasts.length !== broadcastIds.length) {
+    for (const job of jobs) await update(job, 'pending');
+    throw new Error('Could not verify the claimed broadcast batch.');
+  }
+  const pendingSquadIds = new Set(broadcasts.filter(item => item.audience?.kind === 'pending_squad').map(item => item.id));
+  const pendingSquadJobs = jobs.filter(job => pendingSquadIds.has(job.broadcast_id));
+  let eligibleEmails: Set<string> | undefined;
+  if (pendingSquadJobs.length) {
+    const { data: eligible, error: eligibilityError } = await db.rpc('pending_squad_follow_up_recipients', {
+      p_edition: edition, p_ids: null, p_emails: pendingSquadJobs.map(job => job.email),
+    });
+    if (eligibilityError || !Array.isArray(eligible)) {
+      for (const job of pendingSquadJobs) await update(job, 'pending');
+    } else {
+      eligibleEmails = new Set(eligible.map((row: { email: string }) => row.email));
+    }
+  }
+
   const mail = new ReminderService(env);
 
-  for (const job of data ?? []) {
+  for (const job of jobs) {
+    const pendingSquad = pendingSquadIds.has(job.broadcast_id);
+    if (pendingSquad && !eligibleEmails) continue;
+    if (pendingSquad && !eligibleEmails?.has(job.email)) {
+      await update(job, 'skipped');
+      continue;
+    }
     const result = await mail.sendEmail({
       to: job.email,
       subject: job.title,
@@ -26,14 +66,10 @@ export async function processBroadcastEmails(env: Record<string, string>) {
       html: `<p>${escapeEmailHtml(job.message).replace(/\r?\n/g, '<br>')}</p>${
         job.link ? `<p><a href="${escapeEmailHtml(job.link)}">Open link</a></p>` : ''
       }`,
-      templateType: 'targeted_broadcast',
+      templateType: pendingSquad ? 'pending_squad_follow_up' : 'targeted_broadcast',
       metadata: { broadcastId: job.broadcast_id },
     }).catch(() => null);
     const status = !result ? 'unknown' : result.id === 'simulated-id' ? 'simulated' : result.success ? 'accepted' : 'failed';
-    const { error: updateError } = await db.from('targeted_broadcast_email')
-      .update({ status })
-      .eq('broadcast_id', job.broadcast_id).eq('email', job.email)
-      .eq('status', 'sending').eq('claimed_at', job.claimed_at);
-    if (updateError) console.error('[Broadcasts] Could not record email result', updateError.code);
+    await update(job, status);
   }
 }

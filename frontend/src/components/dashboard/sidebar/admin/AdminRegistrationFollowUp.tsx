@@ -1,5 +1,7 @@
 import { registrationFollowUpLabels, type RegistrationFollowUpStage } from '../../../../../../shared/registration-follow-up';
 import DashboardLoader from '../../DashboardLoader';
+import ActionDialog from '../../ActionDialog';
+import './registration-follow-up-email.css';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 interface UnpaidSquad {
@@ -21,6 +23,9 @@ interface FollowUpData {
   feedbackSummary?: { total: number; price: number; teammates: number; dates: number; other: number } | null;
 }
 
+type BulkAudience = { scope: 'all' } | { scope: 'selected'; ids: string[] };
+type BulkPreview = { audience: BulkAudience; requestId: string; count: number; digest: string; subject: string; message: string; link: string };
+
 export default function AdminRegistrationFollowUp({ apiBase, token, refreshVersion = 0 }: { apiBase: string; token: string; refreshVersion?: number }) {
   const [data, setData] = useState<FollowUpData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -29,7 +34,13 @@ export default function AdminRegistrationFollowUp({ apiBase, token, refreshVersi
   const [sendingAccountId, setSendingAccountId] = useState<string | null>(null);
   const sendInFlight = useRef(false);
   const loadVersion = useRef(0);
-  const sending = Boolean(sendingId || sendingAccountId);
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const [selection, setSelection] = useState<string[]>([]);
+  const [bulkPreview, setBulkPreview] = useState<BulkPreview | null>(null);
+  const [bulkError, setBulkError] = useState('');
+  const [bulkPreviewOpen, setBulkPreviewOpen] = useState(false);
+  const [bulkUncertain, setBulkUncertain] = useState(false);
+  const sending = Boolean(sendingId || sendingAccountId || bulkBusy);
   const [selectedQueue, setSelectedQueue] = useState<'pendingSquad' | 'squadCreated' | 'pendingPayment'>('pendingSquad');
   const [notice, setNotice] = useState<{ error: boolean; text: string }>();
 
@@ -47,7 +58,11 @@ export default function AdminRegistrationFollowUp({ apiBase, token, refreshVersi
       if (!response.ok || !result.success || !Array.isArray(result.unpaid) || !Array.isArray(result.pendingSquads) || !result.counts) {
         throw new Error(result.error || 'Unable to load registration follow-up.');
       }
-      if (current()) setData(result);
+      if (current()) {
+        setData(result);
+        const currentIds = new Set<string>(result.pendingSquads.map((account: { id: string }) => account.id));
+        setSelection(previous => previous.filter(id => currentIds.has(id)));
+      }
     } catch (error) {
       if (current()) setLoadError(error instanceof Error ? error.message : 'Unable to load registration follow-up.');
     } finally {
@@ -84,7 +99,7 @@ export default function AdminRegistrationFollowUp({ apiBase, token, refreshVersi
   };
 
   const sendAccountEmail = async (account: FollowUpData['pendingSquads'][number]) => {
-    if (sendInFlight.current || loading || loadError) return;
+    if (sendInFlight.current || loading || loadError || bulkUncertain) return;
     sendInFlight.current = true;
     setSendingAccountId(account.id);
     setNotice(undefined);
@@ -101,6 +116,61 @@ export default function AdminRegistrationFollowUp({ apiBase, token, refreshVersi
     } finally {
       sendInFlight.current = false;
       setSendingAccountId(null);
+    }
+  };
+
+  const bulkEmail = async (audience: BulkAudience, retry?: BulkPreview) => {
+    if (sendInFlight.current || loading || loadError || (bulkUncertain && !retry)) return;
+    sendInFlight.current = true;
+    setBulkBusy(true);
+    setBulkError('');
+    setNotice(undefined);
+    const requestId = retry?.requestId ?? crypto.randomUUID();
+    try {
+      const response = await fetch(`${apiBase}/api/admin/unpaid-registrations/pending-squad/bulk-email`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ requestId, audience, ...(retry && { digest: retry.digest }) }),
+      });
+      const result = await response.json();
+      if (response.status === 409) {
+        setBulkPreview(null);
+        setBulkPreviewOpen(false);
+        setBulkUncertain(false);
+        setNotice({ error: true, text: result.error || 'Eligible recipients changed. Preview them again before sending.' });
+        return;
+      }
+      if (!response.ok || !result.success) throw new Error(result.error || 'Could not complete the email batch.');
+      if (retry) {
+        if (result.queued !== true || !Number.isInteger(result.count)) throw new Error('Could not verify that this email batch was queued. Retry the same confirmation.');
+        setBulkPreview(null);
+        setBulkPreviewOpen(false);
+        setBulkUncertain(false);
+        setSelection([]);
+        setNotice({ error: false, text: `Queued ${result.count} ${result.count === 1 ? 'email' : 'emails'} for delivery. Check Announcements → Recent targeted broadcasts for status.` });
+      } else {
+        if (!Number.isInteger(result.count) || result.count < 0 || typeof result.digest !== 'string' ||
+          typeof result.subject !== 'string' || typeof result.message !== 'string' || typeof result.link !== 'string') throw new Error('Could not verify the email preview.');
+        setBulkPreview({ audience, requestId, count: result.count, digest: result.digest, subject: result.subject, message: result.message, link: result.link });
+        setBulkPreviewOpen(true);
+      }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Could not complete the email batch.';
+      if (retry) {
+        setBulkUncertain(true);
+        setBulkError(`${message} Check the same request before starting another email batch.`);
+      } else setNotice({ error: true, text: message });
+    } finally {
+      sendInFlight.current = false;
+      setBulkBusy(false);
+    }
+  };
+
+  const dismissBulkPreview = () => {
+    setBulkPreviewOpen(false);
+    if (!bulkUncertain) {
+      setBulkPreview(null);
+      setBulkError('');
     }
   };
 
@@ -138,11 +208,33 @@ export default function AdminRegistrationFollowUp({ apiBase, token, refreshVersi
               <div><h2>Pending squad</h2><p>Recent participant accounts not linked to an active squad in this edition.</p></div>
               <span>{data.pendingSquads.length} {data.pendingSquads.length === 1 ? 'account' : 'accounts'}</span>
             </div>
+            {bulkUncertain && !bulkPreviewOpen && <div className="registration-bulk-toolbar">
+              <p role="status">The last email request is unconfirmed. Check that same request before sending again.</p>
+              <div className="registration-bulk-toolbar-actions"><button type="button" className="btn-builder-orange" onClick={() => setBulkPreviewOpen(true)}>Resume email confirmation</button></div>
+            </div>}
+            {data.pendingSquads.length > 0 && !bulkUncertain && <div className="registration-bulk-toolbar" aria-label="Pending squad email actions">
+              <p>{selection.length ? `${selection.length} selected` : 'Select accounts below, or email all eligible accounts in this queue.'}</p>
+              <div className="registration-bulk-toolbar-actions">
+                {!!selection.length && <button type="button" className="btn-builder-white" disabled={sending} onClick={() => setSelection([])}>Clear selection</button>}
+                <button type="button" className="btn-builder-white" disabled={sending || !selection.length} onClick={() => void bulkEmail({ scope: 'selected', ids: selection })}>Email selected</button>
+                <button type="button" className="btn-builder-white" disabled={sending} onClick={() => void bulkEmail({ scope: 'all' })}>Email all eligible</button>
+              </div>
+            </div>}
             <div className="dashboard-list">
               {data.pendingSquads.map((account) => (
                 <article className="dashboard-list-card registration-follow-up-card registration-follow-up-account" key={account.id}>
                   <div className="dashboard-list-card-copy registration-follow-up-card-copy">
-                    <div className="registration-follow-up-card-title"><strong>{account.fullName || 'Participant account'}</strong><span className="registration-follow-up-status is-account">Pending squad</span></div>
+                    <div className="registration-follow-up-card-title">
+                      <label className="registration-bulk-select">
+                        <input type="checkbox" aria-label={`Select ${account.fullName || account.email} for email`} disabled={sending || bulkUncertain} checked={selection.includes(account.id)}
+                          onChange={event => {
+                            const selected = event.currentTarget.checked;
+                            setSelection(previous => selected ? [...previous, account.id] : previous.filter(id => id !== account.id));
+                          }} />
+                        <strong>{account.fullName || 'Participant account'}</strong>
+                      </label>
+                      <span className="registration-follow-up-status is-account">Pending squad</span>
+                    </div>
                     <div className="registration-follow-up-details">
                       <div><span>Email</span><a href={`mailto:${account.email}`}>{account.email}</a></div>
                       <div><span>Mobile</span>{account.phone ? <a href={`tel:${account.phone}`}>{account.phone}</a> : <strong>—</strong>}</div>
@@ -151,7 +243,7 @@ export default function AdminRegistrationFollowUp({ apiBase, token, refreshVersi
                     </div>
                   </div>
                   <div className="registration-follow-up-account-actions">
-                    <button className="btn-builder-white" type="button" disabled={sending} onClick={() => void sendAccountEmail(account)}>{sendingAccountId === account.id ? 'Sending…' : 'Email account'}</button>
+                    <button className="btn-builder-white" type="button" disabled={sending || bulkUncertain} onClick={() => void sendAccountEmail(account)}>{sendingAccountId === account.id ? 'Sending…' : 'Email'}</button>
                     {account.phone && <a className="btn-builder-white" href={`tel:${account.phone}`}>Call</a>}
                   </div>
                 </article>
@@ -192,6 +284,31 @@ export default function AdminRegistrationFollowUp({ apiBase, token, refreshVersi
           </>
         )}
       </section>
+      {bulkPreview && bulkPreviewOpen && (
+        <ActionDialog title="Review registration email" maxWidth="540px" busy={bulkBusy}
+          description={bulkPreview.audience.scope === 'all' ? 'All eligible accounts in Pending squad.' : 'Eligible accounts from your selection.'}
+          onClose={dismissBulkPreview}>
+          <div className="registration-bulk-preview">
+            <p><strong>{bulkPreview.count} {bulkPreview.count === 1 ? 'recipient' : 'recipients'}</strong></p>
+            {bulkPreview.count > 0 ? <>
+              <p>Only verified accounts without an active squad are eligible. Opted-out accounts are excluded, and each recipient gets a separate email.</p>
+              <div className="registration-bulk-message">
+                <p><strong>Subject:</strong> {bulkPreview.subject}</p>
+                <p>{bulkPreview.message}</p>
+                <p>Registration guide: <span>{bulkPreview.link}</span></p>
+              </div>
+            </> : <p>No eligible accounts have a verified email. Nothing will be sent.</p>}
+            {bulkError && <p className="dashboard-alert" role="alert">{bulkError}</p>}
+          </div>
+          <div className="dashboard-form-actions registration-bulk-dialog-actions">
+            <button type="button" className="btn-builder-white" data-dialog-initial-focus disabled={bulkBusy} onClick={dismissBulkPreview}>{bulkUncertain ? 'Close for now' : 'Cancel'}</button>
+            <button type="button" className="btn-builder-orange" disabled={bulkBusy || !bulkPreview.count || loading || Boolean(loadError)}
+              onClick={() => void bulkEmail(bulkPreview.audience, bulkPreview)}>
+              {bulkBusy ? 'Checking…' : bulkUncertain ? 'Retry same request' : `Queue ${bulkPreview.count} ${bulkPreview.count === 1 ? 'email' : 'emails'}`}
+            </button>
+          </div>
+        </ActionDialog>
+      )}
       {!loading && !loadError && data?.feedbackSummary && data.feedbackSummary.total > 0 && (
         <section className="dashboard-panel registration-follow-up-feedback" aria-labelledby="checkout-feedback-title">
           <div className="dashboard-eyebrow">// REGISTRATION INSIGHTS</div>

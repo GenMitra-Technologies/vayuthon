@@ -1,12 +1,13 @@
 import DashboardLoader from '../DashboardLoader';
-import { useEffect, useState, type SubmitEvent } from 'react';
+import { useEffect, useRef, useState, type SubmitEvent } from 'react';
 
 import {
   accommodationAcknowledgments, accommodationArrivalWindows, accommodationCheckInDate, accommodationConsentVersion,
-  accommodationReceipt, accommodationRules, isAccommodationArrivalWindow, outstationOnlyMessage,
+  accommodationReceipt, accommodationRemarkMaxLength, accommodationRules, isAccommodationArrivalWindow, outstationOnlyMessage,
 } from '../../../../../shared/accommodation';
 import ActionDialog from '../ActionDialog';
 import AdminRequestWindow from './admin/AdminRequestWindow';
+import './accommodation-remarks.css';
 
 type Status = 'pending' | 'approved' | 'on_hold';
 interface Member {
@@ -30,6 +31,8 @@ interface AccommodationRequest {
   places: number;
   status: Status;
   details?: StayDetails | null;
+  captain_remark?: string | null;
+  captain_remark_revision?: number;
   contact_phone?: string | null;
   consent?: { participantName: string; acceptedAt: string } | null;
   teams?: { team_name: string; public_id: string };
@@ -63,6 +66,8 @@ function isAccommodationRequest(value: unknown): value is AccommodationRequest {
   return typeof request.team_id === 'string'
     && typeof request.origin === 'string'
     && Number.isSafeInteger(request.places)
+    && (request.captain_remark == null || typeof request.captain_remark === 'string')
+    && (request.captain_remark_revision === undefined || (Number.isSafeInteger(request.captain_remark_revision) && request.captain_remark_revision >= 0))
     && (request.contact_phone == null || typeof request.contact_phone === 'string')
     && (request.consent == null || (typeof request.consent.participantName === 'string'
       && typeof request.consent.acceptedAt === 'string'))
@@ -86,6 +91,14 @@ function isAccommodationRequest(value: unknown): value is AccommodationRequest {
     && (request.status === 'pending' || request.status === 'approved' || request.status === 'on_hold');
 }
 
+class AccommodationApiError extends Error {
+  readonly status: number;
+  constructor(message: string, status: number) {
+    super(message);
+    this.status = status;
+  }
+}
+
 async function accommodationApi<T>(url: string, token: string, options?: RequestInit): Promise<T> {
   const response = await fetch(url, {
     ...options,
@@ -94,7 +107,7 @@ async function accommodationApi<T>(url: string, token: string, options?: Request
   });
   const data = await response.json().catch(() => null);
   if (!response.ok || data?.success !== true) {
-    throw new Error(typeof data?.error === 'string' ? data.error : loadError);
+    throw new AccommodationApiError(typeof data?.error === 'string' ? data.error : loadError, response.status);
   }
   return data;
 }
@@ -274,6 +287,12 @@ export function SquadAccommodation({ apiBase, token }: Props) {
       {state?.request ? (
         <>
           {submitted && <p className="payment-workspace-message is-success" role="status">{accommodationReceipt}</p>}
+          {state.request.captain_remark && (
+            <section className="accommodation-summary-section accommodation-notes accommodation-remark" aria-label="Remark from organizers">
+              <h3 className="dash-panel-title">Remark from organizers</h3>
+              <p>{state.request.captain_remark}</p>
+            </section>
+          )}
           <AccommodationDetails request={state.request} />
           <div className="accommodation-summary-footer">
             <a className="btn-builder-white" href="/accommodation/#stay-rules">View stay rules</a>
@@ -462,6 +481,12 @@ export function SquadAccommodation({ apiBase, token }: Props) {
 export function AdminAccommodation({ apiBase, token }: Props) {
   const [requests, setRequests] = useState<AccommodationRequest[] | null>(null);
   const [busy, setBusy] = useState(false);
+  const [remarkDraft, setRemarkDraft] = useState<{ text: string; revision: number } | null>(null);
+  const [remarkConflict, setRemarkConflict] = useState(false);
+  const [remarkNotice, setRemarkNotice] = useState('');
+  const remarkInput = useRef<HTMLTextAreaElement>(null);
+  const remarkButton = useRef<HTMLButtonElement>(null);
+  const restoreRemarkFocus = useRef(false);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
@@ -478,7 +503,10 @@ export function AdminAccommodation({ apiBase, token }: Props) {
       if (!Array.isArray(data.requests) || !data.requests.every(isAccommodationRequest)) {
         throw new Error(loadError);
       }
-      if (!signal?.aborted) setRequests(data.requests);
+      if (!signal?.aborted) {
+        setRequests(data.requests);
+        return data.requests;
+      }
     } catch (error) {
       if (!signal?.aborted) setError((error as Error).message);
     } finally {
@@ -491,6 +519,55 @@ export function AdminAccommodation({ apiBase, token }: Props) {
     void load(controller.signal);
     return () => controller.abort();
   }, [url, token]);
+
+  const editingRemark = remarkDraft !== null;
+  useEffect(() => {
+    if (editingRemark) remarkInput.current?.focus();
+    else if (restoreRemarkFocus.current) {
+      restoreRemarkFocus.current = false;
+      remarkButton.current?.focus();
+    }
+  }, [editingRemark]);
+
+  async function saveRemark(event: SubmitEvent<HTMLFormElement>, request: AccommodationRequest) {
+    event.preventDefault();
+    if (!remarkDraft || !remarkDraft.text.trim() || busy || remarkConflict) return;
+    const remark = remarkDraft.text.trim();
+    setBusy(true);
+    setError('');
+    setRemarkNotice('');
+    try {
+      const data = await accommodationApi<{ request: AccommodationRequest }>(`${url}/${encodeURIComponent(request.team_id)}/remark`, token, {
+        method: 'PATCH', body: JSON.stringify({ remark, expectedRevision: remarkDraft.revision }),
+      });
+      if (!isAccommodationRequest(data.request) || data.request.team_id !== request.team_id
+        || data.request.captain_remark !== remark || data.request.captain_remark_revision !== remarkDraft.revision + 1) {
+        throw new Error('Could not confirm that the remark was saved. Your draft is still here.');
+      }
+      setRequests((current) => current?.map((row) => row.team_id === request.team_id ? data.request : row) ?? null);
+      restoreRemarkFocus.current = true;
+      setRemarkDraft(null);
+      setRemarkNotice('Remark saved.');
+    } catch (error) {
+      if (error instanceof AccommodationApiError && error.status === 409) setRemarkConflict(true);
+      setError((error as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function reloadRemark(teamId: string) {
+    setBusy(true);
+    try {
+      const status = (await load())?.find((row) => row.team_id === teamId);
+      if (!status) return;
+      setRemarkDraft((current) => current && { ...current, revision: status.captain_remark_revision ?? 0 });
+      setRemarkConflict(false);
+      setRemarkNotice('Latest remark loaded. Check it before saving your draft.');
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function review(request: AccommodationRequest, status: 'approved' | 'on_hold') {
     setBusy(true);
@@ -572,7 +649,9 @@ export function AdminAccommodation({ apiBase, token }: Props) {
                           <td>{request.places}</td>
                           <td><RequestStatus status={request.status} /></td>
                           <td><button type="button" className="btn-builder-white" aria-label={`Review ${request.teams?.team_name || request.team_id}`}
-                            onClick={() => { setError(''); setSelectedId(request.team_id); }}>Review</button></td>
+                            onClick={() => {
+                              setError(''); setRemarkDraft(null); setRemarkConflict(false); setRemarkNotice(''); setSelectedId(request.team_id);
+                            }}>Review</button></td>
                         </tr>
                       );
                     })}
@@ -598,6 +677,37 @@ export function AdminAccommodation({ apiBase, token }: Props) {
           <div className="accommodation-panel">
             <RequestStatus status={selected.status} />
             <AccommodationDetails request={selected} />
+            <section className="accommodation-summary-section accommodation-notes accommodation-remark" aria-labelledby="captain-remark-heading">
+              <h3 id="captain-remark-heading" className="dash-panel-title">Remark to captain</h3>
+              <p id="captain-remark-help" className="dashboard-panel-copy">Only the squad captain who submitted the request can see this in their dashboard.</p>
+              {selected.captain_remark && <p className="accommodation-remark-current">{selected.captain_remark}</p>}
+              {remarkNotice && <p role="status">{remarkNotice}</p>}
+              {remarkDraft ? (
+                <form onSubmit={(event) => void saveRemark(event, selected)} className="accommodation-remark-editor">
+                  <label className="dashboard-field">
+                    {selected.captain_remark ? 'Edit remark text' : 'Enter a remark'}
+                    <textarea className="dashboard-control" ref={remarkInput} rows={4} value={remarkDraft.text}
+                      disabled={busy} maxLength={accommodationRemarkMaxLength} aria-describedby="captain-remark-help"
+                      onChange={(event) => setRemarkDraft({ ...remarkDraft, text: event.target.value })} />
+                  </label>
+                  <div className="dashboard-form-actions">
+                    {remarkConflict && <button type="button" className="btn-builder-white" disabled={busy}
+                      onClick={() => void reloadRemark(selected.team_id)}>Refresh remark</button>}
+                    <button type="button" className="btn-builder-white" disabled={busy} onClick={() => {
+                      restoreRemarkFocus.current = true;
+                      setRemarkDraft(null); setRemarkConflict(false); setError(''); setRemarkNotice('');
+                    }}>Cancel edit</button>
+                    <button type="submit" className="btn-builder-orange"
+                      disabled={busy || remarkConflict || !remarkDraft.text.trim() || remarkDraft.text.trim() === selected.captain_remark}>Save remark</button>
+                  </div>
+                </form>
+              ) : (
+                <button type="button" className="btn-builder-white" ref={remarkButton} disabled={busy} onClick={() => {
+                  setError(''); setRemarkNotice('');
+                  setRemarkDraft({ text: selected.captain_remark ?? '', revision: selected.captain_remark_revision ?? 0 });
+                }}>{selected.captain_remark ? 'Edit remark' : 'Add remark'}</button>
+              )}
+            </section>
             {error && <p role="alert" className="dashboard-alert">{error}</p>}
             <div className="dashboard-form-actions">
               {selected.status !== 'approved' && (

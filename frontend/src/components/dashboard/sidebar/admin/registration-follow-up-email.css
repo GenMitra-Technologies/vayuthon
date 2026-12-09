@@ -1,0 +1,44 @@
+.registration-follow-up .registration-bulk-toolbar {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 12px;
+  border: 1px solid #CBD5E1;
+  border-radius: 8px;
+  background: #F8FAFC;
+}
+.registration-bulk-toolbar p,
+.registration-bulk-preview p { margin: 0; line-height: 1.45; }
+.registration-bulk-toolbar p { color: #475569; font-size: 13px; }
+.registration-bulk-toolbar-actions, .registration-bulk-dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.registration-bulk-toolbar-actions > button, .registration-bulk-dialog-actions > button { min-height: 44px; }
+.registration-bulk-select { display: inline-flex; min-height: 32px; min-width: 0; align-items: center; gap: 8px; cursor: pointer; }
+.registration-bulk-select input { accent-color: #4F46E5; flex: none; width: 18px; height: 18px; }
+.registration-bulk-select strong { min-width: 0; overflow-wrap: anywhere; }
+.registration-follow-up .registration-follow-up-account-actions {
+  display: grid;
+  grid-template-columns: repeat(2, 86px);
+  justify-content: end;
+  align-items: stretch;
+}
+.registration-follow-up .registration-follow-up-account-actions > :is(a, button) {
+  display: inline-flex;
+  min-width: 0;
+  min-height: 44px;
+  justify-content: center;
+  align-items: center;
+  padding-inline: 6px;
+  white-space: nowrap;
+}
+.registration-bulk-preview { display: grid; gap: 10px; overflow-wrap: anywhere; }
+.registration-bulk-message { display: grid; gap: 8px; padding: 12px; background: #F8FAFC; border: 1px solid #CBD5E1; border-radius: 8px; }
+.registration-bulk-message p { white-space: pre-wrap; }
+@media (max-width: 720px) {
+  .registration-follow-up .registration-follow-up-account-actions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

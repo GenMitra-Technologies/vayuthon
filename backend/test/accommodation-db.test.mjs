@@ -102,6 +102,14 @@ test('accommodation SQL enforces payment, roster size, privacy, and one request 
     assert.equal(sql(withConsent(consent)), 'Accommodation test|Captain|t|1');
     assert.equal(sql(withConsent({ ...consent, participantName: 'Retry' })), 'Accommodation test|Captain|t|1');
     rejects('SET ROLE authenticated; SELECT * FROM accommodation_requests;', /permission denied/);
+    rejects(`SET ROLE authenticated; UPDATE accommodation_requests SET captain_remark = 'Unauthorized' WHERE team_id = '${id}';`, /permission denied/);
+    rejects(`SET ROLE anon; SELECT captain_remark FROM accommodation_requests WHERE team_id = '${id}';`, /permission denied/);
+    rejects(`SET ROLE service_role; UPDATE accommodation_requests SET captain_remark = ' ' WHERE team_id = '${id}';`, /violates check constraint/);
+    assert.equal(sql(`SET ROLE service_role; UPDATE accommodation_requests
+      SET captain_remark = 'Enter at the west gate.', captain_remark_revision = 1
+      WHERE team_id = '${id}' AND edition_slug = '2026' AND captain_remark_revision = 0
+      RETURNING status || ':' || captain_remark;`), 'pending:Enter at the west gate.');
+    assert.equal(sql(`SELECT count(*) FROM workflow_email_queue WHERE event_type <> 'accommodation_pending';`), '0');
     rejects(submit('Hyderabad', 1).replace('service_role', 'authenticated'), /permission denied/);
     sql(`UPDATE event_config SET accommodation_requests_close_at = now() WHERE edition_slug = '2026';`);
     assert.equal(sql(`SET ROLE service_role; UPDATE accommodation_requests SET status = 'approved'
