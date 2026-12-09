@@ -17,6 +17,7 @@ for (const view of [
       notes: [{ id: 'prior', note: 'Earlier account follow-up', author_id: opsId, created_at: '2026-12-02T09:00:00.000Z' }],
     };
     let tracking = null;
+    let guidanceReads = 0;
     const queries = [];
     const writes = [];
     await page.addInitScript((user) => {
@@ -31,6 +32,11 @@ for (const view of [
         queries.push(url.searchParams.get('queue'));
         const list = url.searchParams.get('queue') === 'mine' && !tracking ? [] : [{ ...lead, lead: tracking, notes: [...lead.notes, ...(tracking?.notes || [])] }];
         return route.fulfill({ json: { success: true, leads: list, page: 1, total: list.length } });
+      }
+      if (url.pathname === `/api/helpdesk/leads/${squadId}/payment-guidance`) {
+        guidanceReads++;
+        if (guidanceReads === 1) return route.fulfill({ status: 503, json: { success: false } });
+        return route.fulfill({ json: { success: true, guidance: { paymentState: 'checkout_started', planAction: 'cancel_cashfree' } } });
       }
       if (url.pathname === `/api/helpdesk/leads/${squadId}` && route.request().method() === 'PUT') {
         const body = route.request().postDataJSON();
@@ -54,6 +60,12 @@ for (const view of [
     await expect(dialog.getByText('Account created', { exact: true })).toBeVisible();
     await expect(dialog.getByText('Earlier account follow-up')).toBeVisible();
     await expect(dialog.getByRole('link', { name: 'WhatsApp' })).toBeVisible();
+    await expect(dialog.getByText('Payment guidance couldn’t be loaded.', { exact: false })).toBeVisible();
+    await dialog.getByRole('button', { name: 'Retry payment guidance' }).click();
+    await expect(dialog.getByText('Checkout started · payment not confirmed')).toBeVisible();
+    await expect(dialog.getByText('Cancel checkout & change plan')).toBeVisible();
+    await expect(dialog.getByText('Cashfree must confirm', { exact: false })).toBeVisible();
+    await expect(dialog.getByRole('button', { name: 'Cancel checkout & change plan' })).toHaveCount(0);
     expect(writes).toHaveLength(0);
     await dialog.getByLabel('Lead owner').selectOption(opsId);
     await dialog.getByLabel('Follow-up status').selectOption('follow_up');

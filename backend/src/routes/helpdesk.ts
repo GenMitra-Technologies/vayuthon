@@ -1,3 +1,4 @@
+import { describeCrmPayment } from '../services/crm-payment-guidance.ts';
 import { crmContactChannels, crmQueues, crmStatuses, validCrmDate, validCrmTime, type CrmQueue } from '../../../shared/crm-follow-up.ts';
 import { CrmLeadMoved } from '../services/database/payments.ts';
 import { isRegistrationFollowUpStage } from '../../../shared/registration-follow-up.ts';
@@ -41,6 +42,21 @@ helpdeskRouter.get('/leads', ...crmStaffOnly, async (c) => {
     return c.json({ success: true, ...result, page: result.page, pageSize });
   } catch (error: any) {
     return c.json({ success: false, error: error.message || 'Unable to load leads.' }, 500);
+  }
+});
+
+helpdeskRouter.get('/leads/:teamId/payment-guidance', ...crmStaffOnly, async (c) => {
+  const teamId = c.req.param('teamId') || '';
+  if (!crmUuid.test(teamId)) return c.json({ success: false, error: 'Select a valid squad first.' }, 400);
+  try {
+    const editionSlug = c.env.EDITION_SLUG || '2026';
+    const db = new DatabaseService(c.env);
+    const team = await db.getCrmPaymentSnapshot(teamId, editionSlug);
+    if (!team) return c.json({ success: false, error: 'Squad not found in this event edition.' }, 404);
+    const config = team.status === 'pending_payment' ? await db.getEventConfig(editionSlug) : null;
+    return c.json({ success: true, guidance: describeCrmPayment(team, config) });
+  } catch {
+    return c.json({ success: false, error: 'Unable to load payment guidance.' }, 503);
   }
 });
 

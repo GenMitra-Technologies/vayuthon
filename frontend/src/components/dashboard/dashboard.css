@@ -2466,7 +2466,7 @@ body:has(.dashboard-modal[open]) {
 .helpdesk-lead-dialog-head { position: relative; z-index: 2; align-items: center; justify-content: flex-start; flex: 0 0 auto; gap: 10px; min-height: 0; margin: 0 !important; padding: 16px 18px 10px; border-bottom: 1px solid #E2E8F0; background: #fff; }
 .helpdesk-lead-header-badges { display: flex; flex: 0 0 auto; align-items: center; gap: 6px; }
 .helpdesk-pending-badge { display: inline-flex; align-items: center; min-height: 26px; padding: 4px 9px; border-radius: 999px; color: #475569; background: #F1F5F9; font-size: 11px; font-weight: 800; white-space: nowrap; }
-.helpdesk-lead-dialog-body { display: grid; flex: 1 1 auto; gap: 12px; min-width: 0; min-height: 0; padding: 12px 18px 16px; overflow-y: auto; overscroll-behavior: contain; align-content: start; }
+.helpdesk-lead-dialog-body { display: grid; grid-auto-rows: max-content; flex: 1 1 auto; gap: 12px; min-width: 0; min-height: 0; padding: 12px 18px 16px; overflow-y: auto; overscroll-behavior: contain; align-content: start; }
 .helpdesk-lead-dialog-title .dashboard-eyebrow { margin: 0 0 4px; }
 .helpdesk-lead-dialog-title h2 { font: 800 19px/1.2 'Space Grotesk', sans-serif; }
 .helpdesk-lead-dialog-title p:last-child { margin: 3px 0 0; font-size: 12px; }
@@ -2942,3 +2942,6 @@ body:has(.dashboard-modal[open]) {
   .crm-tracking-table .helpdesk-stage-badge { max-width: 100%; white-space: normal; }
   .crm-mobile-label { display: block; font-size: .6875rem; margin-bottom: 3px; }
 }
+
+.crm-payment-guidance > p { margin: .4rem 0; color: #334155; font-size: .8125rem; }
+.crm-payment-guidance > button { margin-top: .35rem; }

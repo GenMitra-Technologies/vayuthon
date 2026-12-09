@@ -505,6 +505,20 @@ export class PaymentsService {
     return { teams, users };
   }
 
+  async getCrmPaymentSnapshot(teamId: string, editionSlug: string) {
+    this.connection.assertCanExecute();
+    const client = this.connection.isLive ? this.connection.client : null;
+    if (client) {
+      const { data, error } = await client.from('teams')
+        .select('status, captain_user_id, captain_email, registration_plan, registration_plan_id, original_price, coupon_discount, amount_paid, checkout_started_at, spot_registration_surcharge, spot_team_pass_price, spot_team_pass_meals_price, payments(order_id, provider, status, plan_change_retired_at, upgrade_for_plan)')
+        .eq('id', teamId).eq('edition_slug', editionSlug).maybeSingle();
+      if (error) throw error;
+      return data;
+    }
+    const team = mockStorage.teams.find(row => row.id === teamId && row.edition_slug === editionSlug);
+    return team ? { ...team, status: String(team.status), payments: mockStorage.payments.filter(row => row.team_id === teamId) } : null;
+  }
+
   async listCrmOwners(): Promise<CrmPerson[]> {
     this.connection.assertCanExecute();
     const client = this.connection.isLive ? this.connection.client : null;
