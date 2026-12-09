@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { AdminRegistrationSummary, AdminSubView } from '../../types';
 import { mediumColors, roleColors } from './admin-record-colors';
+import './admin-mobile-cards.css';
 
 interface OverviewSquad {
   id: string;
@@ -358,11 +359,7 @@ export default function AdminOverview({
         </div>
 
         {/* 2-Column Overview: Recent Squads + Recent Users */}
-        <div style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))',
-          gap: '16px',
-        }}>
+        <div className="admin-overview-recents">
           {/* Recent Squads Summary */}
           <div style={{
             background: '#FFFFFF',
@@ -371,7 +368,7 @@ export default function AdminOverview({
             padding: '16px',
             boxShadow: '3px 3px 0 #0B0F19',
           }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
+            <div className="admin-overview-recent-heading">
               <h3 style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: '15px', fontWeight: 800, margin: 0 }}>
                 Recent Squad Registrations
               </h3>
@@ -402,17 +399,15 @@ export default function AdminOverview({
                   return (
                     <div
                       key={sq.id}
+                      className="admin-overview-recent-row"
                       style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
                         padding: '10px 12px',
                         background: '#F8FAFC',
                         borderRadius: '8px',
                         border: '1px solid #E2E8F0',
                       }}
                     >
-                      <div>
+                      <div className="admin-overview-recent-identity">
                         <div style={{ fontWeight: 700, fontSize: '13px', color: '#0B0F19' }}>
                           {sq.teamName}
                         </div>
@@ -420,7 +415,7 @@ export default function AdminOverview({
                           Captain: {sq.captain?.name} &bull; {sq.participantCount} builders
                         </div>
                       </div>
-                      <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
+                      <div className="admin-overview-recent-badges">
                         <span style={{
                           fontSize: '9.5px',
                           fontWeight: 700,
@@ -430,7 +425,7 @@ export default function AdminOverview({
                           color: mCol.text,
                           textTransform: 'uppercase',
                         }}>
-                          {sq.medium}
+                          {(sq.medium || 'Unknown track').replaceAll('_', ' ')}
                         </span>
                         <span style={{
                           fontSize: '9.5px',
@@ -441,7 +436,7 @@ export default function AdminOverview({
                           color: sq.status === 'confirmed' ? '#059669' : '#D97706',
                           textTransform: 'uppercase',
                         }}>
-                          {sq.status}
+                          {sq.status === 'pending_payment' ? 'Payment pending' : (sq.status || 'Unknown status').replaceAll('_', ' ')}
                         </span>
                       </div>
                     </div>
@@ -460,7 +455,7 @@ export default function AdminOverview({
               padding: '16px',
               boxShadow: '3px 3px 0 #0B0F19',
             }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
+              <div className="admin-overview-recent-heading">
                 <h3 style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: '15px', fontWeight: 800, margin: 0 }}>
                   Recent Platform Users
                 </h3>
@@ -491,21 +486,19 @@ export default function AdminOverview({
                     return (
                       <div
                         key={u.id}
+                        className="admin-overview-recent-row"
                         style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'space-between',
                           padding: '10px 12px',
                           background: '#F8FAFC',
                           borderRadius: '8px',
                           border: '1px solid #E2E8F0',
                         }}
                       >
-                        <div style={{ minWidth: 0, flex: 1, marginRight: '8px' }}>
-                          <div style={{ fontWeight: 700, fontSize: '13px', color: '#0B0F19', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        <div className="admin-overview-recent-identity">
+                          <div style={{ fontWeight: 700, fontSize: '13px', color: '#0B0F19' }}>
                             {u.fullName || 'Anonymous'}
                           </div>
-                          <div style={{ fontSize: '11px', color: '#64748B', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          <div style={{ fontSize: '11px', color: '#64748B' }}>
                             {u.email}
                           </div>
                         </div>
@@ -518,9 +511,8 @@ export default function AdminOverview({
                           color: rCol.text,
                           border: `1px solid ${rCol.border}`,
                           textTransform: 'uppercase',
-                          flexShrink: 0,
                         }}>
-                          {u.role}
+                          {(u.role || 'Unknown role').replaceAll('_', ' ')}
                         </span>
                       </div>
                     );

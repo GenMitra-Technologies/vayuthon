@@ -4,6 +4,15 @@ import DashboardStatus from '../../DashboardStatus';
 import React, { useState, useEffect, useRef } from 'react';
 import AdminCollegeRequests from './AdminCollegeRequests';
 import ModalPortal from '../../ModalPortal';
+import './admin-mobile-cards.css';
+
+function CollegeActionIcon({ type }: { type: 'edit' | 'delete' }) {
+  return <svg aria-hidden="true" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+    {type === 'edit'
+      ? <path d="M13.5 6.5l4 4M4 20l.9-4.3L16.2 4.4a2.4 2.4 0 0 1 3.4 3.4L8.3 19.1z" />
+      : <path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 10v6m4-6v6" />}
+  </svg>;
+}
 
 interface College {
   id: string;
@@ -1134,7 +1143,8 @@ export default function AdminLeaderboardPanel({ apiBase, token, workspace }: Adm
             </div>
           </div>
 
-          <DashboardTable label="College directory" minWidth={700}>
+          <div className="admin-college-directory-table">
+          <DashboardTable label="College directory" minWidth={600}>
             <thead>
               <tr>
                 <th scope="col">COLLEGE NAME</th>
@@ -1153,17 +1163,17 @@ export default function AdminLeaderboardPanel({ apiBase, token, workspace }: Adm
                 </tr>
               ) : (
                 paginatedColleges.map((col) => (
-                  <tr key={col.id}>
-                    <td style={{ fontWeight: 700, color: '#0B0F19' }}>{col.name}</td>
-                    <td style={{ color: '#64748B' }}>{[col.city, col.state].filter(Boolean).join(', ') || '—'}</td>
-                    <td style={{ textAlign: 'center' }}>{col.sizeCategory?.toUpperCase() || '—'}</td>
+                  <tr key={col.id} className="admin-college-directory-record">
+                    <td className="admin-college-directory-name" style={{ fontWeight: 700, color: '#0B0F19' }}>{col.name}</td>
+                    <td className="admin-college-directory-location" style={{ color: '#64748B' }}>{[col.city, col.state].filter(Boolean).join(', ') || '—'}</td>
+                    <td className="admin-college-directory-size" style={{ textAlign: 'center' }}><span className="admin-college-mobile-label">Size: </span>{col.sizeCategory?.toUpperCase() || '—'}</td>
                     <td style={{ textAlign: 'center' }}>
                       <DashboardStatus tone={col.status === 'approved' ? 'success' : col.status === 'pending' ? 'warning' : 'neutral'}>
                         {col.status.replaceAll('_', ' ')}
                       </DashboardStatus>
                     </td>
-                    <td style={{ textAlign: 'right' }}>
-                      <div style={{ display: 'inline-flex', gap: '6px', alignItems: 'center' }}>
+                    <td className="admin-college-directory-actions" style={{ textAlign: 'right' }}>
+                      <div className="admin-college-row-actions">
                         {col.status === 'pending' && (
                           <button
                             type="button"
@@ -1177,27 +1187,20 @@ export default function AdminLeaderboardPanel({ apiBase, token, workspace }: Adm
                         <button
                           type="button"
                           onClick={() => setEditingCollege(col)}
-                          className="btn-builder-white"
-                          style={{ fontSize: '11px', padding: '4px 8px', cursor: 'pointer' }}
+                          className="admin-college-icon-action"
+                          aria-label="Edit institution"
+                          title="Edit institution"
                         >
-                          ✏️ Edit
+                          <CollegeActionIcon type="edit" />
                         </button>
                         <button
                           type="button"
                           onClick={() => handleDeleteCollege(col)}
-                          style={{
-                            fontSize: '11px',
-                            padding: '4px 8px',
-                            borderRadius: '4px',
-                            border: '1px solid #FECACA',
-                            background: '#FEF2F2',
-                            color: '#DC2626',
-                            fontWeight: 700,
-                            cursor: 'pointer',
-                          }}
+                          className="admin-college-icon-action admin-college-icon-danger"
+                          aria-label="Delete institution"
                           title="Delete institution"
                         >
-                          🗑️
+                          <CollegeActionIcon type="delete" />
                         </button>
                       </div>
                     </td>
@@ -1206,6 +1209,7 @@ export default function AdminLeaderboardPanel({ apiBase, token, workspace }: Adm
               )}
             </tbody>
           </DashboardTable>
+          </div>
           {renderPagination(currentCollegePage, totalCollegePages, filteredColleges.length, 'colleges', setCollegePage)}
         </div>
       )}
@@ -1431,27 +1435,20 @@ export default function AdminLeaderboardPanel({ apiBase, token, workspace }: Adm
                           <button
                             type="button"
                             onClick={() => setEditingCollege(col)}
-                            className="btn-builder-white"
-                            style={{ fontSize: '11px', padding: '4px 8px', cursor: 'pointer' }}
+                            className="admin-college-icon-action"
+                            aria-label="Edit institution"
+                            title="Edit institution"
                           >
-                            ✏️ Edit
+                            <CollegeActionIcon type="edit" />
                           </button>
                           <button
                             type="button"
                             onClick={() => handleDeleteCollege(col)}
-                            style={{
-                              fontSize: '11px',
-                              padding: '4px 8px',
-                              borderRadius: '4px',
-                              border: '1px solid #FECACA',
-                              background: '#FEF2F2',
-                              color: '#DC2626',
-                              fontWeight: 700,
-                              cursor: 'pointer',
-                            }}
+                            className="admin-college-icon-action admin-college-icon-danger"
+                            aria-label="Delete institution"
                             title="Delete institution"
                           >
-                            🗑️
+                            <CollegeActionIcon type="delete" />
                           </button>
                         </div>
                       </td>
@@ -2154,7 +2151,7 @@ export default function AdminLeaderboardPanel({ apiBase, token, workspace }: Adm
           ariaLabel={`Edit College: ${editingCollege.name}`}
         >
           {/* Modal Header */}
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '16px 20px', borderBottom: '1px solid #E2E8F0', flexShrink: 0 }}>
+          <div className="admin-college-edit-heading">
             <div>
               <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: '11px', fontWeight: 800, color: '#FF5500', textTransform: 'uppercase' }}>
                 // INSTITUTION PROFILE
@@ -2390,7 +2387,7 @@ export default function AdminLeaderboardPanel({ apiBase, token, workspace }: Adm
             </div>
 
             {/* Sticky Action Footer */}
-            <div style={{ display: 'flex', gap: '10px', justifyContent: 'flex-end', borderTop: '1px solid #E2E8F0', padding: '14px 20px', background: '#F8FAFC', flexShrink: 0 }}>
+            <div className="admin-college-edit-actions">
               <button
                 type="button"
                 onClick={() => setEditingCollege(null)}
@@ -2404,7 +2401,7 @@ export default function AdminLeaderboardPanel({ apiBase, token, workspace }: Adm
                 className="btn-builder-orange"
                 style={{ padding: '8px 20px', fontSize: '13px', fontWeight: 800 }}
               >
-                ✓ Save Institution Details
+                Save changes
               </button>
             </div>
           </form>

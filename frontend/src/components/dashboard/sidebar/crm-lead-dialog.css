@@ -1,0 +1,122 @@
+/* CRM dialogs use one scrollable body, with dashboard-style header and actions. */
+.dashboard-modal:has(.crm-lead-detail),
+.dashboard-modal:has(.crm-intake-dialog) {
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  overflow: hidden;
+}
+
+.dashboard-modal__surface > .crm-lead-detail {
+  min-width: 0;
+  max-height: min(calc(100dvh - 36px), 760px);
+}
+
+.crm-lead-detail .helpdesk-lead-dialog-head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 10px;
+  padding: 14px 18px 12px;
+  background: #fff;
+}
+.crm-lead-detail .crm-lead-detail-context {
+  margin: 3px 0 0;
+  color: #475569;
+  font-size: .8rem;
+}
+.crm-lead-detail .helpdesk-lead-header-badges {
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 6px;
+}
+.crm-lead-detail .helpdesk-lead-header-badges span {
+  min-width: 0;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.crm-lead-detail .helpdesk-dialog-close {
+  grid-column: 3;
+  grid-row: 1;
+  width: 44px;
+  height: 44px;
+}
+.dashboard-modal__surface .helpdesk-lead-dialog-body {
+  scrollbar-color: #94a3b8 transparent;
+  scrollbar-width: thin;
+  overflow-x: hidden;
+}
+.dashboard-modal__surface .helpdesk-lead-dialog-body::-webkit-scrollbar-thumb { background: #94a3b8; }
+.dashboard-modal__surface .helpdesk-lead-dialog-body::-webkit-scrollbar-thumb:hover { background: #64748b; }
+.crm-lead-detail .helpdesk-lead-dialog-body:focus-visible { outline: 2px solid #4338ca; outline-offset: -2px; }
+
+/* The main site gives all <section>s 70px top/bottom padding. Do not inherit
+   that spacing inside CRM dialogs portalled outside the main dashboard. */
+.crm-lead-detail section.helpdesk-lead-section { padding: 0; }
+.crm-lead-detail .helpdesk-lead-section.helpdesk-lead-contact {
+  padding: 0 0 11px;
+}
+.crm-lead-detail .helpdesk-lead-contact .helpdesk-contact-actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(72px, 1fr));
+  gap: 6px;
+  padding: 2px 3px 3px 0;
+}
+.crm-lead-detail .helpdesk-lead-contact .helpdesk-contact-actions a {
+  justify-content: center;
+  min-height: 44px;
+  padding: 5px;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.crm-lead-detail .crm-last-contact { margin-top: 9px; }
+.crm-lead-detail .helpdesk-lead-form .helpdesk-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 10px;
+}
+.crm-lead-detail .helpdesk-lead-form .dashboard-control {
+  max-width: 100%;
+  min-height: 38px;
+}
+.crm-lead-detail .helpdesk-lead-form textarea.dashboard-control { min-height: 64px; }
+.crm-lead-detail-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  flex-shrink: 0;
+  padding: 9px 18px 12px;
+  border-top: 1px solid #e2e8f0;
+  background: #fff;
+}
+.crm-lead-detail-footer p {
+  min-width: 0;
+  margin: 0 auto 0 0;
+  color: #334155;
+  font-size: .8rem;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.crm-lead-detail-footer .btn-builder-orange {
+  justify-content: center;
+  min-height: 44px;
+  flex-shrink: 0;
+}
+@media (max-width: 560px) {
+  .dashboard-modal:has(.crm-lead-detail),
+  .dashboard-modal:has(.crm-intake-dialog) { padding: 10px; }
+  .dashboard-modal__surface > .crm-lead-detail { max-height: calc(100dvh - 24px); }
+  .crm-lead-detail .helpdesk-lead-dialog-head { padding: 10px 12px; }
+  .crm-lead-detail .helpdesk-lead-avatar.large { width: 34px; height: 34px; font-size: 14px; }
+  .crm-lead-detail .helpdesk-lead-dialog-title h2 { font-size: 17px; }
+  .crm-lead-detail .helpdesk-lead-form .helpdesk-actions { grid-template-columns: minmax(0, 1fr); }
+  .crm-lead-detail-footer { padding: 8px 12px 10px; }
+}
+@media (max-width: 360px) {
+  .crm-lead-detail .helpdesk-lead-dialog-head { grid-template-columns: minmax(0, 1fr) auto; }
+  .crm-lead-detail .helpdesk-lead-avatar.large { display: none; }
+  .crm-lead-detail .helpdesk-dialog-close { grid-column: 2; }
+}

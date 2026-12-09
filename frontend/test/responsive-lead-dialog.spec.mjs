@@ -32,21 +32,25 @@ for (const [width, height, entry] of [
   test(`${entry} lead contact and follow-up remain reachable at ${width}×${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     const activeUser = { ...user, role: entry === 'helpdesk' ? 'helpdesk' : 'super_admin' };
+    const fixture = width === 390
+      ? { ...lead, account_type: 'user', user_id: 'fixture-user', team_name: null, participants: [], registration_stage: 'squad_pending' }
+      : lead;
     await page.addInitScript(sessionUser => {
       localStorage.setItem('vayuthon_token', 'test-session');
       localStorage.setItem('vayuthon_user', JSON.stringify(sessionUser));
       sessionStorage.setItem('vayuthon_conduct_pending:test', 'pending');
     }, activeUser);
     const writes = [];
+    const recordId = fixture.account_type === 'user' ? 'user:fixture-user' : fixture.id;
     await page.route('**/*', route => {
       const url = new URL(route.request().url());
       if (url.pathname === '/api/helpdesk/leads') {
-        return route.fulfill({ json: { success: true, leads: [lead], page: 1, total: 1 } });
+        return route.fulfill({ json: { success: true, leads: [fixture], page: 1, total: 1 } });
       }
       if (url.pathname === '/api/helpdesk/leads/pending-squad/payment-guidance') {
         return route.fulfill({ json: { success: true, guidance: { paymentState: 'checkout_started', planAction: 'cancel_cashfree' } } });
       }
-      if (url.pathname === '/api/helpdesk/leads/pending-squad' && route.request().method() === 'PUT') {
+      if (decodeURIComponent(url.pathname) === `/api/helpdesk/leads/${recordId}` && route.request().method() === 'PUT') {
         const { note, stage } = route.request().postDataJSON();
         writes.push(note);
         return route.fulfill({ json: { success: true, lead: { stage, notes: [{ id: 'new-note', created_at: '2026-12-07T00:00:00Z', note }] } } });
@@ -59,7 +63,21 @@ for (const [width, height, entry] of [
     const dialog = page.getByRole('dialog', { name: 'Lead account details' });
     const close = dialog.getByRole('button', { name: 'Close lead details' });
     const email = dialog.getByRole('link', { name: 'Email', exact: true });
-    const body = dialog.locator('.helpdesk-lead-dialog-body');
+    const body = dialog.getByRole('region', { name: 'Lead contact, follow-up and activity' });
+    const save = dialog.getByRole('button', { name: 'Save follow-up' });
+    await expect(dialog.getByRole('heading', { name: lead.captain_name })).toBeFocused();
+    expect(await body.locator('section.helpdesk-lead-section').evaluateAll(elements =>
+      elements.every(el => parseFloat(getComputedStyle(el).paddingTop) < 20)
+    )).toBe(true);
+    const contactHeading = await body.getByRole('heading', { name: 'Contact', exact: true }).boundingBox();
+    expect(contactHeading.y - (await body.boundingBox()).y).toBeLessThan(25);
+    await expect.poll(() => isReachable(save)).toBe(true);
+    expect(await dialog.evaluate(el => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
+    const actions = await body.locator('.helpdesk-lead-contact .helpdesk-contact-actions a').evaluateAll(elements =>
+      elements.map(el => el.getBoundingClientRect().height)
+    );
+    expect(new Set(actions).size).toBe(1);
+
     await expect.poll(() => isReachable(close)).toBe(true);
     const head = await dialog.locator('.helpdesk-lead-dialog-head').boundingBox();
     expect((await body.boundingBox()).y).toBeGreaterThanOrEqual(head.y + head.height - 1);
@@ -68,13 +86,15 @@ for (const [width, height, entry] of [
     expect(await body.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
     const note = dialog.getByRole('textbox', { name: 'Internal note' });
     await note.fill('Saved from a responsive layout test');
-    await dialog.getByRole('button', { name: 'Save follow-up' }).click();
+    await expect.poll(() => isReachable(save)).toBe(true);
+    await save.click();
     await expect(dialog.getByText('Lead details saved.', { exact: true })).toBeVisible();
     await expect(dialog.getByText('Saved from a responsive layout test', { exact: true })).toBeVisible();
     expect(writes).toEqual(['Saved from a responsive layout test']);
     await expect.poll(() => isReachable(close)).toBe(true);
     await close.click();
     await expect(dialog).toHaveCount(0);
+    await expect(page.getByRole('row', { name: /Test Captain/ })).toBeFocused();
   });
 }
 
