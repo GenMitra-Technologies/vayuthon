@@ -1,3 +1,5 @@
+import { crmContactChannels, crmQueues, crmStatuses, validCrmDate, validCrmTime, type CrmQueue } from '../../../shared/crm-follow-up.ts';
+import { CrmLeadMoved } from '../services/database/payments.ts';
 import { isRegistrationFollowUpStage } from '../../../shared/registration-follow-up.ts';
 import { currentRegistrationPayments } from '../services/pending-registration-plan.ts';
 import { Hono } from 'hono';
@@ -10,41 +12,69 @@ import { confirmOnSitePaymentWithEmail, dispatchConfirmationEmailSafe } from './
 
 export const helpdeskRouter = new Hono<{ Bindings: Record<string, string> }>();
 const staffOnly = requireAuth(['helpdesk', 'admin', 'super_admin'], { allowStaffGrants: true });
-const leadStages = ['new', 'contacted', 'interested', 'follow_up', 'converted', 'not_interested'] as const;
+const crmStaffOnly = [staffOnly, async (c: Parameters<typeof staffOnly>[0], next: Parameters<typeof staffOnly>[1]) => {
+  if (c.get('user').impersonation) return c.json({ success: false, error: 'Sign in directly to manage CRM leads.' }, 403);
+  c.header('Cache-Control', 'private, no-store');
+  await next();
+}] as const;
+const crmUuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 
-helpdeskRouter.get('/leads', staffOnly, async (c) => {
+helpdeskRouter.get('/leads/owners', ...crmStaffOnly, async (c) => {
+  try {
+    return c.json({ success: true, viewerId: c.get('user').id, owners: await new DatabaseService(c.env).listCrmOwners() });
+  } catch {
+    return c.json({ success: false, error: 'Unable to load lead owners.' }, 500);
+  }
+});
+
+helpdeskRouter.get('/leads', ...crmStaffOnly, async (c) => {
   const query = (c.req.query('q') || '').trim();
   const registrationStage = c.req.query('registrationStage') || '';
+  const queue = c.req.query('queue') || '';
+  if (queue && !Object.hasOwn(crmQueues, queue)) return c.json({ success: false, error: 'Choose a valid follow-up queue.' }, 400);
   if (registrationStage && !isRegistrationFollowUpStage(registrationStage)) return c.json({ success: false, error: 'Choose a valid registration stage.' }, 400);
   const page = Math.max(1, Math.min(10000, Number.parseInt(c.req.query('page') || '1', 10) || 1));
   const pageSize = Math.max(10, Math.min(100, Number.parseInt(c.req.query('pageSize') || '25', 10) || 25));
   if (query && query.length < 2) return c.json({ success: false, error: 'Enter at least 2 characters to search.' }, 400);
   try {
-    const result = await new DatabaseService(c.env).listHelpdeskLeads(c.env.EDITION_SLUG || '2026', query, pageSize, page, isRegistrationFollowUpStage(registrationStage) ? registrationStage : undefined);
+    const result = await new DatabaseService(c.env).listHelpdeskLeads(c.env.EDITION_SLUG || '2026', query, pageSize, page, isRegistrationFollowUpStage(registrationStage) ? registrationStage : undefined, queue ? queue as CrmQueue : undefined, c.get('user').id);
     return c.json({ success: true, ...result, page: result.page, pageSize });
   } catch (error: any) {
     return c.json({ success: false, error: error.message || 'Unable to load leads.' }, 500);
   }
 });
 
-helpdeskRouter.put('/leads/:teamId', staffOnly, async (c) => {
+helpdeskRouter.put('/leads/:teamId', ...crmStaffOnly, async (c) => {
   let body: any;
   try { body = await c.req.json(); } catch { return c.json({ success: false, error: 'Malformed JSON payload.' }, 400); }
-  const stage = String(body.stage || 'new');
-  const nextFollowUpAt = body.nextFollowUpAt ? String(body.nextFollowUpAt) : null;
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return c.json({ success: false, error: 'Malformed JSON payload.' }, 400);
+  const { ownerId, followUpTime, channel, expectedUpdatedAt } = body;
+  const stage = body.stage ?? 'new';
+  const nextFollowUpAt = body.nextFollowUpAt ?? null;
   const note = typeof body.note === 'string' ? body.note.trim() : '';
-  if (!leadStages.includes(stage as any)) return c.json({ success: false, error: 'Choose a valid lead stage.' }, 400);
-  if (nextFollowUpAt && (!/^\d{4}-\d{2}-\d{2}$/.test(nextFollowUpAt) || Number.isNaN(Date.parse(`${nextFollowUpAt}T00:00:00Z`)))) return c.json({ success: false, error: 'Enter a valid follow-up date.' }, 400);
+  if (typeof stage !== 'string' || !Object.hasOwn(crmStatuses, stage)) return c.json({ success: false, error: 'Choose a valid follow-up status.' }, 400);
+  if (nextFollowUpAt !== null && (typeof nextFollowUpAt !== 'string' || !validCrmDate(nextFollowUpAt))) return c.json({ success: false, error: 'Enter a valid follow-up date.' }, 400);
+  if (followUpTime != null && (typeof followUpTime !== 'string' || !validCrmTime(followUpTime) || !nextFollowUpAt)) return c.json({ success: false, error: 'Enter a valid follow-up date and time (IST).' }, 400);
+  if (channel !== undefined && (typeof channel !== 'string' || !Object.hasOwn(crmContactChannels, channel))) return c.json({ success: false, error: 'Choose a valid contact method.' }, 400);
+  if (ownerId != null && (typeof ownerId !== 'string' || !crmUuid.test(ownerId))) return c.json({ success: false, error: 'Choose a valid lead owner.' }, 400);
+  if (expectedUpdatedAt != null && (typeof expectedUpdatedAt !== 'string' || !Number.isFinite(Date.parse(expectedUpdatedAt)))) return c.json({ success: false, error: 'Reload the lead before saving.' }, 400);
   if (note.length > 2000) return c.json({ success: false, error: 'Notes must be 2,000 characters or fewer.' }, 400);
   try {
-    const teamId = c.req.param('teamId');
-    if (!teamId) return c.json({ success: false, error: 'Select a lead first.' }, 400);
+    const target = c.req.param('teamId') || '';
+    const account = target.startsWith('user:');
+    const id = account ? target.slice(5) : target;
+    if (!crmUuid.test(id)) return c.json({ success: false, error: 'Select a valid lead first.' }, 400);
     const db = new DatabaseService(c.env);
-    const result = teamId.startsWith('user:')
-      ? await db.updateHelpdeskUserLead(teamId.slice(5), c.get('user').id, { stage, nextFollowUpAt, note })
-      : await db.updateHelpdeskLead(teamId, c.get('user').id, { stage, nextFollowUpAt, note });
+    if (ownerId && !(await db.listCrmOwners()).some(owner => owner.id === ownerId)) {
+      return c.json({ success: false, error: 'Select a lead owner with current CRM access.' }, 400);
+    }
+    const input = { stage, nextFollowUpAt, note, ownerId, followUpTime, channel, expectedUpdatedAt, editionSlug: c.env.EDITION_SLUG || '2026' };
+    const result = account
+      ? await db.updateHelpdeskUserLead(id, c.get('user').id, input)
+      : await db.updateHelpdeskLead(id, c.get('user').id, input);
     return c.json({ success: true, lead: result });
   } catch (error: any) {
+    if (error instanceof CrmLeadMoved) return c.json({ success: false, error: error.message }, 409);
     return c.json({ success: false, error: error.message || 'Unable to save lead details.' }, 500);
   }
 });

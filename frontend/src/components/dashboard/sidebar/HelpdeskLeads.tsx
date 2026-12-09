@@ -1,12 +1,30 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { isRegistrationFollowUpStage, registrationFollowUpLabels, type RegistrationFollowUpStage } from '../../../../../shared/registration-follow-up';
+import { crmContactChannels, crmQueues, crmStatuses, matchesCrmQueue, type CrmContactChannel, type CrmQueue } from '../../../../../shared/crm-follow-up';
 import ModalPortal from '../ModalPortal';
 
 type Props = { apiBase: string; token: string | null };
-const stages = [
-  ['new', 'New'], ['contacted', 'Contacted'], ['interested', 'Interested'],
-  ['follow_up', 'Follow up'], ['converted', 'Converted'], ['not_interested', 'Not interested'],
-];
+type CrmOwner = { id: string; name: string };
+const stages = Object.entries(crmStatuses);
+const istDateTime = new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' });
+const istDate = new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium' });
+const formatFollowUp = (date?: string | null, time?: string | null) =>
+  date ? (time ? `${istDateTime.format(new Date(`${date}T${time.slice(0, 5)}:00+05:30`))} IST` : `${istDate.format(new Date(`${date}T00:00:00+05:30`))} IST`) : '—';
+const stageLabel = (value: string) => crmStatuses[value as keyof typeof crmStatuses] || crmStatuses.new;
+const stageAge = (stamp?: string) => {
+  const hours = Math.floor((Date.now() - Date.parse(stamp || '')) / 3_600_000);
+  if (!Number.isFinite(hours) || hours < 0) return '';
+  if (!hours) return 'Less than 1h';
+  if (hours < 24) return `${hours}h in stage`;
+  return `${Math.floor(hours / 24)}d in stage`;
+};
+function registrationEvents(lead: any) {
+  return [
+    { id: 'account-created', kind: 'system', created_at: lead.account_type === 'user' ? lead.created_at : lead.account_created_at, label: 'Account created' },
+    { id: 'squad-created', kind: 'system', created_at: lead.account_type === 'squad' ? lead.created_at : null, label: 'Squad created' },
+    { id: 'checkout-started', kind: 'system', created_at: lead.checkout_at, label: 'Checkout started' },
+  ].filter(item => item.created_at);
+}
 
 function registrationStatus(lead: { registration_stage?: string; account_type?: string; status?: string }) {
   if (lead.registration_stage && isRegistrationFollowUpStage(lead.registration_stage)) {
@@ -20,6 +38,12 @@ export default function HelpdeskLeads({ apiBase, token }: Props) {
   const [query, setQuery] = useState('');
   const [activeQuery, setActiveQuery] = useState('');
   const [registrationStage, setRegistrationStage] = useState<RegistrationFollowUpStage | ''>('');
+  const [queue, setQueue] = useState<CrmQueue | ''>('');
+  const [loadedQueue, setLoadedQueue] = useState<CrmQueue | ''>('');
+  const [owners, setOwners] = useState<CrmOwner[]>([]);
+  const [viewerId, setViewerId] = useState('');
+  const [ownersStatus, setOwnersStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [refreshAfterEditor, setRefreshAfterEditor] = useState(false);
   const [loadedStage, setLoadedStage] = useState<RegistrationFollowUpStage | ''>('');
   const requestId = useRef(0);
   const foregroundRequestId = useRef(0);
@@ -32,15 +56,32 @@ export default function HelpdeskLeads({ apiBase, token }: Props) {
   const [selectedId, setSelectedId] = useState('');
   const [stage, setStage] = useState('new');
   const [followUp, setFollowUp] = useState('');
+  const [followUpTime, setFollowUpTime] = useState('');
+  const [owner, setOwner] = useState('');
+  const [channel, setChannel] = useState<CrmContactChannel | ''>('');
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [savingLead, setSavingLead] = useState(false);
   const saveInFlight = useRef(false);
   const [loadedQuery, setLoadedQuery] = useState<string | null>(null);
-  const [loadFailure, setLoadFailure] = useState<{ query: string; registrationStage: RegistrationFollowUpStage | ''; page: number; message: string } | null>(null);
-  const resultsMatchFilter = loadedQuery === activeQuery && loadedStage === registrationStage;
+  const [loadFailure, setLoadFailure] = useState<{ query: string; registrationStage: RegistrationFollowUpStage | ''; queue: CrmQueue | ''; page: number; message: string } | null>(null);
+  const resultsMatchFilter = loadedQuery === activeQuery && loadedStage === registrationStage && loadedQueue === queue;
   const [saveMessage, setSaveMessage] = useState('');
   const headers = useMemo(() => ({ Authorization: `Bearer ${token || ''}`, 'Content-Type': 'application/json' }), [token]);
+  const loadOwners = useCallback(async (signal?: AbortSignal) => {
+    setOwnersStatus('loading');
+    try {
+      const response = await fetch(`${apiBase}/api/helpdesk/leads/owners`, { headers, signal });
+      const data = await response.json();
+      if (!response.ok || !data.success || !Array.isArray(data.owners)) throw new Error('Could not load lead owners.');
+      if (!signal?.aborted) { setOwners(data.owners); setViewerId(data.viewerId || ''); setOwnersStatus('ready'); }
+    } catch { if (!signal?.aborted) setOwnersStatus('error'); }
+  }, [apiBase, headers]);
+  useEffect(() => {
+    const controller = new AbortController();
+    void loadOwners(controller.signal);
+    return () => controller.abort();
+  }, [loadOwners]);
   const load = useCallback(async (search = '', requestedPage = 1, silent = false) => {
     if (editor.current.open || (silent && (foregroundRequestId.current || backgroundRequestId.current))) return;
     const generation = editor.current.generation;
@@ -52,6 +93,7 @@ export default function HelpdeskLeads({ apiBase, token }: Props) {
       const params = new URLSearchParams({ page: String(requestedPage), pageSize: String(pageSize) });
       if (search) params.set('q', search);
       if (registrationStage) params.set('registrationStage', registrationStage);
+      if (queue) params.set('queue', queue);
       const response = await fetch(`${apiBase}/api/helpdesk/leads?${params}`, { headers });
       const data = await response.json();
       if (!response.ok || !data.success || !Array.isArray(data.leads)) throw new Error(data.error || 'Unable to load leads.');
@@ -59,9 +101,10 @@ export default function HelpdeskLeads({ apiBase, token }: Props) {
       setLeads(data.leads); setPage(Number(data.page) || requestedPage); setTotal(Number(data.total) || 0);
       setLoadedQuery(search);
       setLoadedStage(registrationStage);
-      setLoadFailure(failure => failure?.query === search && failure.registrationStage === registrationStage && failure.page === requestedPage ? null : failure);
+      setLoadedQueue(queue);
+      setLoadFailure(failure => failure?.query === search && failure.registrationStage === registrationStage && failure.queue === queue && failure.page === requestedPage ? null : failure);
     } catch (error: any) {
-      if (isCurrent() && !silent) setLoadFailure({ query: search, registrationStage, page: requestedPage, message: error.message || 'Unable to load leads.' });
+      if (isCurrent() && !silent) setLoadFailure({ query: search, registrationStage, queue, page: requestedPage, message: error.message || 'Unable to load leads.' });
     } finally {
       if (silent && id === backgroundRequestId.current) backgroundRequestId.current = 0;
       if (!silent && id === foregroundRequestId.current) {
@@ -69,7 +112,7 @@ export default function HelpdeskLeads({ apiBase, token }: Props) {
         if (id === requestId.current) setBusy(false);
       }
     }
-  }, [apiBase, headers, registrationStage]);
+  }, [apiBase, headers, registrationStage, queue]);
   useEffect(() => {
     void load(activeQuery, 1);
     return () => { requestId.current++; };
@@ -92,11 +135,18 @@ export default function HelpdeskLeads({ apiBase, token }: Props) {
     if (saveInFlight.current) return;
     editor.current.open = false;
     setSelectedId('');
+    if (refreshAfterEditor) {
+      setRefreshAfterEditor(false);
+      void load(activeQuery, page);
+    }
   };
   const selected = leads.find((lead) => lead.id === selectedId) || null;
   useEffect(() => {
     setStage(selected?.lead?.stage || 'new');
     setFollowUp(selected?.lead?.next_follow_up_at || '');
+    setFollowUpTime(selected?.lead?.follow_up_time?.slice(0, 5) || '');
+    setOwner(selected?.lead?.owner_id || '');
+    setChannel('');
     setNote('');
   }, [selectedId]);
 
@@ -107,11 +157,21 @@ export default function HelpdeskLeads({ apiBase, token }: Props) {
     setSavingLead(true); setSaveMessage('');
     try {
       const recordId = selected.account_type === 'user' ? `user:${selected.user_id}` : selected.id;
-      const response = await fetch(`${apiBase}/api/helpdesk/leads/${encodeURIComponent(recordId)}`, { method: 'PUT', headers, body: JSON.stringify({ stage, nextFollowUpAt: followUp || null, note }) });
+      const response = await fetch(`${apiBase}/api/helpdesk/leads/${encodeURIComponent(recordId)}`, { method: 'PUT', headers, body: JSON.stringify({
+        stage, nextFollowUpAt: followUp || null, followUpTime: followUp && followUpTime ? followUpTime : null,
+        ...(owner !== (selected.lead?.owner_id || '') ? { ownerId: owner || null } : {}),
+        ...(channel ? { channel } : {}), expectedUpdatedAt: selected.lead?.updated_at ?? null, note,
+      }) });
       const data = await response.json();
-      if (!response.ok || !data.success) throw new Error(data.error || 'Unable to save lead details.');
-      setLeads((items) => items.map((item) => item.id === selected.id ? { ...item, lead: data.lead, notes: data.lead.notes || [] } : item));
-      setNote(''); setSaveMessage('Lead details saved.');
+      if (response.status === 409) setRefreshAfterEditor(true);
+      if (!response.ok || !data.success || !data.lead) throw new Error(data.error || 'Unable to save lead details.');
+      const { notes: savedNotes, ...tracking } = data.lead;
+      setLeads(items => items.map(item => item.id === selected.id ? {
+        ...item,
+        lead: tracking,
+        notes: [...new Map([...(item.notes || []), ...(savedNotes || [])].map(entry => [entry.id, entry])).values()],
+      } : item));
+      setNote(''); setChannel(''); setRefreshAfterEditor(true); setSaveMessage('Lead details saved.');
     } catch (error: any) { setSaveMessage(error.message || 'Unable to save lead details.'); }
     finally {
       saveInFlight.current = false;
@@ -120,11 +180,21 @@ export default function HelpdeskLeads({ apiBase, token }: Props) {
   };
   const phone = String(selected?.captain_phone || selected?.participants?.find((person: any) => person.is_captain)?.phone || '').replace(/\D/g, '');
   const waPhone = phone.length === 10 ? `91${phone}` : phone;
-  const stageLabel = (value: string) => stages.find(([key]) => key === value)?.[1] || 'New';
   const visibleLeads = resultsMatchFilter ? leads : [];
-  const currentFailure = loadFailure?.query === activeQuery && loadFailure.registrationStage === registrationStage ? loadFailure : null;
+  const currentFailure = loadFailure?.query === activeQuery && loadFailure.registrationStage === registrationStage && loadFailure.queue === queue ? loadFailure : null;
+  const ownerNames = useMemo(() => new Map(owners.map(item => [item.id, item.name])), [owners]);
+  const ownerName = (id?: string) => id ? selected?.staff_names?.[id] || ownerNames.get(id) || 'Staff member' : 'Unassigned';
+  const timeline = selected ? [...registrationEvents(selected), ...(selected.notes || selected.lead?.notes || [])]
+    .sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || ''))) : [];
+  const eventLabel = (item: any) => {
+    if (item.kind === 'system') return item.label;
+    if (item.kind === 'assignment') return item.owner_id ? `Assigned to ${ownerName(item.owner_id)}` : 'Owner cleared';
+    if (item.kind === 'follow_up') return `Follow-up: ${stageLabel(item.stage)}${item.date ? ` · ${formatFollowUp(item.date, item.time)}` : ''}`;
+    if (item.kind === 'contact') return `${crmContactChannels[item.channel as CrmContactChannel] || 'Contact'} logged · ${stageLabel(item.stage)}`;
+    return 'Internal note';
+  };
   const listMessage = currentFailure?.message || (resultsMatchFilter && !busy && !visibleLeads.length
-    ? (registrationStage ? 'No leads matched your filters.' : activeQuery ? 'No accounts matched your search.' : 'No pending registration leads were found.')
+    ? ((registrationStage || queue) ? 'No leads matched your filters.' : activeQuery ? 'No accounts matched your search.' : 'No pending registration leads were found.')
     : '');
   const openFollowUps = visibleLeads.filter((lead) => lead.lead?.next_follow_up_at).length;
   const totalPages = resultsMatchFilter ? Math.max(1, Math.ceil(total / pageSize)) : 1;
@@ -144,6 +214,12 @@ export default function HelpdeskLeads({ apiBase, token }: Props) {
             {Object.entries(registrationFollowUpLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </select>
         </label>
+        <label className="helpdesk-registration-filter">Follow-up queue
+          <select className="dashboard-control" value={queue} onChange={(event) => setQueue(event.target.value as CrmQueue | '')}>
+            <option value="">All follow-ups</option>
+            {Object.entries(crmQueues).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </select>
+        </label>
         <button className="btn-builder-orange" type="submit" disabled={busy}>{busy ? 'Loading…' : 'Search'}</button>
         {(query || activeQuery) && <button className="btn-builder-white" type="button" disabled={busy} onClick={() => { setQuery(''); setActiveQuery(''); if (!activeQuery) void load('', 1); }}>Clear</button>}
       </form>
@@ -151,7 +227,21 @@ export default function HelpdeskLeads({ apiBase, token }: Props) {
       {listMessage && <p className="helpdesk-message" role="status">{listMessage}</p>}
       {currentFailure && <button className="btn-builder-white" type="button" disabled={busy}
         onClick={() => void load(currentFailure.query, currentFailure.page)}>Retry loading leads</button>}
-      <div className="helpdesk-leads-table-wrap"><table className="helpdesk-leads-table"><thead><tr><th>Name</th><th>Registration stage</th><th>Squad / User</th><th>Lead Stage</th><th>Next Follow-up</th><th><span className="sr-only">Open account</span></th></tr></thead><tbody>{visibleLeads.map((lead) => <tr key={`${lead.account_type}:${lead.account_id}`} onClick={() => openLead(lead.id)} tabIndex={0} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); openLead(lead.id); } }}><td><div className="helpdesk-table-name"><span className="helpdesk-lead-avatar">{String(lead.captain_name || '?').trim().slice(0, 1).toUpperCase()}</span><strong>{lead.captain_name || 'Unnamed lead'}</strong></div></td><td>{registrationStatus(lead)}</td><td><span className={`helpdesk-type-badge ${lead.account_type}`}>{lead.account_type === 'user' ? 'User' : 'Squad'}</span><span className="helpdesk-table-squad">{lead.account_type === 'user' ? (lead.team_name === 'No squad linked' ? 'No squad' : lead.team_name || 'No squad') : (lead.team_name || '—')}</span></td><td><span className={`helpdesk-stage-badge stage-${lead.lead?.stage || 'new'}`}>{stageLabel(lead.lead?.stage || 'new')}</span></td><td>{lead.lead?.next_follow_up_at ? new Date(`${lead.lead.next_follow_up_at}T00:00:00`).toLocaleDateString() : '—'}</td><td><span className="helpdesk-lead-chevron" aria-hidden="true">›</span></td></tr>)}</tbody></table></div>
+      <div className="helpdesk-leads-table-wrap"><table className="helpdesk-leads-table crm-tracking-table"><thead><tr>
+        <th>Name / Squad</th><th>Registration stage</th><th>Follow-up status</th><th>Owner</th><th>Next follow-up</th><th><span className="sr-only">Open account</span></th>
+      </tr></thead><tbody>{visibleLeads.map((lead) => {
+        const age = stageAge(lead.stage_since);
+        const overdue = matchesCrmQueue(lead.lead, 'overdue', viewerId);
+        return <tr key={`${lead.account_type}:${lead.account_id}`} onClick={() => openLead(lead.id)} tabIndex={0}
+          onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); openLead(lead.id); } }}>
+          <td><div className="helpdesk-table-name"><span className="helpdesk-lead-avatar">{String(lead.captain_name || '?').trim().slice(0, 1).toUpperCase()}</span><div><strong>{lead.captain_name || 'Unnamed lead'}</strong><span className="helpdesk-table-squad">{lead.account_type === 'user' ? 'No squad' : lead.team_name || 'Squad'}</span></div></div></td>
+          <td><strong className="crm-mobile-label" aria-hidden="true">Registration</strong>{registrationStatus(lead)}{age && <span className="crm-row-detail">{age}</span>}</td>
+          <td><strong className="crm-mobile-label" aria-hidden="true">Follow-up</strong><span className={`helpdesk-stage-badge stage-${lead.lead?.stage || 'new'}`}>{stageLabel(lead.lead?.stage || 'new')}</span></td>
+          <td><strong className="crm-mobile-label" aria-hidden="true">Owner</strong>{lead.staff_names?.[lead.lead?.owner_id] || ownerName(lead.lead?.owner_id)}</td>
+          <td><strong className="crm-mobile-label" aria-hidden="true">Next follow-up</strong>{formatFollowUp(lead.lead?.next_follow_up_at, lead.lead?.follow_up_time)}{overdue && <span className="crm-row-detail crm-overdue">Overdue</span>}</td>
+          <td className="crm-row-chevron"><span className="helpdesk-lead-chevron" aria-hidden="true">›</span></td>
+        </tr>;
+      })}</tbody></table></div>
       {totalPages > 1 && <nav className="helpdesk-pagination" aria-label="Lead list pages"><span>Page {page} of {totalPages}</span><div><button type="button" className="btn-builder-white" disabled={busy || page <= 1} onClick={() => void load(activeQuery, page - 1)}>Previous</button><button type="button" className="btn-builder-white" disabled={busy || page >= totalPages} onClick={() => void load(activeQuery, page + 1)}>Next</button></div></nav>}
     </section>
     <ModalPortal isOpen={Boolean(selected)} onClose={closeLead} maxWidth="640px" ariaLabel="Lead account details">
@@ -161,14 +251,36 @@ export default function HelpdeskLeads({ apiBase, token }: Props) {
       <section className="helpdesk-lead-section helpdesk-lead-contact"><div className="helpdesk-lead-section-heading"><h3>Contact</h3></div><div className="helpdesk-contact-summary"><div><span>Email</span><strong>{selected.captain_email || '—'}</strong></div><div><span>Phone</span><strong>{selected.captain_phone || selected.participants?.find((person: any) => person.is_captain)?.phone || '—'}</strong></div><div><span>Created</span><strong>{selected.created_at ? new Date(selected.created_at).toLocaleDateString() : '—'}</strong></div></div><div className="helpdesk-contact-actions">{selected.captain_email && <a className="btn-builder-white" href={`mailto:${selected.captain_email}`}>Email</a>}{phone && <a className="btn-builder-white" href={`tel:${phone}`}>Call</a>}{waPhone.length >= 10 && <a className="btn-builder-white" href={`https://wa.me/${waPhone}`} target="_blank" rel="noopener noreferrer">WhatsApp</a>}</div></section>
       {selected.participants?.length > 0 && <div className="helpdesk-lead-section"><h3>Participants</h3><div className="helpdesk-lead-participants">{selected.participants.map((person: any) => <div key={person.id}><strong>{person.name || 'Participant'}</strong><span>{person.is_captain ? 'Captain · ' : ''}{person.email || person.phone || 'No contact on file'}</span></div>)}</div></div>}
       <form onSubmit={save} className="helpdesk-lead-form">
-        <div className="helpdesk-lead-section-heading"><div><h3>Follow-up</h3><p>Track the conversation and set a reminder date.</p></div></div><div className="helpdesk-actions">
-          <label>Stage<select aria-label="Follow-up stage" className="dashboard-control" disabled={savingLead} value={stage} onChange={(event) => setStage(event.target.value)}>{stages.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
-          <label>Next follow-up<input className="dashboard-control" type="date" disabled={savingLead} value={followUp} onChange={(event) => setFollowUp(event.target.value)} /></label>
+        <div className="helpdesk-lead-section-heading"><div><h3>Follow-up</h3><p>Assign the lead and record the next action. This does not change the registration or payment status.</p></div></div><div className="helpdesk-actions">
+          <label>Follow-up status<select aria-label="Follow-up status" className="dashboard-control" disabled={savingLead} value={stage} onChange={(event) => setStage(event.target.value)}>{stages.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+          <label>Lead owner<select className="dashboard-control" disabled={savingLead || ownersStatus !== 'ready'} value={owner} onChange={(event) => setOwner(event.target.value)}>
+            <option value="">Unassigned</option>
+            {owner && !ownerNames.has(owner) && <option value={owner}>{ownerName(owner)} (not assignable)</option>}
+            {owners.map(item => <option key={item.id} value={item.id}>{item.name}{item.id === viewerId ? ' (me)' : ''}</option>)}
+          </select></label>
+          <label>Next follow-up date (IST)<input className="dashboard-control" type="date" disabled={savingLead} value={followUp}
+            onChange={(event) => { const date = event.target.value; setFollowUp(date); if (!date) setFollowUpTime(''); }} /></label>
+          <label>Time (IST, optional)<input className="dashboard-control" type="time" disabled={savingLead || !followUp} value={followUpTime}
+            onChange={(event) => setFollowUpTime(event.target.value)} /></label>
+          <label>Log completed contact<select className="dashboard-control" disabled={savingLead} value={channel} onChange={event => setChannel(event.target.value as CrmContactChannel | '')}>
+            <option value="">No contact to log</option>
+            {Object.entries(crmContactChannels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </select></label>
         </div>
+        {ownersStatus === 'error' && <button type="button" className="btn-builder-white" disabled={savingLead} onClick={() => void loadOwners()}>Retry loading lead owners</button>}
         <label className="helpdesk-note-label">Internal note<textarea className="dashboard-control" disabled={savingLead} value={note} onChange={(event) => setNote(event.target.value)} maxLength={2000} rows={3} placeholder="Add a conversation summary or agreed next step…" /></label>
         <div className="helpdesk-save-row">{saveMessage && <span role="status">{saveMessage}</span>}<button type="submit" className="btn-builder-orange" disabled={savingLead}>{savingLead ? 'Saving…' : 'Save follow-up'}</button></div>
       </form>
-      <div className="helpdesk-lead-section"><div className="helpdesk-lead-section-heading"><div><h3>Notes history</h3><p>Private notes for helpdesk staff.</p></div><span>{(selected.notes || selected.lead?.notes || []).length}</span></div>{(selected.notes || selected.lead?.notes || []).length ? <div className="helpdesk-notes-timeline">{[...(selected.notes || selected.lead.notes)].reverse().map((item: any) => <article key={item.id}><span className="helpdesk-note-dot"/><time>{new Date(item.created_at).toLocaleString()}</time><p>{item.note}</p></article>)}</div> : <p className="helpdesk-notes-empty">No internal notes yet. Add one above to keep the conversation history here.</p>}</div>
+      <div className="helpdesk-lead-section">
+        <div className="helpdesk-lead-section-heading"><div><h3>Activity timeline</h3><p>Registration milestones and private staff activity. Opening a contact link does not log it as completed.</p></div><span>{timeline.length}</span></div>
+        {timeline.length ? <div className="helpdesk-notes-timeline">{timeline.map((item: any, index) => <article key={item.id || `legacy-${index}`}>
+          <span className="helpdesk-note-dot" aria-hidden="true" />
+          <strong>{eventLabel(item)}</strong>
+          <time dateTime={item.created_at}>{item.created_at && Number.isFinite(Date.parse(item.created_at)) ? `${istDateTime.format(new Date(item.created_at))} IST` : 'Time not recorded'}
+            {item.kind !== 'system' && item.author_id ? ` · ${ownerName(item.author_id)}` : ''}</time>
+          {item.note && <p>{item.note}</p>}
+        </article>)}</div> : <p className="helpdesk-notes-empty">No activity recorded yet.</p>}
+      </div>
       </div>
     </section>}
     </ModalPortal>

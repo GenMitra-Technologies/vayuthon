@@ -472,12 +472,14 @@ export class DatabaseService {
     return this.paymentsService.listHelpdeskLeads(...args);
   }
 
-  async updateHelpdeskLead(teamId: string, actorId: string, input: { stage: string; nextFollowUpAt: string | null; note?: string }) {
-    return this.paymentsService.updateHelpdeskLead(teamId, actorId, input);
+  listCrmOwners() { return this.paymentsService.listCrmOwners(); }
+
+  updateHelpdeskLead(...args: Parameters<PaymentsService['updateHelpdeskLead']>) {
+    return this.paymentsService.updateHelpdeskLead(...args);
   }
 
-  async updateHelpdeskUserLead(userId: string, actorId: string, input: { stage: string; nextFollowUpAt: string | null; note?: string }) {
-    return this.paymentsService.updateHelpdeskUserLead(userId, actorId, input);
+  updateHelpdeskUserLead(...args: Parameters<PaymentsService['updateHelpdeskUserLead']>) {
+    return this.paymentsService.updateHelpdeskUserLead(...args);
   }
 
   async confirmCashPayment(orderId: string, confirmedBy: string, method: 'cash' | 'upi' = 'cash', reference?: string) {

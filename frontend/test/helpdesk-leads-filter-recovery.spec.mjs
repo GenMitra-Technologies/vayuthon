@@ -103,7 +103,7 @@ test('registration stage filters follow-ups without changing the contact stage',
   await saved.click();
   const details = page.getByRole('dialog', { name: 'Lead account details' });
   await expect(details.getByText('Squad Created', { exact: true })).toBeVisible();
-  await expect(details.getByRole('combobox', { name: 'Follow-up stage' })).toHaveValue('contacted');
+  await expect(details.getByRole('combobox', { name: 'Follow-up status' })).toHaveValue('contacted');
   await details.getByRole('button', { name: 'Close lead details' }).click();
   await filter.selectOption('payment_pending');
   await expect(started).toBeVisible();

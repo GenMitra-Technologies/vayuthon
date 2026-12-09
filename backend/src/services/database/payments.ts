@@ -1,3 +1,4 @@
+import { istClock, matchesCrmQueue, type CrmQueue, type CrmContactChannel } from '../../../../shared/crm-follow-up.ts';
 import { squadFollowUpStage } from '../registration-follow-up-stage.ts';
 import type { RegistrationFollowUpStage } from '../../../../shared/registration-follow-up.ts';
 import { currentRegistrationPayments } from '../pending-registration-plan.ts';
@@ -37,6 +38,37 @@ function reconcileMockRefundedBalance(teamId: string) {
       ? total + payment.amount_subunits - (payment.refunded_subunits ?? 0)
       : total, 0) / 100;
   }
+}
+
+type CrmLeadInput = {
+  stage: string; nextFollowUpAt: string | null; note?: string;
+  ownerId?: string | null; followUpTime?: string | null; channel?: CrmContactChannel;
+  sourceAccountId?: string; editionSlug?: string; expectedUpdatedAt?: string | null;
+};
+const crmTrackingColumns = 'stage, next_follow_up_at, follow_up_time, owner_id, updated_at';
+const crmStaffRoles = ['helpdesk', 'admin', 'super_admin'];
+type CrmTracking = ReturnType<typeof crmFields> & { updated_at: string; notes?: any[] };
+type CrmPerson = { id: string; name: string };
+
+function crmFields(input: CrmLeadInput, prior: any) {
+  return {
+    stage: input.stage,
+    next_follow_up_at: input.nextFollowUpAt,
+    follow_up_time: input.nextFollowUpAt ? (input.followUpTime === undefined ? prior?.follow_up_time ?? null : input.followUpTime) : null,
+    owner_id: input.ownerId === undefined ? prior?.owner_id ?? null : input.ownerId,
+  };
+}
+function crmEntries(input: CrmLeadInput, prior: any, actorId: string, at: string) {
+  const fields = crmFields(input, prior);
+  const entry = (details: object) => ({ id: crypto.randomUUID(), author_id: actorId, created_at: at, ...details });
+  const notes = [];
+  if ((prior?.owner_id ?? null) !== fields.owner_id) notes.push(entry({ kind: 'assignment', owner_id: fields.owner_id }));
+  if ((prior?.stage ?? 'new') !== fields.stage || (prior?.next_follow_up_at ?? null) !== fields.next_follow_up_at
+    || (prior?.follow_up_time?.slice(0, 5) ?? null) !== (fields.follow_up_time?.slice(0, 5) ?? null)) {
+    notes.push(entry({ kind: 'follow_up', stage: fields.stage, date: fields.next_follow_up_at, time: fields.follow_up_time }));
+  }
+  if (input.channel || input.note?.trim()) notes.push(entry({ ...(input.channel ? { kind: 'contact', channel: input.channel, stage: input.stage } : {}), note: input.note?.trim() || '' }));
+  return notes;
 }
 
 export class PaymentsService {
@@ -393,85 +425,138 @@ export class PaymentsService {
     }));
   }
 
-  async listHelpdeskLeads(editionSlug: string, query = '', limit = 25, page = 1, registrationStage?: RegistrationFollowUpStage) {
+  async listHelpdeskLeads(editionSlug: string, query = '', limit = 25, page = 1, registrationStage?: RegistrationFollowUpStage, queue?: CrmQueue, actorId = '') {
     this.connection.assertCanExecute();
     const clean = query.trim().toLowerCase().slice(0, 80);
     let profiles: any[], teams: any[], participants: any[];
     const client = this.connection.isLive ? this.connection.client : null;
     if (client) {
-      const readAll = async (makeQuery: () => any): Promise<any[]> => {
-        const rows: any[] = [];
-        for (let offset = 0; ; offset += 500) {
-          const { data, error } = await makeQuery().order('id').range(offset, offset + 499);
-          if (error) throw new Error(error.message);
-          rows.push(...(data || []));
-          if (!data || data.length < 500) return rows;
-        }
-      };
       [profiles, teams, participants] = await Promise.all([
-        readAll(() => client.from('profiles').select('id, full_name, email, phone, role, organization, created_at').in('role', ['participant', 'captain'])),
-        readAll(() => client.from('teams').select('id, public_id, edition_slug, team_name, captain_name, captain_email, captain_phone, captain_user_id, status, registration_plan, created_at, payments(status, upgrade_for_plan, plan_change_retired_at)').eq('edition_slug', editionSlug)),
-        readAll(() => client.from('participants').select('id, team_id, name, email, phone, is_captain, user_id').eq('edition_slug', editionSlug)),
+        this.readCrmRows(() => client.from('profiles').select('id, full_name, email, phone, role, organization, created_at').in('role', ['participant', 'captain'])),
+        this.readCrmRows(() => client.from('teams').select('id, public_id, edition_slug, team_name, captain_name, captain_email, captain_phone, captain_user_id, status, registration_plan, created_at, payments(status, upgrade_for_plan, plan_change_retired_at, created_at)').eq('edition_slug', editionSlug)),
+        this.readCrmRows(() => client.from('participants').select('id, team_id, name, email, phone, is_captain, user_id').eq('edition_slug', editionSlug)),
       ]);
     } else {
       profiles = (mockStorage as any).profiles || [];
       teams = (mockStorage.teams as any[]).filter(team => team.edition_slug === editionSlug).map(team => ({ ...team, payments: (mockStorage.payments as any[]).filter(payment => payment.team_id === team.id) }));
       participants = (mockStorage.participants as any[]).filter(member => member.edition_slug === editionSlug);
     }
-    const records = selectPendingCrmLeads(profiles, teams, participants, clean)
+    let records = selectPendingCrmLeads(profiles, teams, participants, clean)
       .filter(row => !registrationStage || row.registration_stage === registrationStage);
+    if (queue) {
+      const meta = await this.readCrmTracking(records, false);
+      const clock = istClock();
+      records = attachCrmLeadNotes(records, meta.teams, meta.users)
+        .filter(row => matchesCrmQueue(row.lead, queue, actorId, clock));
+    }
     const pageSize = Math.max(1, Math.min(limit, 100));
     const total = records.length;
     const totalPages = Math.max(1, Math.ceil(total / pageSize));
     const currentPage = Math.min(Math.max(1, page), totalPages);
     const start = (currentPage - 1) * pageSize;
     const pageRows = records.slice(start, start + pageSize);
-    let teamNotes: any[], userNotes: any[];
+    const { teams: teamNotes, users: userNotes } = await this.readCrmTracking(pageRows, true);
+    const leads = attachCrmLeadNotes(pageRows, teamNotes, userNotes);
+    const staffIds = [...new Set<string>(leads.flatMap(row => [row.lead?.owner_id,
+      ...row.notes.flatMap((entry: any) => [entry.author_id, entry.owner_id])]).filter((id): id is string =>
+      typeof id === 'string' && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id)))];
+    const names = new Map<string, string>();
     if (client) {
-      // Notes do not affect eligibility, ordering, or search. Fetch only for visible leads.
-      const teamIds = pageRows.filter(row => row.account_type === 'squad').map(row => row.account_id);
-      const userIds = pageRows.filter(row => row.account_type === 'user').map(row => row.account_id);
-      const [teamResult, userResult] = await Promise.all([
-        teamIds.length ? client.from('helpdesk_leads').select('team_id, stage, next_follow_up_at, notes, updated_at').in('team_id', teamIds) : { data: [], error: null },
-        userIds.length ? client.from('helpdesk_user_leads').select('user_id, stage, next_follow_up_at, notes, updated_at').in('user_id', userIds) : { data: [], error: null },
-      ]);
-      if (teamResult.error) throw new Error(teamResult.error.message);
-      if (userResult.error && !/schema cache|could not find the table/i.test(userResult.error.message)) throw new Error(userResult.error.message);
-      teamNotes = teamResult.data || [];
-      userNotes = userResult.data || [];
-    } else {
-      teamNotes = (mockStorage as any).helpdeskLeadNotes || [];
-      userNotes = (mockStorage as any).helpdeskUserLeadNotes || [];
+      for (let i = 0; i < staffIds.length; i += 100) {
+        const { data, error } = await client.from('profiles').select('id, full_name').in('id', staffIds.slice(i, i + 100));
+        if (error) throw new Error(error.message);
+        for (const row of data || []) if (row.full_name) names.set(row.id, row.full_name);
+      }
     }
-    return { leads: attachCrmLeadNotes(pageRows, teamNotes, userNotes), total, totalPages, page: currentPage };
+    return { leads: leads.map(row => ({ ...row, staff_names: Object.fromEntries(
+      [row.lead?.owner_id, ...row.notes.flatMap((entry: any) => [entry.author_id, entry.owner_id])]
+        .filter(id => names.has(id)).map(id => [id, names.get(id)]),
+    ) })), total, totalPages, page: currentPage };
   }
 
-  private async saveLiveHelpdeskLead(client: NonNullable<DatabaseConnection['client']>, kind: 'team' | 'user', leadId: string, actorId: string, input: { stage: string; nextFollowUpAt: string | null; note?: string }) {
+  private async readCrmRows(makeQuery: () => any, orderBy = 'id'): Promise<any[]> {
+    const rows: any[] = [];
+    for (let offset = 0; ; offset += 500) {
+      const { data, error } = await makeQuery().order(orderBy).range(offset, offset + 499);
+      if (error) throw new Error(error.message);
+      rows.push(...(data || []));
+      if (!data || data.length < 500) return rows;
+    }
+  }
+
+  private async readCrmTracking(rows: { account_type: string; account_id: string; captain_user_id?: string }[], notes: boolean) {
+    const client = this.connection.isLive ? this.connection.client : null;
+    if (!client) return { teams: (mockStorage as any).helpdeskLeadNotes || [], users: (mockStorage as any).helpdeskUserLeadNotes || [] };
+    const teamIds = rows.filter(row => row.account_type === 'squad').map(row => row.account_id);
+    const userIds = [...new Set(rows.map(row => row.account_type === 'user' ? row.account_id : row.captain_user_id).filter((id): id is string => Boolean(id)))];
+    const read = async (table: string, key: string, ids: string[]) => {
+      const result: any[] = [];
+      // Limit URL size and only fetch note bodies for leads on the visible page.
+      for (let i = 0; i < ids.length; i += 100) {
+        const { data, error } = await client.from(table).select(`${key}, ${crmTrackingColumns}${notes ? ', notes' : ''}`).in(key, ids.slice(i, i + 100));
+        if (error) throw new Error(error.message);
+        result.push(...(data || []));
+      }
+      return result;
+    };
+    const [teams, users] = await Promise.all([
+      read('helpdesk_leads', 'team_id', teamIds), read('helpdesk_user_leads', 'user_id', userIds),
+    ]);
+    return { teams, users };
+  }
+
+  async listCrmOwners(): Promise<CrmPerson[]> {
+    this.connection.assertCanExecute();
+    const client = this.connection.isLive ? this.connection.client : null;
+    let people: any[];
+    if (client) {
+      const [primary, grants] = await Promise.all([
+        this.readCrmRows(() => client.from('profiles').select('id, full_name').in('role', crmStaffRoles)),
+        this.readCrmRows(() => client.from('staff_role_grants').select('profile_id, profiles(id, full_name)').in('role', crmStaffRoles), 'profile_id'),
+      ]);
+      people = [...primary, ...grants.map(grant => grant.profiles).filter(Boolean)];
+    } else {
+      people = mockStorage.profiles.filter(profile => crmStaffRoles.includes(String(profile.role))
+        || [...(mockStorage.staffRoleGrants.get(String(profile.id)) ?? [])].some(role => crmStaffRoles.includes(role)));
+    }
+    return [...new Map<string, CrmPerson>(people.map(row => [row.id, { id: row.id, name: row.full_name || 'CRM staff member' }])).values()]
+      .sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
+  }
+
+  private async saveLiveHelpdeskLead(client: NonNullable<DatabaseConnection['client']>, kind: 'team' | 'user', leadId: string, actorId: string, input: CrmLeadInput) {
     const table = kind === 'team' ? 'helpdesk_leads' : 'helpdesk_user_leads';
     const key = kind === 'team' ? 'team_id' : 'user_id';
-    const columns = `${key}, stage, next_follow_up_at, notes, updated_at`;
-    const text = input.note?.trim();
-    const entry = text ? { id: crypto.randomUUID(), note: text, author_id: actorId, created_at: new Date().toISOString() } : null;
+    const columns = `${key}, ${crmTrackingColumns}, notes`;
     const saveError = (message: string) => new Error(/helpdesk_(?:user_)?leads.*schema cache|could not find the table/i.test(message)
       ? 'Lead tracking is not enabled in the database yet. Apply migration 20261202120000_helpdesk_leads.sql, then retry.'
       : `Unable to save lead details: ${message}`);
 
     for (let attempt = 0; attempt < 4; attempt++) {
-      const { data: existing, error: readError } = await client.from(table).select('notes, updated_at').eq(key, leadId).maybeSingle();
+      const { data: rawExisting, error: readError } = await client.from(table).select(columns).eq(key, leadId).maybeSingle();
       if (readError) throw saveError(readError.message);
+      const existing = rawExisting as unknown as CrmTracking | null;
       const existingNotes = Array.isArray(existing?.notes) ? existing.notes : [];
       // Treat updated_at as a version. Concurrent writers must not reuse it even in the same millisecond.
       const updated_at = new Date(Math.max(Date.now(), existing ? Date.parse(existing.updated_at) + 1 : 0)).toISOString();
-      const fields = { stage: input.stage, next_follow_up_at: input.nextFollowUpAt, updated_by: actorId, updated_at };
+      let prior = existing;
+      if (!prior && input.sourceAccountId) {
+        const { data, error } = await client.from('helpdesk_user_leads').select(crmTrackingColumns).eq('user_id', input.sourceAccountId).maybeSingle();
+        if (error) throw saveError(error.message);
+        prior = data as CrmTracking | null;
+      }
+      if (input.expectedUpdatedAt !== undefined && (prior?.updated_at ?? null) !== input.expectedUpdatedAt) throw new CrmLeadMoved('Another team member updated this lead. Copy any unsaved notes, then reopen it to get the latest details.');
+      const fields = { ...crmFields(input, prior), updated_by: actorId, updated_at };
+      const entries = crmEntries(input, prior, actorId, updated_at);
+      const notes = [...existingNotes, ...entries];
       if (existing) {
         const { data, error } = await client.from(table)
-          .update(entry ? { ...fields, notes: [...existingNotes, entry] } : fields)
+          .update(entries.length ? { ...fields, notes } : fields)
           .eq(key, leadId).eq('updated_at', existing.updated_at).select(columns).maybeSingle();
         if (error) throw saveError(error.message);
         if (data) return data;
       } else {
         const { data, error } = await client.from(table)
-          .insert({ [key]: leadId, ...fields, ...(entry ? { notes: [entry] } : {}) }).select(columns).single();
+          .insert({ [key]: leadId, ...fields, ...(entries.length ? { notes } : {}) }).select(columns).single();
         if (!error) return data;
         if (error.code !== '23505') throw saveError(error.message);
       }
@@ -480,40 +565,69 @@ export class PaymentsService {
     throw new Error('This lead changed while you were saving. Please retry.');
   }
 
-  async updateHelpdeskLead(teamId: string, actorId: string, input: { stage: string; nextFollowUpAt: string | null; note?: string }) {
-    this.connection.assertCanExecute();
+  private saveMockCrmLead(kind: 'team' | 'user', id: string, actorId: string, input: CrmLeadInput) {
     const stamp = new Date().toISOString();
-    const note = input.note?.trim();
-    if (this.connection.isLive && this.connection.client) {
-      return this.saveLiveHelpdeskLead(this.connection.client, 'team', teamId, actorId, input);
-    }
-    const leads = ((mockStorage as any).helpdeskLeadNotes ||= []) as any[];
-    let lead = leads.find((record) => record.team_id === teamId);
-    if (!lead) { lead = { team_id: teamId, notes: [] }; leads.push(lead); }
-    lead.stage = input.stage;
-    lead.next_follow_up_at = input.nextFollowUpAt;
-    lead.updated_by = actorId;
-    lead.updated_at = stamp;
-    if (note) lead.notes.push({ id: crypto.randomUUID(), note, author_id: actorId, created_at: stamp });
+    const storageKey = kind === 'team' ? 'helpdeskLeadNotes' : 'helpdeskUserLeadNotes';
+    const key = kind === 'team' ? 'team_id' : 'user_id';
+    const leads = ((mockStorage as any)[storageKey] ||= []) as any[];
+    let lead = leads.find(record => record[key] === id);
+    const prior = lead ?? (input.sourceAccountId && ((mockStorage as any).helpdeskUserLeadNotes || [])
+      .find((record: any) => record.user_id === input.sourceAccountId));
+    if (input.expectedUpdatedAt !== undefined && (prior?.updated_at ?? null) !== input.expectedUpdatedAt) throw new CrmLeadMoved('Another team member updated this lead. Copy any unsaved notes, then reopen it to get the latest details.');
+    const entries = crmEntries(input, prior, actorId, stamp);
+    if (!lead) { lead = { [key]: id, notes: [] }; leads.push(lead); }
+    Object.assign(lead, crmFields(input, prior), { updated_by: actorId, updated_at: stamp });
+    lead.notes.push(...entries);
     return lead;
   }
 
-  async updateHelpdeskUserLead(userId: string, actorId: string, input: { stage: string; nextFollowUpAt: string | null; note?: string }) {
+  async updateHelpdeskLead(teamId: string, actorId: string, input: CrmLeadInput) {
     this.connection.assertCanExecute();
-    const stamp = new Date().toISOString();
-    const note = input.note?.trim();
-    if (this.connection.isLive && this.connection.client) {
-      const { data: profile, error: profileError } = await this.connection.client.from('profiles').select('id').eq('id', userId).in('role', ['participant', 'captain']).maybeSingle();
-      if (profileError) throw new Error(`Unable to verify user account: ${profileError.message}`);
-      if (!profile) throw new Error('Participant or captain account not found.');
-      return this.saveLiveHelpdeskLead(this.connection.client, 'user', userId, actorId, input);
+    const client = this.connection.isLive ? this.connection.client : null;
+    if (input.editionSlug) {
+      let team: { status?: string; captain_user_id?: string; payments?: any[] } | null;
+      if (client) {
+        const { data, error } = await client.from('teams').select('status, captain_user_id, payments(status, upgrade_for_plan)')
+          .eq('id', teamId).eq('edition_slug', input.editionSlug).maybeSingle();
+        if (error) throw error;
+        team = data;
+      } else {
+        const source = mockStorage.teams.find(row => row.id === teamId && row.edition_slug === input.editionSlug);
+        team = source ? { status: String(source.status), captain_user_id: typeof source.captain_user_id === 'string' ? source.captain_user_id : undefined,
+          payments: mockStorage.payments.filter(row => row.team_id === teamId) } : null;
+      }
+      if (!team || !['draft', 'pending_payment', 'waitlisted'].includes(team.status || '')
+        || (team.payments || []).some((row: any) => row.status === 'success' && !row.upgrade_for_plan)) {
+        throw new CrmLeadMoved();
+      }
+      input = { ...input, sourceAccountId: team.captain_user_id || undefined };
     }
-    const leads = ((mockStorage as any).helpdeskUserLeadNotes ||= []) as any[];
-    let lead = leads.find((record) => record.user_id === userId);
-    if (!lead) { lead = { user_id: userId, notes: [] }; leads.push(lead); }
-    lead.stage = input.stage; lead.next_follow_up_at = input.nextFollowUpAt; lead.updated_by = actorId; lead.updated_at = stamp;
-    if (note) lead.notes.push({ id: crypto.randomUUID(), note, author_id: actorId, created_at: stamp });
-    return lead;
+    return client ? this.saveLiveHelpdeskLead(client, 'team', teamId, actorId, input) : this.saveMockCrmLead('team', teamId, actorId, input);
+  }
+
+  async updateHelpdeskUserLead(userId: string, actorId: string, input: CrmLeadInput) {
+    this.connection.assertCanExecute();
+    const client = this.connection.isLive ? this.connection.client : null;
+    if (client) {
+      const { data: profile, error: profileError } = await client.from('profiles').select('id, email').eq('id', userId).in('role', ['participant', 'captain']).maybeSingle();
+      if (profileError) throw new Error(`Unable to verify user account: ${profileError.message}`);
+      if (!profile) throw new CrmLeadMoved();
+      if (input.editionSlug) {
+        const [captained, membership, byEmail] = await Promise.all([
+          client.from('teams').select('id').eq('edition_slug', input.editionSlug).eq('captain_user_id', userId).limit(1),
+          client.from('participants').select('id').eq('edition_slug', input.editionSlug).eq('user_id', userId).not('team_id', 'is', null).limit(1),
+          profile.email ? client.from('teams').select('id').eq('edition_slug', input.editionSlug).ilike('captain_email', String(profile.email).replace(/[\\%_*]/g, '\\$&')).limit(1) : { data: [], error: null },
+        ]);
+        for (const matched of [captained, membership, byEmail]) {
+          if (matched.error) throw matched.error;
+          if (matched.data?.length) throw new CrmLeadMoved();
+        }
+      }
+      return this.saveLiveHelpdeskLead(client, 'user', userId, actorId, input);
+    }
+    if (input.editionSlug && (mockStorage.teams.some((row: any) => row.edition_slug === input.editionSlug && row.captain_user_id === userId)
+      || mockStorage.participants.some((row: any) => row.edition_slug === input.editionSlug && row.team_id && row.user_id === userId))) throw new CrmLeadMoved();
+    return this.saveMockCrmLead('user', userId, actorId, input);
   }
 
   async confirmCashPayment(orderId: string, confirmedBy: string, method: 'cash' | 'upi' = 'cash', reference?: string) {
@@ -709,21 +823,32 @@ export class PaymentsService {
   }
 }
 
+export class CrmLeadMoved extends Error {
+  constructor(message = 'This registration has moved. Close the lead and refresh the list before saving again.') { super(message); }
+}
+
 export function buildPendingCrmLeads(profiles: any[], teams: any[], participants: any[], teamNotes: any[], userNotes: any[], query = '') {
   return attachCrmLeadNotes(selectPendingCrmLeads(profiles, teams, participants, query), teamNotes, userNotes);
 }
 
-function attachCrmLeadNotes<T extends { account_type: string; account_id: string }>(rows: T[], teamNotes: any[], userNotes: any[]) {
+function attachCrmLeadNotes<T extends { account_type: string; account_id: string; captain_user_id?: string }>(rows: T[], teamNotes: any[], userNotes: any[]) {
   const squadNotes = new Map(teamNotes.map(note => [note.team_id, note]));
   const profileNotes = new Map(userNotes.map(note => [note.user_id, note]));
   return rows.map(row => {
-    const lead = (row.account_type === 'squad' ? squadNotes : profileNotes).get(row.account_id) || null;
-    return { ...row, lead, notes: lead?.notes || [] };
+    const account = profileNotes.get(row.account_type === 'user' ? row.account_id : row.captain_user_id);
+    const squad = row.account_type === 'squad' ? squadNotes.get(row.account_id) : undefined;
+    const lead = squad || account || null;
+    const notes = [...(account?.notes || []), ...(squad?.notes || [])]
+      .sort((a, b) => String(a.created_at || '').localeCompare(String(b.created_at || '')));
+    // History returned once; avoid duplicating note bodies in the response.
+    return { ...row, lead: lead ? { stage: lead.stage, next_follow_up_at: lead.next_follow_up_at,
+      follow_up_time: lead.follow_up_time, owner_id: lead.owner_id, updated_at: lead.updated_at } : null, notes };
   });
 }
 
 function selectPendingCrmLeads(profiles: any[], teams: any[], participants: any[], query: string) {
   const email = (value: unknown) => String(value || '').trim().toLowerCase();
+  const profileById = new Map(profiles.map(profile => [profile.id, profile]));
   const linkedIds = new Set<string>();
   const linkedEmails = new Set<string>();
   const teamIds = new Set(teams.map(team => team.id));
@@ -746,13 +871,21 @@ function selectPendingCrmLeads(profiles: any[], teams: any[], participants: any[
     && matches(team.team_name, team.captain_name, team.captain_email, team.captain_phone,
       ...(membersByTeam.get(team.id) || []).flatMap(member => [member.name, member.email, member.phone])))
     .map(team => {
-      const { payments: _payments, ...record } = team;
-      return { ...record, account_id: team.id, account_type: 'squad', registration_stage: squadFollowUpStage(team), participants: membersByTeam.get(team.id) || [] };
+      const { payments, ...record } = team;
+      const registration_stage = squadFollowUpStage(team);
+      const sortedDates = (items: any[]) => items.map(row => row.created_at).filter(Boolean).sort();
+      const checkout_at = sortedDates((payments || []).filter((row: any) => !row.upgrade_for_plan))[0];
+      const stageSince = registration_stage === 'payment_pending'
+        ? sortedDates(currentRegistrationPayments(payments).filter(row => !row.upgrade_for_plan))[0]
+        : registration_stage === 'waitlisted' ? undefined : team.created_at;
+      return { ...record, account_id: team.id, account_type: 'squad', registration_stage,
+        account_created_at: profileById.get(team.captain_user_id)?.created_at,
+        checkout_at, stage_since: stageSince, participants: membersByTeam.get(team.id) || [] };
     });
   const users = profiles.filter(profile => ['participant', 'captain'].includes(profile.role)
     && !linkedIds.has(profile.id) && !linkedEmails.has(email(profile.email))
     && matches(profile.full_name, profile.email, profile.phone, profile.organization))
-    .map(profile => ({ id: `user:${profile.id}`, account_id: profile.id, account_type: 'user', user_id: profile.id, captain_name: profile.full_name, captain_email: profile.email, captain_phone: profile.phone, organization: profile.organization, user_role: profile.role, created_at: profile.created_at, status: 'user_account', registration_stage: 'squad_pending' as const, team_name: 'No squad linked', participants: [] }));
+    .map(profile => ({ id: `user:${profile.id}`, account_id: profile.id, account_type: 'user', user_id: profile.id, captain_name: profile.full_name, captain_email: profile.email, captain_phone: profile.phone, organization: profile.organization, user_role: profile.role, created_at: profile.created_at, stage_since: profile.created_at, status: 'user_account', registration_stage: 'squad_pending' as const, team_name: 'No squad linked', participants: [] }));
   return [...users, ...squads].sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')) || String(a.id).localeCompare(String(b.id)));
 }
 
