@@ -94,7 +94,7 @@ test.describe('touch navigation on a phone', () => {
       return url.origin === origin ? route.continue() : route.abort();
     });
     await page.goto(`${origin}/dashboard/#admin/leads`);
-    await expect(page.getByRole('heading', { name: 'Squad pending & payment pending' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Manage leads', exact: true })).toBeVisible();
     const nav = page.locator('.dash-nav-list');
     await nav.scrollIntoViewIfNeeded();
     const box = await nav.boundingBox();
