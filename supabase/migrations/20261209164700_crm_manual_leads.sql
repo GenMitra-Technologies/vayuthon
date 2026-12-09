@@ -20,5 +20,5 @@ CREATE TABLE public.crm_manual_leads (
 );
 CREATE INDEX crm_manual_leads_edition_created_idx ON public.crm_manual_leads (edition_slug, created_at DESC, id);
 ALTER TABLE public.crm_manual_leads ENABLE ROW LEVEL SECURITY;
-REVOKE ALL ON TABLE public.crm_manual_leads FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON TABLE public.crm_manual_leads FROM PUBLIC, anon, authenticated, service_role;
 GRANT SELECT, INSERT, UPDATE ON TABLE public.crm_manual_leads TO service_role;

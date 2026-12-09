@@ -13,7 +13,8 @@ test('manual CRM migration is service-only and cannot reserve a signup identity'
     run(`CREATE SCHEMA auth;
       CREATE TABLE auth.users (id uuid PRIMARY KEY, email text UNIQUE, phone text UNIQUE);
       CREATE TABLE public.profiles (id uuid PRIMARY KEY);
-      CREATE TABLE public.colleges (id uuid PRIMARY KEY);`);
+      CREATE TABLE public.colleges (id uuid PRIMARY KEY);
+      ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON TABLES TO anon, authenticated, service_role;`);
     run(readFileSync(new URL('../../supabase/migrations/20261209164700_crm_manual_leads.sql',import.meta.url),'utf8'));
     assert.equal(run("SELECT relrowsecurity FROM pg_class WHERE oid='public.crm_manual_leads'::regclass"),'t');
     for (const role of ['anon','authenticated']) {
