@@ -118,6 +118,7 @@ export default function DashboardSidebar({
   const roleStyles: Record<string, { bg: string; text: string; border: string }> = {
     super_admin: { bg: '#FEE2E2', text: '#991B1B', border: '#F87171' },
     admin: { bg: '#FEE2E2', text: '#DC2626', border: '#FCA5A5' },
+    reviewer: { bg: '#EEF2FF', text: '#4F46E5', border: '#C7D2FE' },
     judge: { bg: '#EEF2FF', text: '#4F46E5', border: '#C7D2FE' },
     mentor: { bg: '#FEF3C7', text: '#D97706', border: '#FDE68A' },
     captain: { bg: '#FFF1EB', text: '#FF5500', border: '#FFD9CC' },
@@ -376,6 +377,15 @@ export default function DashboardSidebar({
             <div className="dash-nav-group-label">Account</div>
             {profileNavBtn}
             {referSquadNavBtn}
+          </>
+        )}
+
+        {user?.role === 'reviewer' && (
+          <>
+            <div className="dash-nav-group-label">Pre-event review</div>
+            {renderSectionBtn('reviewer', 'Project review', icons.rules)}
+            <div className="dash-nav-group-label">Account</div>
+            {profileNavBtn}
           </>
         )}
 

@@ -251,7 +251,7 @@ export interface EventConfigResponse {
 // Multi-Role & Auth Schemas
 // ============================================================================
 
-export const APP_ROLES = ['super_admin', 'admin', 'judge', 'mentor', 'captain', 'participant', 'volunteer', 'onboarder', 'helpdesk', 'coordinator', 'ambassador'] as const;
+export const APP_ROLES = ['super_admin', 'admin', 'judge', 'reviewer', 'mentor', 'captain', 'participant', 'volunteer', 'onboarder', 'helpdesk', 'coordinator', 'ambassador'] as const;
 export type AppRole = (typeof APP_ROLES)[number];
 
 export const RegisterUserInputSchema = z.object({
@@ -261,7 +261,7 @@ export const RegisterUserInputSchema = z.object({
   fullName: z.string().min(2, 'Full name must be at least 2 characters').max(100).trim(),
   phone: z.string({ error: 'Mobile number is required.' }).trim()
     .regex(/^[6-9]\d{9}$/, 'Enter a valid 10-digit Indian mobile number.'),
-  role: z.enum(APP_ROLES).default('captain'),
+  role: z.enum(APP_ROLES).exclude(['reviewer']).default('captain'),
   organization: z.string().max(150).optional(),
   linkedinUrl: z.string().url('Invalid LinkedIn URL').max(300).optional().or(z.literal('')),
   githubUrl: z.string().url('Invalid GitHub URL').max(300).optional().or(z.literal('')),

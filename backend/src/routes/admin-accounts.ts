@@ -123,7 +123,7 @@ adminAccountsRouter.patch('/users/:id/role', requireAuth(['super_admin']), async
     return c.json({ success: false, error: 'Invalid account payload' }, 400);
   }
 
-  const validRoles = ['super_admin', 'admin', 'judge', 'mentor', 'captain', 'participant', 'volunteer', 'onboarder', 'helpdesk', 'coordinator', 'ambassador'];
+  const validRoles = ['super_admin', 'admin', 'judge', 'reviewer', 'mentor', 'captain', 'participant', 'volunteer', 'onboarder', 'helpdesk', 'coordinator', 'ambassador'];
   if (!body.role || !validRoles.includes(body.role)) {
     return c.json(
       {
@@ -165,7 +165,7 @@ adminAccountsRouter.post('/staff', requireAuth(['super_admin']), async (c) => {
     return c.json({ success: false, error: 'Invalid account payload' }, 400);
   }
 
-  const allowedRoles = ['super_admin', 'admin', 'judge', 'mentor', 'volunteer', 'onboarder', 'helpdesk', 'coordinator', 'ambassador', 'captain', 'participant'];
+  const allowedRoles = ['super_admin', 'admin', 'judge', 'reviewer', 'mentor', 'volunteer', 'onboarder', 'helpdesk', 'coordinator', 'ambassador', 'captain', 'participant'];
   const coordinatorWorkstreams = ['operations', 'content', 'both'];
   const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
   const fullName = typeof body.fullName === 'string' ? body.fullName.trim() : '';

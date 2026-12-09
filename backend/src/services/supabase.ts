@@ -29,6 +29,7 @@ import { PaymentsService, type GatewayRefund } from './database/payments.ts';
 import { VisitorsService } from './database/visitors.ts';
 import { FeedbackService } from './database/feedback.ts';
 import { AccountsService } from './database/accounts.ts';
+import { ReviewerProjectsService } from './database/reviewer-projects.ts';
 import { SubmissionsService } from './database/submissions.ts';
 import { StaffAssignmentsService } from './database/staff-assignments.ts';
 import { CheckInService } from './database/check-in.ts';
@@ -79,6 +80,7 @@ export class DatabaseService {
   readonly accommodation: AccommodationService;
   readonly workflowEmails: WorkflowEmailService;
   private readonly accountsService: AccountsService;
+  readonly reviewerProjects: ReviewerProjectsService;
   private readonly submissionsService: SubmissionsService;
   private readonly staffAssignmentsService: StaffAssignmentsService;
   private readonly checkInService: CheckInService;
@@ -152,6 +154,7 @@ export class DatabaseService {
     this.visitorsService = new VisitorsService(connection);
     this.feedbackService = new FeedbackService(connection);
     this.accountsService = new AccountsService(connection, this);
+    this.reviewerProjects = new ReviewerProjectsService(connection);
     this.submissionsService = new SubmissionsService(connection, this);
     this.staffAssignmentsService = new StaffAssignmentsService(connection, this);
     this.checkInService = new CheckInService(connection, this);

@@ -78,6 +78,7 @@ export default function DashboardHeader({ activeSection, activeTab, team, apiBas
           {currentSection === 'presentation' && 'Live Presentation'}
           {currentSection === 'judge' && 'Judging Overview'}
           {currentSection === 'judgeQueue' && 'Table-by-Table Judging'}
+          {currentSection === 'reviewer' && 'Project review'}
           {currentSection === 'mentor' && 'Mentor Hub'}
           {currentSection === 'mentorTeams' && 'Assigned Teams'}
           {currentSection === 'volunteer' && 'Volunteer Welcome Desk'}
@@ -120,6 +121,7 @@ export default function DashboardHeader({ activeSection, activeTab, team, apiBas
           {currentSection === 'presentation' && 'Watch presentations and vote for your favorite projects.'}
           {currentSection === 'judge' && 'Check assigned tables and your overall evaluation progress.'}
           {currentSection === 'judgeQueue' && 'Visit each table in order, review prototype demos, and score teams with the quick rubric.'}
+          {currentSection === 'reviewer' && 'Read squad projects and prepare your research before live judging.'}
           {currentSection === 'mentor' && 'See teams looking for technical guidance and help them solve roadblocks.'}
           {currentSection === 'mentorTeams' && 'Review project ideas and progress for the teams assigned to you.'}
           {currentSection === 'volunteer' && 'Welcome participants, verify check-ins, and hand out event kits.'}
