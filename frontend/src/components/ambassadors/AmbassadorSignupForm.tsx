@@ -424,7 +424,7 @@ export default function AmbassadorSignupForm() {
             href="/ambassadors/"
             style={{
               padding: '11px 22px',
-              background: '#FF5500',
+              background: 'var(--brand-orange-text)',
               color: '#FFFFFF',
               borderRadius: 8,
               fontWeight: 800,
@@ -495,7 +495,7 @@ export default function AmbassadorSignupForm() {
                 fontFamily: "'Space Grotesk', sans-serif",
                 cursor: 'pointer',
                 background: type === t ? '#0B0F19' : 'transparent',
-                color: type === t ? '#FFFFFF' : '#64748B',
+                color: type === t ? '#FFFFFF' : '#475569',
                 transition: 'background 0.15s, color 0.15s',
               }}
             >
@@ -790,7 +790,7 @@ export default function AmbassadorSignupForm() {
                       style={{
                         background: 'none',
                         border: 'none',
-                        color: '#FF5500',
+                        color: 'var(--brand-orange-text)',
                         fontSize: '12px',
                         fontWeight: 700,
                         cursor: 'pointer',
@@ -1052,7 +1052,7 @@ export default function AmbassadorSignupForm() {
                 href="/ambassadors/rules/"
                 target="_blank"
                 rel="noopener noreferrer"
-                style={{ color: '#FF5500', fontWeight: 700, textDecoration: 'underline' }}
+                style={{ color: 'var(--brand-orange-text)', fontWeight: 700, textDecoration: 'underline' }}
               >
                 Ambassador Contest Rules
               </a>
@@ -1086,7 +1086,7 @@ export default function AmbassadorSignupForm() {
           disabled={submitting}
           style={{
             padding: '14px 24px',
-            background: submitting ? '#94A3B8' : '#FF5500',
+            background: submitting ? '#94A3B8' : 'var(--brand-orange-text)',
             color: '#FFFFFF',
             border: 'none',
             borderRadius: 8,
