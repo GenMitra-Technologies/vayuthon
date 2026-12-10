@@ -129,3 +129,41 @@ export type ShowcasePresentationDetail = {
   // Only synthetic profiles can include complete simulated details. Never project live PII or finance.
   details?: ShowcaseRecord;
 };
+
+/** Read-only projections used only inside an authorized presentation session. */
+export type PresentationSession = { mode: ShowcaseMode; disclosure: string | null; revision: number };
+export const PRESENTATION_ACCOUNT_ROLES = ['captain', 'participant'] as const;
+export const PRESENTATION_PAYMENT_STATUSES = ['pending', 'paid', 'failed', 'refunded'] as const;
+export type PresentationAccount = {
+  id: string;
+  displayName: string;
+  role: typeof PRESENTATION_ACCOUNT_ROLES[number];
+  createdAt: string;
+};
+export type PresentationPayment = {
+  id: string;
+  squadId: string;
+  teamName: string;
+  status: typeof PRESENTATION_PAYMENT_STATUSES[number];
+  amount: number;
+  currency: 'INR';
+  paymentDate: string | null;
+};
+export type PresentationPage<T> = PresentationSession & {
+  records: T[];
+  matched: number;
+  total: number;
+  page: number;
+  pageSize: number;
+};
+export type PresentationOverview = PresentationSession & {
+  counts: {
+    squads: number;
+    confirmed: number;
+    accounts: number;
+    payments: number;
+    paidPayments: number;
+    paidAmount: number;
+    currency: 'INR';
+  };
+};

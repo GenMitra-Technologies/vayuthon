@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-const origin = 'http://127.0.0.1:4321';
+const origin = process.env.SHOWCASE_TEST_ORIGIN || 'http://127.0.0.1:4321';
 const user = { id: 'super-admin-test', email: 'admin@showcase.invalid', fullName: 'Fixture Super Admin',
   role: 'super_admin', roles: ['super_admin'], profileComplete: true };
 const registeredAt = '2026-12-10T08:30:00.000Z';
@@ -160,7 +160,7 @@ test('directory discloses mixed sessions, respects filters and clears open detai
   const list = page.getByRole('list', { name: 'Presentation squads' });
   await expect(list.getByText('Fictional squad')).toBeVisible();
   await expect(list.getByText('Genuine fixture')).toBeVisible();
-  await expect(page.getByText('Demonstration session', { exact: true })).toBeVisible();
+  await expect(page.getByText('Demo · includes simulated data', { exact: true })).toBeVisible();
   await page.getByRole('combobox', { name: 'Track', exact: true }).selectOption('hybrid');
   await expect(list.getByText('Genuine fixture')).toHaveCount(0);
   await page.getByRole('button', { name: 'Clear filters' }).click();
@@ -178,13 +178,13 @@ test('directory discloses mixed sessions, respects filters and clears open detai
   await expect(page.getByText('Showcase Only', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'View Fictional squad' }).click();
   const dialog = page.getByRole('dialog', { name: 'Fictional squad' });
-  await expect(dialog.getByText('Demonstration session', { exact: true })).toBeVisible();
+  await expect(dialog.getByText('Demo · includes simulated data', { exact: true })).toBeVisible();
   await expect(dialog.getByRole('heading', { name: 'Sample invoice (simulation only)' })).toBeVisible();
   mode = 'live'; revision++;
   await expect(dialog).toHaveCount(0, { timeout: 8_000 });
   await expect(list.getByText('Genuine fixture')).toBeVisible();
   await expect(list.getByText('Fictional squad')).toHaveCount(0);
-  await expect(page.getByText('Demonstration session', { exact: true })).toHaveCount(0);
+  await expect(page.getByText('Demo · includes simulated data', { exact: true })).toHaveCount(0);
   expect(requests).not.toContain('/api/admin/registrations');
 });
 
@@ -205,4 +205,89 @@ test('Super Admin retains the emergency off control if the workspace snapshot is
   await page.getByRole('button', { name: 'Disable showcase now' }).click();
   await expect(page.getByText('Showcase visibility disabled.', { exact: false })).toBeVisible();
   expect(disabled).toBe(true);
+});
+
+test('demo tabs share combined totals and read-only data, including on a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  const accounts = [
+    { id: 'account-1', displayName: 'Captain registration', role: 'captain', createdAt: '2026-12-10' },
+    { id: 'account-2', displayName: 'Fictional Cohort Builder', role: 'participant', createdAt: '2026-12-11' },
+  ];
+  const payments = [
+    { id: 'payment-1', squadId: live.squadId, teamName: live.teamName, status: 'paid', amount: 499, currency: 'INR', paymentDate: '2026-12-10' },
+    { id: 'payment-2', squadId: simulation.squadId, teamName: simulation.teamName, status: 'pending', amount: 1199, currency: 'INR', paymentDate: null },
+  ];
+  let allowed = true;
+  const filters = [];
+  const requests = await boot(page, 'showcasePresentation?tab=overview', async (route, url) => {
+    const base = '/api/showcase/presentation';
+    if (!url.pathname.startsWith(base)) return false;
+    expect(route.request().method()).toBe('GET');
+    if (!allowed) {
+      await route.fulfill({ status: 403, json: { success: false, error: 'Presentation access was revoked.' } });
+      return true;
+    }
+    const session = { mode: 'combined', disclosure: 'Demo', revision: 4 };
+    const section = url.pathname.slice(base.length + 1);
+    if (section === 'status') await route.fulfill({ json: session });
+    else if (section === 'overview') await route.fulfill({
+      json: { ...session, counts: { squads: 2, confirmed: 2, accounts: 2, payments: 2, paidPayments: 1, paidAmount: 499, currency: 'INR' } },
+    });
+    else {
+      const source = section === 'accounts' ? accounts : section === 'payments' ? payments : [live, simulation];
+      const role = url.searchParams.get('role');
+      const status = url.searchParams.get('status');
+      const records = source.filter(row => (!role || row.role === role) && (!status || row.status === status));
+      filters.push({ section, role, status });
+      await route.fulfill({ json: { ...session, records, page: 1, pageSize: 30, total: source.length, matched: records.length } });
+    }
+    return true;
+  });
+
+  const notice = page.getByText('Demo · includes simulated data', { exact: true });
+  const nav = page.getByRole('navigation', { name: 'Presentation sections' });
+  await expect(page.getByRole('heading', { name: 'Presentation overview' })).toBeVisible();
+  await expect(page.getByText('Total squads', { exact: true })).toBeVisible();
+  await expect(page.getByText('Not an official revenue total', { exact: true })).toBeVisible();
+  await expect(nav.getByRole('link', { name: 'Overview' })).toHaveAttribute('aria-current', 'page');
+  await expect(notice).toBeVisible();
+
+  await nav.getByRole('link', { name: 'Accounts' }).click();
+  await expect(page).toHaveURL(/tab=accounts$/);
+  const accountsList = page.getByRole('list', { name: 'Presentation accounts' });
+  await expect(accountsList.getByText('Captain registration')).toBeVisible();
+  await expect(accountsList.getByText('Fictional Cohort Builder')).toBeVisible();
+  await expect(page.getByText('2 accounts in this view')).toBeVisible();
+  await expect(notice).toBeVisible();
+  await expect(accountsList.getByText(/IST|05:30/)).toHaveCount(0);
+  await page.getByRole('combobox', { name: 'Account role' }).selectOption('participant');
+  await expect(accountsList.getByText('Captain registration')).toHaveCount(0);
+  await expect(accountsList.getByText('Fictional Cohort Builder')).toBeVisible();
+  expect(filters.at(-1)).toEqual({ section: 'accounts', role: 'participant', status: null });
+
+  await nav.getByRole('link', { name: 'Payments' }).click();
+  await expect(page).toHaveURL(/tab=payments$/);
+  const paymentsList = page.getByRole('list', { name: 'Presentation payments' });
+  await expect(paymentsList.getByText('Fictional squad', { exact: true })).toBeVisible();
+  await expect(paymentsList.getByText('Genuine fixture', { exact: true })).toBeVisible();
+  await expect(paymentsList.getByText(/IST|05:30/)).toHaveCount(0);
+  await expect(page.getByText('2 payments in this view')).toBeVisible();
+  await expect(notice).toBeVisible();
+  await page.getByRole('combobox', { name: 'Payment status' }).selectOption('pending');
+  await expect(paymentsList.getByText('Genuine fixture')).toHaveCount(0);
+  await expect(paymentsList.getByText('Fictional squad')).toBeVisible();
+  expect(filters.at(-1)).toEqual({ section: 'payments', role: null, status: 'pending' });
+  expect(requests).not.toContain('/api/admin/registrations');
+  expect(requests).not.toContain('/api/admin/showcase');
+
+  allowed = false;
+  await expect(page.getByRole('alert').filter({ hasText: 'Presentation access was revoked.' })).toBeVisible({ timeout: 8_000 });
+  await expect(paymentsList).toHaveCount(0);
+  await expect(notice).toHaveCount(0);
+  await nav.getByRole('link', { name: 'Overview' }).click();
+  await expect(page.getByRole('alert').filter({ hasText: 'Presentation access was revoked.' })).toBeVisible();
+  await page.getByRole('link', { name: 'Back to live dashboard' }).click();
+  await expect(page).toHaveURL(/#admin$/);
+  await expect.poll(() => requests.includes('/api/admin/registrations')).toBe(true);
+  await expect(nav).toHaveCount(0);
 });

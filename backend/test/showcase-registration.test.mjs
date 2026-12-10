@@ -74,6 +74,22 @@ function fixture(t) {
     config: async () => config,
     live: async () => { if (beforeLive) await beforeLive(); return [...live]; },
     liveDetail: async id => live.find(item => item.id === id) || null,
+    liveAccounts: async () => {
+      if (beforeLive) await beforeLive();
+      return [
+        { displayName:'Registration account', role:'captain', createdAt:'2026-12-01' },
+        { displayName:'Registration account', role:'participant', createdAt:'2026-12-02' },
+      ];
+    },
+    livePayments: async () => {
+      if (beforeLive) await beforeLive();
+      return [
+        { id:'registration-VAYU26-SQ-0001', squadId:'VAYU26-SQ-0001', teamName:'Genuine fixture', status:'paid',
+          amount:499.45, currency:'INR', paymentDate:'2026-12-02' },
+        { id:'registration-VAYU26-SQ-0002', squadId:'VAYU26-SQ-0002', teamName:'Genuine pending fixture', status:'failed',
+          amount:1199, currency:'INR', paymentDate:'2026-12-03' },
+      ];
+    },
   };
   const routers = createShowcaseRouters(() => store);
   const app = new Hono();
@@ -272,4 +288,130 @@ test('presentation authentication does not provision an account or query an impe
     ['/auth/v1/user','GET'],['/auth/v1/user','GET'],
     ['/rest/v1/rpc/is_auth_session_active','POST'],['/rest/v1/profiles','GET'],
   ]);
+});
+
+
+test('overview, accounts and payments respect all three modes and reflect only presentation totals', async t => {
+  const { req } = fixture(t);
+  const get = (suffix, role='super_admin') => req(presentation+suffix,role);
+  const action = (action,payload) => req(management,'super_admin',{action,payload});
+  assert.equal((await action('save',{record:record('PAID')})).status,200);
+  assert.equal((await action('save',{record:record('DUE',{status:'pending_payment',paymentStatus:'pending',paymentDate:undefined,
+    planId:'team_pass',registrationKind:'regular'})})).status,200);
+
+  let view = await (await get('/overview')).json();
+  assert.equal(view.mode,'live');
+  assert.equal(view.disclosure,null);
+  assert.deepEqual(view.counts,{squads:1,confirmed:1,accounts:2,payments:2,paidPayments:1,paidAmount:499.45,currency:'INR'});
+  const denied = await get('/accounts','admin');
+  assert.equal(denied.status,403);
+  assert.match(denied.headers.get('Cache-Control'),/no-store/);
+  assert.equal((await get('/payments','captain')).status,403);
+
+  assert.equal((await action('settings',{enabled:true,mode:'combined',audience:'admin_staff',expectedRevision:2})).status,200);
+  view = await (await get('/overview','admin')).json();
+  assert.equal(view.mode,'combined');
+  assert.match(view.disclosure,/synthetic squad registrations/);
+  assert.deepEqual(view.counts,{squads:3,confirmed:2,accounts:6,payments:4,paidPayments:2,paidAmount:1835.45,currency:'INR'});
+  let data = await (await get('/accounts?role=captain&q=demo')).json();
+  assert.equal(data.total,6);
+  assert.equal(data.matched,2);
+  assert.deepEqual(data.records.map(row=>row.displayName),['Demo Captain','Demo Captain']);
+  data = await (await get('/payments?status=paid&q=VAYU')).json();
+  assert.equal(data.total,4);
+  assert.equal(data.matched,1);
+  assert.equal(data.records[0].squadId,'VAYU26-SQ-0001');
+
+  assert.equal((await action('settings',{enabled:true,mode:'showcase',audience:'super_admin',expectedRevision:3})).status,200);
+  view = await (await get('/overview')).json();
+  assert.equal(view.mode,'showcase');
+  assert.deepEqual(view.counts,{squads:2,confirmed:1,accounts:4,payments:2,paidPayments:1,paidAmount:1336,currency:'INR'});
+  data = await (await get('/payments')).json();
+  assert.ok(data.records.every(row=>row.squadId.startsWith('SHOWCASE-')));
+
+  assert.equal((await action('disable',{})).status,200);
+  assert.equal((await get('/overview','admin')).status,403);
+  assert.equal((await (await get('/accounts')).json()).total,2);
+  assert.equal((await (await get('/payments')).json()).total,2);
+  const bad = await get('/payments?status=unknown');
+  assert.equal(bad.status,400);
+});
+
+test('presentation overview and payment revisions fail closed if disabled during live data reads', async t => {
+  const { req, setBeforeLive } = fixture(t);
+  const act = (action,payload) => req(management,'super_admin',{action,payload});
+  await act('save',{record:record('PAID')});
+  await act('settings',{enabled:true,mode:'combined',audience:'admin_staff',expectedRevision:1});
+  let raced;
+  setBeforeLive(() => raced ??= act('disable',{}));
+  const result = await req(presentation+'/overview','admin');
+  assert.equal(result.status,403);
+  assert.doesNotMatch(JSON.stringify(await result.json()),/synthetic squad registrations/);
+  const superView = await(await req(presentation+'/payments','super_admin')).json();
+  assert.equal(superView.mode,'live');
+  assert.equal(superView.total,2);
+  assert.ok(superView.records.every(row=>row.squadId.startsWith('VAYU')));
+});
+
+test('genuine account/payment projections do not select identifiers or duplicate attempts, and exclude upgrades/retired rows', async t => {
+  const hits = [];
+  const gate = new Date('2026-11-10T00:00:00Z').toISOString();
+  const close = new Date('2026-12-20T00:00:00Z').toISOString();
+  const attempt = (status,amount_subunits,verified_at,extra={}) => ({ status,amount_subunits,verified_at,
+    created_at:verified_at,currency:'INR',...extra });
+  t.mock.method(globalThis,'fetch',async (request, options) => {
+    const url = new URL(request);
+    const select = url.searchParams.get('select');
+    assert.equal(url.hostname,'fixture.invalid');
+    assert.equal(options.method,'GET');
+    hits.push(url.pathname);
+    if (url.pathname.endsWith('/event_config')) {
+      assert.equal(select,'registration_open_at,registration_close_at,end_at');
+      assert.equal(url.searchParams.get('edition_slug'),'eq.showcase-fixture');
+      return Response.json({registration_open_at:gate,end_at:close});
+    }
+    if (url.pathname.endsWith('/profiles')) {
+      assert.equal(select,'role,created_at');
+      assert.match(url.searchParams.get('role'),/captain,participant/);
+      assert.deepEqual(url.searchParams.getAll('created_at'),['gte.'+gate,'lte.'+close]);
+      return Response.json([{role:'participant',created_at:'2026-12-01T20:22:28Z',
+        id:'PRIVATE_INTERNAL_ACCOUNT_ID',full_name:'PRIVATE_ACCOUNT_NAME',phone:'PRIVATE_MOBILE'}]);
+    }
+    assert.equal(url.pathname,'/rest/v1/teams');
+    assert.equal(url.searchParams.get('edition_slug'),'eq.showcase-fixture');
+    assert.equal(url.searchParams.get('payments.edition_slug'),'eq.showcase-fixture');
+    assert.equal(select,'public_id,team_name,payments(status,amount_subunits,refunded_subunits,currency,verified_at,created_at,upgrade_for_plan,plan_change_retired_at)');
+    return Response.json([
+      {public_id:'VAYU26-SQ-0001',team_name:'Public Team',payments:[
+        attempt('success',70000,'2026-11-30T00:00:00Z',{refunds:'unused',payment_id:'PRIVATE_CAPTURE_ID'}),
+        attempt('success',50000,'2026-12-01T20:00:00Z',{refunded_subunits:1000,payment_id:'PRIVATE_CAPTURE_ID'}),
+        attempt('created',99900,'2026-12-03T00:00:00Z',{order_id:'PRIVATE_ORDER_ID'}),
+        attempt('success',99999,'2026-12-02T00:00:00Z',{upgrade_for_plan:'upgrade'}),
+      ]},
+      {public_id:'VAYU26-SQ-0002',team_name:'Public Refund Team',payments:[
+        attempt('refunded',49900,'2026-12-01T00:00:00Z',{refunded_subunits:49900}),
+        attempt('created',99900,'2026-12-03T00:00:00Z',{plan_change_retired_at:'2026-12-04'}),
+      ]},
+      {public_id:'VAYU26-SQ-0003',team_name:'Public Pending Team',payments:[
+        attempt('failed',49900,'2026-12-01T00:00:00Z'),
+        attempt('processing',119900,'2026-12-03T00:00:00Z'),
+      ]},
+      {public_id:'VAYU26-SQ-0004',team_name:'Public Draft Team',payments:[]},
+      {public_id:'VAYU26-SQ-0005',team_name:'Public Fully Refunded Team',payments:[
+        attempt('success',49900,'2026-12-01T00:00:00Z',{refunded_subunits:49900}),
+      ]},
+    ]);
+  });
+  const repository = makeShowcaseRepository({
+    SUPABASE_URL:'https://fixture.invalid', SUPABASE_SERVICE_ROLE_KEY:'fixture-key-never-real',
+  },env.EDITION_SLUG,actorIds.super_admin);
+  const accounts = await repository.liveAccounts();
+  assert.deepEqual(accounts,[{displayName:'Registration account',role:'participant',createdAt:'2026-12-02'}]);
+  const payments = await repository.livePayments();
+  assert.deepEqual(payments.map(row => [row.squadId,row.status,row.amount]),[
+    ['VAYU26-SQ-0001','paid',490],['VAYU26-SQ-0002','refunded',499],['VAYU26-SQ-0003','pending',1199],['VAYU26-SQ-0005','refunded',499],
+  ]);
+  assert.equal(payments[0].paymentDate,'2026-12-02');
+  assert.doesNotMatch(JSON.stringify({ accounts,payments }),/PRIVATE/);
+  assert.deepEqual(hits,['/rest/v1/event_config','/rest/v1/profiles','/rest/v1/teams']);
 });

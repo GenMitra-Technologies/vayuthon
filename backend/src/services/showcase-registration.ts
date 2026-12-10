@@ -1,11 +1,12 @@
 import { createClient } from '@supabase/supabase-js';
 import { z } from 'zod';
+import { currentRegistrationPayments } from './pending-registration-plan.ts';
 import { getRegistrationPlan, getSpotRegistrationPlans, REGISTRATION_PLANS, SPOT_REGISTRATION_SURCHARGE_LABEL } from '../../../shared/registration-plans.ts';
 import { affiliationError, PARTICIPANT_STATUSES } from '../../../shared/participant-affiliation.ts';
 import {
   SHOWCASE_ACCOMMODATION_STATUSES, SHOWCASE_AUDIENCES, SHOWCASE_ID_PATTERN, SHOWCASE_IMPORT_LIMIT,
   SHOWCASE_MODES, SHOWCASE_PAYMENT_STATUSES, SHOWCASE_STATUSES, SHOWCASE_TRACKS, SHOWCASE_TEAM_SIZE_LIMIT,
-  type DirectorySquad, type ShowcaseAuditEntry, type ShowcaseEntry, type ShowcasePlan,
+  type DirectorySquad, type PresentationAccount, type PresentationPayment, type ShowcaseAuditEntry, type ShowcaseEntry, type ShowcasePlan,
   type ShowcaseRecord, type ShowcaseRecordInput, type ShowcaseSettings,
 } from '../../../shared/showcase-registration.ts';
 
@@ -163,6 +164,8 @@ export interface ShowcaseRepository {
   config: () => Promise<Record<string, unknown>>;
   live: () => Promise<DirectorySquad[]>;
   liveDetail: (id: string) => Promise<DirectorySquad | null>;
+  liveAccounts: () => Promise<Omit<PresentationAccount, 'id'>[]>;
+  livePayments: () => Promise<PresentationPayment[]>;
 }
 
 function mapLive(value: any): DirectorySquad {
@@ -181,6 +184,81 @@ export function mapShowcase(value: ShowcaseEntry): DirectorySquad {
     institution: r.institution, track: r.track, category: r.category, problemStatement: r.problemStatement,
     teamSize: r.members.length, projectTitle: r.projectTitle, projectDescription: r.projectDescription,
   };
+}
+
+// Keep account and payment projections deliberately separate from official
+// member directories, payment search, financial reconciliation and reports.
+export function presentationDate(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const time = Date.parse(value);
+  // The event uses IST (UTC+05:30, no daylight-saving offsets).
+  return Number.isFinite(time) ? new Date(time + 330 * 60_000).toISOString().slice(0, 10) : null;
+}
+
+export function mapShowcaseAccounts(entries: ShowcaseEntry[]): Omit<PresentationAccount, 'id'>[] {
+  return entries.flatMap(({ record }) => record.members.map(member => ({
+    displayName: member.name,
+    role: member.role === 'captain' ? 'captain' : 'participant',
+    createdAt: presentationDate(record.registeredAt) || record.registeredAt,
+  })));
+}
+
+export function mapShowcasePayments(entries: ShowcaseEntry[]): PresentationPayment[] {
+  return entries.flatMap(({ record }) => {
+    const { squadId, teamName } = record;
+    const { status, total, date, currency } = record.payment;
+    if (status === 'not_started') return [];
+    return [{
+      id: 'registration-' + squadId, squadId, teamName, status, amount: total, currency,
+      paymentDate: presentationDate(date),
+    }];
+  });
+}
+
+const livePaymentStatus = { success: 'paid', refunded: 'refunded', processing: 'pending', created: 'pending', failed: 'failed' } as const;
+type LivePaymentStatus = keyof typeof livePaymentStatus;
+export function mapLiveRegistrationPayment(value: any): PresentationPayment | null {
+  const attempts = currentRegistrationPayments(value.payments)
+    .filter(row => !row.upgrade_for_plan && row.currency === 'INR' && Object.hasOwn(livePaymentStatus, row.status));
+  // A settled capture outranks terminal/current retries. Within each priority
+  // use the latest record. Count at most one representative registration per team.
+  const settledCapture = (row: any) => row.status === 'success'
+    && (Number(row.amount_subunits) === 0 || Number(row.refunded_subunits ?? 0) < Number(row.amount_subunits));
+  const latest = attempts.sort((a, b) =>
+    Number(settledCapture(b)) - Number(settledCapture(a))
+    || (Date.parse(b.verified_at || b.created_at) || 0) - (Date.parse(a.verified_at || a.created_at) || 0),
+  )[0];
+  if (!latest) return null;
+  const gross = Number(latest.amount_subunits);
+  const refunded = Number(latest.refunded_subunits ?? 0);
+  if (!Number.isSafeInteger(gross) || !Number.isSafeInteger(refunded) || gross < 0 || refunded < 0 || refunded > gross) {
+    throw new Error('Invalid registration amount in presentation projection.');
+  }
+  const status = latest.status === 'success' && gross > 0 && refunded === gross
+    ? 'refunded' : livePaymentStatus[latest.status as LivePaymentStatus];
+  return {
+    id:'registration-' + value.public_id, squadId: value.public_id, teamName: value.team_name,
+    status, amount: (status === 'paid' ? gross - refunded : gross) / 100, currency: 'INR',
+    paymentDate: presentationDate(latest.verified_at || latest.created_at),
+  };
+}
+
+type LivePage = { data: any[] | null; error: unknown };
+async function collectPresentationPages<T>(
+  read: (from: number, to: number) => PromiseLike<LivePage>, map: (row: any) => T | null,
+): Promise<T[]> {
+  const rows: T[] = [];
+  const batchSize = 250;
+  for (let cursor = 0; cursor < 10_000; cursor += batchSize) {
+    const { data, error } = await read(cursor, cursor + batchSize - 1);
+    if (error) throw error;
+    for (const item of data ?? []) {
+      const mapped = map(item);
+      if (mapped !== null) rows.push(mapped);
+    }
+    if (!data || data.length < batchSize) return rows;
+  }
+  throw new Error('Too many live rows for the presentation directory.');
 }
 
 export function makeShowcaseRepository(env: Record<string, string>, edition: string, actor: string): ShowcaseRepository {
@@ -204,18 +282,33 @@ export function makeShowcaseRepository(env: Record<string, string>, edition: str
       if (error || !data) throw error ?? new Error('Missing showcase price configuration.');
       return data;
     },
-    live: async () => {
-      const teams: DirectorySquad[] = [];
-      const batchSize = 250;
-      for (let cursor = 0; cursor < 10_000; cursor += batchSize) {
-        const { data, error } = await db.from('teams').select(liveFields).eq('edition_slug', edition)
-          .order('public_id', { ascending: true }).range(cursor, cursor + batchSize - 1);
-        if (error) throw error;
-        teams.push(...(data || []).map(mapLive));
-        if (!data || data.length < batchSize) return teams;
-      }
-      throw new Error('Too many registrations for the presentation directory.');
+    live: () => collectPresentationPages((from, to) =>
+      db.from('teams').select(liveFields).eq('edition_slug', edition).order('public_id').range(from, to), mapLive),
+    liveAccounts: async () => {
+      // Profiles are platform-wide and have no edition column. Attribute builder
+      // signups by the active registration window; never list historic accounts
+      // indiscriminately, nor any staff, OAuth/email/phone or auth records.
+      const { data: window, error } = await db.from('event_config')
+        .select('registration_open_at,registration_close_at,end_at').eq('edition_slug', edition).single();
+      if (error || !window) throw error ?? new Error('Missing presentation registration window.');
+      if (!window.registration_open_at) return [];
+      const close = window.end_at || window.registration_close_at;
+      return collectPresentationPages<Omit<PresentationAccount, 'id'>>((from, to) => {
+        let profiles = db.from('profiles').select('role,created_at').in('role', ['captain', 'participant'])
+          .gte('created_at', window.registration_open_at);
+        if (close) profiles = profiles.lte('created_at', close);
+        // Stable paging without returning real account IDs or timestamps.
+        return profiles.order('created_at', { ascending: false }).order('id').range(from, to);
+      }, row => {
+        const createdAt = presentationDate(row.created_at);
+        if (!createdAt || (row.role !== 'captain' && row.role !== 'participant')) throw new Error('Invalid redacted account data.');
+        return { displayName: 'Registration account', role: row.role, createdAt };
+      });
     },
+    livePayments: () => collectPresentationPages((from, to) =>
+      db.from('teams')
+        .select('public_id,team_name,payments(status,amount_subunits,refunded_subunits,currency,verified_at,created_at,upgrade_for_plan,plan_change_retired_at)')
+        .eq('edition_slug', edition).eq('payments.edition_slug', edition).order('public_id').range(from, to), mapLiveRegistrationPayment),
     liveDetail: async id => {
       const { data, error } = await db.from('teams').select(liveFields)
         .eq('edition_slug', edition).eq('public_id', id).maybeSingle();
