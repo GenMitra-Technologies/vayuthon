@@ -13,6 +13,7 @@ import { registrationsRouter } from './routes/registrations.ts';
 import { paymentsRouter } from './routes/payments.ts';
 import { staffBadgeRouter } from './routes/admin-badges.ts';
 import { adminRouter } from './routes/admin.ts';
+import { showcaseManagementRouter, showcasePresentationRouter } from './routes/showcase-registration.ts';
 import { authRouter } from './routes/auth.ts';
 import { squadRouter } from './routes/squad.ts';
 import { judgeRouter } from './routes/judge.ts';
@@ -129,6 +130,7 @@ app.use('/api/squad/spot-register', rateLimiter({ limit: 30, windowSeconds: 60 }
 app.use('/api/squad/payment/retry', rateLimiter({ limit: 10, windowSeconds: 60 }));
 app.use('/api/payments/*', rateLimiter({ limit: 60, windowSeconds: 60 }));
 app.use('/api/admin/*', rateLimiter({ limit: 60, windowSeconds: 60 }));
+app.use('/api/showcase/*', rateLimiter({ limit: 60, windowSeconds: 60 }));
 app.use('/api/auth/register', rateLimiter({ limit: 20, windowSeconds: 60 }));
 app.use('/api/auth/login', rateLimiter({ limit: 30, windowSeconds: 60 }));
 app.use('/api/auth/refresh', rateLimiter({ limit: 20, windowSeconds: 60 }));
@@ -224,6 +226,8 @@ app.get('/api/health', (c) => {
 app.route('/api/config', configRouter);
 app.route('/api/registrations', registrationsRouter);
 app.route('/api/payments', paymentsRouter);
+app.route('/api/admin/showcase', showcaseManagementRouter);
+app.route('/api/showcase/presentation', showcasePresentationRouter);
 app.route('/api/admin', adminRouter);
 app.route('/api/event-badges', staffBadgeRouter);
 app.route('/api/auth', authRouter);

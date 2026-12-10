@@ -1,5 +1,6 @@
 import DashboardLoader from '../DashboardLoader';
 import { AdminAccommodation } from './AccommodationWorkspace';
+import { ShowcaseManagement, ShowcaseDirectory } from './admin/ShowcaseManagement';
 import AdminOverview, { AdminRegistrationStats } from './admin/AdminOverview';
 import type { SquadRegistration } from './admin/admin-roster-types';
 import { resolveApiBase } from '../../../utils/api-base';
@@ -64,6 +65,7 @@ interface AdminPanelProps {
   totalUserCount?: number;
   dataStatus: 'loading' | 'ready' | 'error';
   userRole?: AuthUser['role'];
+  canManageShowcase?: boolean;
   onRoleChange: (userId: string, newRole: string) => Promise<void>;
   onRefresh?: () => void;
   refreshVersion?: number;
@@ -84,6 +86,7 @@ export default function AdminPanel({
   totalUserCount = adminUsers.length,
   dataStatus,
   userRole,
+  canManageShowcase = false,
   onRoleChange,
   onRefresh,
   refreshVersion = 0,
@@ -292,6 +295,8 @@ export default function AdminPanel({
       subtitle: 'Track entry fees collected via cash or UPI from event visitors.',
       showExport: false,
     },
+    showcaseManagement: { tag: 'ADVANCED SETTINGS', title: 'Showcase Management', subtitle: 'Manage synthetic registration records in a separate workspace.' },
+    showcasePresentation: { tag: 'PRESENTATION DIRECTORY', title: 'Squads', subtitle: 'Browse a read-only presentation. Official event data is managed separately.' },
     config: {
       tag: 'EVENT SETTINGS',
       title: 'Event Settings',
@@ -399,6 +404,11 @@ export default function AdminPanel({
   };
 
   const currentHeader = subViewHeaders[activeSubView] || subViewHeaders.dashboard;
+  const demoShortcut = activeSubView === 'dashboard' ? 'overview'
+    : activeSubView === 'squads' ? 'squads'
+    : activeSubView === 'users' ? 'accounts'
+    : activeSubView === 'payments' ? 'payments'
+    : null;
 
   const recordsStatus = dataStatus !== 'ready' ? (
       <section className="dash-card">
@@ -417,7 +427,7 @@ export default function AdminPanel({
     <>
       {recordsStatus}
     <div className={activeSubView === 'submissions' ? 'admin-panel-content admin-panel-content--submissions' : 'admin-panel-content'} hidden={Boolean(recordsStatus)} style={{ display: recordsStatus ? 'none' : 'flex', flexDirection: 'column', gap: '16px' }}>
-      {activeSubView !== 'visitors' && activeSubView !== 'collections' && <div style={{
+      {!['visitors', 'collections', 'showcaseManagement', 'showcasePresentation'].includes(activeSubView) && <div style={{
         background: '#FFFFFF',
         border: '1px solid #CBD5E1',
         borderRadius: '12px',
@@ -442,6 +452,9 @@ export default function AdminPanel({
         </div>
 
         <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
+          {canManageShowcase && !showCoordinatorWorkstreams && demoShortcut && (
+            <a className="btn-builder-white" href={`#admin/showcasePresentation?tab=${demoShortcut}`}>Open demo</a>
+          )}
           {activeSubView === 'squads' && (
             <div className="admin-squad-actions-dropdown">
               <button ref={squadActionsTrigger} type="button" className="admin-squad-actions-trigger"
@@ -576,6 +589,13 @@ export default function AdminPanel({
           {activeSubView === 'redemptions' && <div id="admin-redemptions-header-actions" style={{ display: 'flex', gap: '8px', alignItems: 'center' }} />}
         </div>
       </div>}
+
+      {activeSubView === 'showcaseManagement' && canManageShowcase && token
+        && <ShowcaseManagement apiBase={apiBase} token={token} />}
+      {activeSubView === 'showcaseManagement' && !canManageShowcase
+        && <section className="dash-card" role="alert">Showcase Management requires a signed-in Super Admin account.</section>}
+      {activeSubView === 'showcasePresentation' && token
+        && <ShowcaseDirectory apiBase={apiBase} token={token} />}
 
       {activeSubView === 'dashboard' && (
         <AdminOverview
