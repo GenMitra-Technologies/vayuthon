@@ -1,4 +1,4 @@
-import { isAdminSubView } from './admin-navigation.ts';
+import { canOpenAdminSubview } from './admin-navigation.ts';
 import type { AdminSubView, DashboardTab } from './types';
 
 export const ROLE_ALLOWED_TABS: Record<string, DashboardTab[]> = {
@@ -84,7 +84,7 @@ export const parseDashboardHash = (
     }
     const params = new URLSearchParams(query);
     const requested = adminRoute[1] ?? params.get('sub') ?? params.get('view');
-    return { tab: 'admin', adminSub: isAdminSubView(requested) ? requested : 'dashboard' };
+    return { tab: 'admin', adminSub: canOpenAdminSubview(requested, effectiveRole) ? requested : 'dashboard' };
   }
 
   const baseTab = clean.split(/[\/\?#&]/)[0] as DashboardTab;

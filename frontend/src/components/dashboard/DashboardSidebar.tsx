@@ -18,6 +18,7 @@ interface DashboardSidebarProps {
   volunteerCount?: number;
   onLogout: () => void;
   adminSubView?: AdminSubView;
+  canManageShowcase?: boolean;
   setAdminSubView?: (v: AdminSubView) => void;
   adminRegistrationCount?: number;
   adminUserCount?: number;
@@ -37,6 +38,7 @@ export default function DashboardSidebar({
   projectReportNavigation = false,
   onLogout,
   adminSubView,
+  canManageShowcase = false,
   setAdminSubView,
   coordinatorCapabilities,
 }: DashboardSidebarProps) {
@@ -538,7 +540,7 @@ export default function DashboardSidebar({
         {/* Admin Direct Navigation Menu (Replacing Admin Panel with Dashboard & direct menu items) */}
         {(user?.role === 'admin' || user?.role === 'super_admin') && (
           <>
-            {adminNavigation.map((group) => (
+            {adminNavigation.filter(group => !('showcaseRestricted' in group) || canManageShowcase).map((group) => (
               <React.Fragment key={group.label ?? 'overview'}>
                 {group.label && <div className="dash-nav-group-label">{group.label}</div>}
                 {group.views.map(({ id, label }) => {
