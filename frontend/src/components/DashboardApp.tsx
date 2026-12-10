@@ -1705,6 +1705,7 @@ export default function DashboardApp() {
               </section> : <DashboardLoader>Loading assigned squads…</DashboardLoader>
             ) :
             <MentorDesk
+              canUsePrivateNotes={user?.role === 'mentor'}
               teams={mentorTeams}
               userId={user?.id}
               activeView={effectiveTab === 'mentorTickets' ? 'tickets' : 'roster'}
