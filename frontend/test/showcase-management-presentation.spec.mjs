@@ -280,6 +280,13 @@ test('demo tabs share combined totals and read-only data, including on a phone',
   expect(requests).not.toContain('/api/admin/registrations');
   expect(requests).not.toContain('/api/admin/showcase');
 
+  await page.getByRole('link', { name: 'Back to live dashboard' }).click();
+  await expect(page).toHaveURL(/#admin\/payments$/);
+  await expect(notice).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Return to demo' })).toBeVisible();
+  await page.goto(origin + '/dashboard/#admin/showcasePresentation?tab=payments');
+  await expect(notice).toBeVisible();
+
   allowed = false;
   await expect(page.getByRole('alert').filter({ hasText: 'Presentation access was revoked.' })).toBeVisible({ timeout: 8_000 });
   await expect(paymentsList).toHaveCount(0);

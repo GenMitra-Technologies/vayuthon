@@ -271,7 +271,10 @@ export function ShowcaseDirectory({ apiBase, token, dashboardTab, dashboardTitle
         {dashboardTab && onOpenLiveDashboard && <button type="button" className="btn-builder-white showcase-exit"
           onClick={onOpenLiveDashboard}>Switch to live data</button>}
         {!dashboardTab && <a className="btn-builder-white showcase-exit" href={section.livePath} onClick={event => {
-          if (event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) clear();
+          if (event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
+            clear();
+            onOpenLiveDashboard?.();
+          }
         }}>Back to live dashboard</a>}
       </div>
       {!dashboardTab && <nav className="showcase-section-nav" aria-label="Presentation sections">

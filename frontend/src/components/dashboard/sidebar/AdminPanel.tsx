@@ -606,7 +606,7 @@ export default function AdminPanel({
       {activeSubView === 'showcaseManagement' && !canManageShowcase
         && <section className="dash-card" role="alert">Showcase Management requires a signed-in Super Admin account.</section>}
       {activeSubView === 'showcasePresentation' && token
-        && <ShowcaseDirectory apiBase={apiBase} token={token} />}
+        && <ShowcaseDirectory apiBase={apiBase} token={token} onOpenLiveDashboard={onOpenLiveDashboard} />}
 
       {activeSubView === 'dashboard' && (
         <AdminOverview

@@ -175,9 +175,10 @@ export default function DashboardApp() {
   const showCoordinatorWorkstreams = adminSubView === 'users' && adminPath === '#admin/users'
     && new URLSearchParams(adminQuery).get('tab') === 'workstreams';
   const presentationTab = dashboardPresentationTab(adminSubView, showCoordinatorWorkstreams);
-  const presentationScope = !loading && !sessionUnavailable && !showAmbassador && activeTab === 'admin' &&
+  const showcaseIdentity = !loading && !sessionUnavailable && !showAmbassador && activeTab === 'admin' &&
     isAdminRole(user?.role) && user && !user.isSystemToken && !user.impersonation && !user.isAdminImpersonation &&
-    primaryRoleRef.current === user.role && presentationTab ? `${user.id}:${user.role}` : null;
+    primaryRoleRef.current === user.role ? `${user.id}:${user.role}` : null;
+  const presentationScope = presentationTab ? showcaseIdentity : null;
   const authorizedPresentation = useShowcaseDashboard(apiBase, token, presentationScope);
   const [liveDashboardScope, setLiveDashboardScope] = useState<string | null>(null);
   const liveOverride = Boolean(presentationScope && liveDashboardScope === presentationScope);
@@ -1804,7 +1805,7 @@ export default function DashboardApp() {
               canManageShowcase={canManageShowcase}
               presentationTab={presentationTab}
               presentationState={presentationState}
-              onOpenLiveDashboard={presentationScope ? () => setLiveDashboardScope(presentationScope) : undefined}
+              onOpenLiveDashboard={showcaseIdentity ? () => setLiveDashboardScope(showcaseIdentity) : undefined}
               onRestorePresentation={liveOverride && authorizedPresentation === 'presentation' ? () => setLiveDashboardScope(null) : undefined}
               onRoleChange={handleRoleChange}
               onTableSaved={(teamId, tableNumber) => setAdminRegistrations((teams) =>
