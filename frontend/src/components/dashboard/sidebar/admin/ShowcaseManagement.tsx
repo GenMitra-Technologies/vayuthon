@@ -119,7 +119,7 @@ export function ShowcaseManagement({ apiBase, token }: ShowcaseWorkspaceProps) {
     }
   }
 
-  const disableShowcase = () => void mutate({ action: 'disable', payload: {} }, 'Showcase visibility disabled. The presentation directory now shows only genuine data where access is allowed.');
+  const disableShowcase = () => void mutate({ action: 'disable', payload: {} }, 'Showcase visibility disabled. The dashboard now shows only genuine data.');
 
   if (!data || !settings) return <div className="showcase-workspace">
     <div className="showcase-card">
@@ -147,7 +147,7 @@ export function ShowcaseManagement({ apiBase, token }: ShowcaseWorkspaceProps) {
       <div className="showcase-heading">
         <div><p className="dashboard-eyebrow">Super Admin · Advanced Settings</p><h2 className="dashboard-panel-title">Showcase Management</h2>
           <p className="dashboard-panel-copy">Manage fictional registrations in an isolated presentation workspace. Official operations, reports, and financial records do not include them.</p></div>
-        <div className="showcase-buttons"><a className="btn-builder-white" href="#admin/showcasePresentation">Open presentation directory</a></div>
+        <div className="showcase-buttons"><a className="btn-builder-white" href="#admin">Open dashboard</a></div>
       </div>
       <dl className="showcase-panel-counts">
         <div><dt>Genuine registrations</dt><dd>{data.counts.live}</dd></div>

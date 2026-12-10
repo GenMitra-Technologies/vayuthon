@@ -1,3 +1,4 @@
+import type { DashboardPresentationTab } from '../use-showcase-dashboard';
 import DashboardLoader from '../DashboardLoader';
 import { AdminAccommodation } from './AccommodationWorkspace';
 import { ShowcaseManagement, ShowcaseDirectory } from './admin/ShowcaseManagement';
@@ -66,6 +67,10 @@ interface AdminPanelProps {
   dataStatus: 'loading' | 'ready' | 'error';
   userRole?: AuthUser['role'];
   canManageShowcase?: boolean;
+  presentationTab: DashboardPresentationTab | null;
+  presentationState: 'checking' | 'presentation' | 'live';
+  onOpenLiveDashboard?: () => void;
+  onRestorePresentation?: () => void;
   onRoleChange: (userId: string, newRole: string) => Promise<void>;
   onRefresh?: () => void;
   refreshVersion?: number;
@@ -87,6 +92,10 @@ export default function AdminPanel({
   dataStatus,
   userRole,
   canManageShowcase = false,
+  presentationTab,
+  presentationState,
+  onOpenLiveDashboard,
+  onRestorePresentation,
   onRoleChange,
   onRefresh,
   refreshVersion = 0,
@@ -404,11 +413,15 @@ export default function AdminPanel({
   };
 
   const currentHeader = subViewHeaders[activeSubView] || subViewHeaders.dashboard;
-  const demoShortcut = activeSubView === 'dashboard' ? 'overview'
-    : activeSubView === 'squads' ? 'squads'
-    : activeSubView === 'users' ? 'accounts'
-    : activeSubView === 'payments' ? 'payments'
-    : null;
+  if (presentationTab && token && presentationState === 'checking') {
+    return <DashboardLoader>Loading dashboard…</DashboardLoader>;
+  }
+  if (presentationTab && token && presentationState === 'presentation') {
+    return <div className="admin-panel-content">
+      <ShowcaseDirectory key={presentationTab} apiBase={apiBase} token={token}
+        dashboardTab={presentationTab} dashboardTitle={currentHeader.title} onOpenLiveDashboard={onOpenLiveDashboard} />
+    </div>;
+  }
 
   const recordsStatus = dataStatus !== 'ready' ? (
       <section className="dash-card">
@@ -452,9 +465,7 @@ export default function AdminPanel({
         </div>
 
         <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
-          {canManageShowcase && !showCoordinatorWorkstreams && demoShortcut && (
-            <a className="btn-builder-white" href={`#admin/showcasePresentation?tab=${demoShortcut}`}>Open demo</a>
-          )}
+          {onRestorePresentation && <button type="button" className="btn-builder-white" onClick={onRestorePresentation}>Return to demo</button>}
           {activeSubView === 'squads' && (
             <div className="admin-squad-actions-dropdown">
               <button ref={squadActionsTrigger} type="button" className="admin-squad-actions-trigger"

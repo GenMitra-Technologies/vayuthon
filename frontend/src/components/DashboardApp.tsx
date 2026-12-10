@@ -1,6 +1,7 @@
 import DashboardAnnouncements from './dashboard/DashboardAnnouncements';
 import DashboardLoader from './dashboard/DashboardLoader';
 import { SquadAccommodation } from './dashboard/sidebar/AccommodationWorkspace';
+import { dashboardPresentationTab, useShowcaseDashboard } from './dashboard/use-showcase-dashboard';
 import { useDashboardHash } from './dashboard/use-dashboard-hash';
 import { getAdminHash, canOpenAdminSubview } from './dashboard/admin-navigation';
 import AmbassadorDashboard from './ambassadors/AmbassadorDashboard';
@@ -173,6 +174,14 @@ export default function DashboardApp() {
   const [adminPath, adminQuery] = adminHash.split('?');
   const showCoordinatorWorkstreams = adminSubView === 'users' && adminPath === '#admin/users'
     && new URLSearchParams(adminQuery).get('tab') === 'workstreams';
+  const presentationTab = dashboardPresentationTab(adminSubView, showCoordinatorWorkstreams);
+  const presentationScope = !loading && !sessionUnavailable && !showAmbassador && activeTab === 'admin' &&
+    isAdminRole(user?.role) && user && !user.isSystemToken && !user.impersonation && !user.isAdminImpersonation &&
+    primaryRoleRef.current === user.role && presentationTab ? `${user.id}:${user.role}` : null;
+  const authorizedPresentation = useShowcaseDashboard(apiBase, token, presentationScope);
+  const [liveDashboardScope, setLiveDashboardScope] = useState<string | null>(null);
+  const liveOverride = Boolean(presentationScope && liveDashboardScope === presentationScope);
+  const presentationState = liveOverride ? 'live' : authorizedPresentation;
   const [statusMsg, setStatusMsg] = useState<StatusNotification | null>(null);
   const [eventStatus, setEventStatus] = useState<string>('REGISTRATION_OPEN');
   const [submissionDeadline, setSubmissionDeadline] = useState<string | null>(null);
@@ -806,7 +815,7 @@ export default function DashboardApp() {
   }, [apiBase, token, user?.id, user?.role, activeTab, loading, sessionUnavailable, showAmbassador]);
 
   useEffect(() => {
-    if (loading || sessionUnavailable || !token || !isAdminRole(user?.role) || activeTab !== 'admin') return;
+    if (loading || sessionUnavailable || !token || !isAdminRole(user?.role) || activeTab !== 'admin' || presentationState !== 'live') return;
     if (adminSubView !== 'dashboard' && adminSubView !== 'squads' && adminSubView !== 'seating' && adminSubView !== 'users') return;
     if (adminSubView === 'users' && user?.role !== 'super_admin') return;
     if (showCoordinatorWorkstreams) return;
@@ -857,7 +866,7 @@ export default function DashboardApp() {
       if (!controller.signal.aborted) setAdminRequest({ view: adminSubView, status: 'error' });
     });
     return () => controller.abort();
-  }, [activeTab, adminSubView, adminRefresh, apiBase, loading, sessionUnavailable, showCoordinatorWorkstreams, token, user?.role]);
+  }, [activeTab, adminSubView, adminRefresh, apiBase, loading, presentationState, sessionUnavailable, showCoordinatorWorkstreams, token, user?.role]);
 
   const loadJudgeData = async (authToken: string, kind: 'summary' | 'queue') => {
     judgeReads.current[kind]?.abort();
@@ -1793,6 +1802,10 @@ export default function DashboardApp() {
                 : 'ready'}
               userRole={user?.role}
               canManageShowcase={canManageShowcase}
+              presentationTab={presentationTab}
+              presentationState={presentationState}
+              onOpenLiveDashboard={presentationScope ? () => setLiveDashboardScope(presentationScope) : undefined}
+              onRestorePresentation={liveOverride && authorizedPresentation === 'presentation' ? () => setLiveDashboardScope(null) : undefined}
               onRoleChange={handleRoleChange}
               onTableSaved={(teamId, tableNumber) => setAdminRegistrations((teams) =>
                 teams.map((team) => team.id === teamId ? { ...team, tableNumber } : team)
