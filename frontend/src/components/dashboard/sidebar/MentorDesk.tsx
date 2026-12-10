@@ -9,6 +9,7 @@ interface MentorDeskProps {
   teams: MentorTeam[];
   loading?: boolean;
   userId?: string;
+  canUsePrivateNotes: boolean;
   activeView: MentorView;
   onViewChange?: (view: MentorView) => void;
 }
@@ -21,7 +22,7 @@ function formatRequestAge(createdAt: string) {
   return hours < 24 ? `${hours} hr ago` : `${Math.floor(hours / 24)} days ago`;
 }
 
-export default function MentorDesk({ teams, userId, activeView, onViewChange }: MentorDeskProps) {
+export default function MentorDesk({ teams, userId, canUsePrivateNotes, activeView, onViewChange }: MentorDeskProps) {
   const [localView, setLocalView] = useState<MentorView>(activeView);
   const activeTab = onViewChange ? activeView : localView;
   const setActiveTab = onViewChange || setLocalView;
@@ -142,6 +143,7 @@ export default function MentorDesk({ teams, userId, activeView, onViewChange }: 
   });
 
   const loadNotes = async () => {
+    if (!canUsePrivateNotes) return;
     noteRead.current?.abort();
     const controller = new AbortController();
     noteRead.current = controller;
@@ -183,16 +185,16 @@ export default function MentorDesk({ teams, userId, activeView, onViewChange }: 
       noteRead.current?.abort();
       noteRead.current = null;
     };
-  }, [apiBase, token]);
+  }, [apiBase, token, canUsePrivateNotes]);
 
   useEffect(() => {
-    if (activeTab === 'roster' && !notesLoaded.current) void loadNotes();
+    if (canUsePrivateNotes && activeTab === 'roster' && !notesLoaded.current) void loadNotes();
     return () => { noteRead.current?.abort(); noteRead.current = null; };
-  }, [apiBase, token, activeTab]);
+  }, [apiBase, token, activeTab, canUsePrivateNotes]);
 
   const handleSaveNote = async (teamId: string) => {
     const note = notes[teamId]?.trim();
-    if (!token || !notesReady || noteWrite.current || note === undefined || note === (savedNotes[teamId] || '')) return;
+    if (!canUsePrivateNotes || !token || !notesReady || noteWrite.current || note === undefined || note === (savedNotes[teamId] || '')) return;
     const from = noteScope.current;
     noteWrite.current = teamId;
     setSavingTeamId(teamId);
@@ -539,12 +541,12 @@ export default function MentorDesk({ teams, userId, activeView, onViewChange }: 
         </div>
       ) : (
         <>
-      {notesError ? (
+      {canUsePrivateNotes && (notesError ? (
         <div role="alert">
           <p>{notesError}</p>
           <button type="button" className="btn-builder-white" onClick={() => void loadNotes()}>Retry notes</button>
         </div>
-      ) : !notesReady && <p role="status">Loading private notes…</p>}
+      ) : !notesReady && <p role="status">Loading private notes…</p>)}
       {/* Filter and Search Bar */}
       <div style={{
         background: '#FFFFFF',
@@ -841,7 +843,7 @@ export default function MentorDesk({ teams, userId, activeView, onViewChange }: 
               )}
 
               {/* Mentor Advisory Notes */}
-              <div style={{
+              {canUsePrivateNotes && <div style={{
                 background: '#FFFBEB',
                 border: '1px solid #FDE68A',
                 borderRadius: '12px',
@@ -899,7 +901,7 @@ export default function MentorDesk({ teams, userId, activeView, onViewChange }: 
                     {savingTeamId === team.id ? 'Saving note…' : notes[team.id] !== undefined && !notes[team.id].trim() && savedNotes[team.id] ? 'Clear saved note' : 'Save advisory note'}
                   </button>
                 </div>
-              </div>
+              </div>}
             </div>
           ))}
         </div>
