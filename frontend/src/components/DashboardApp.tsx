@@ -2,7 +2,7 @@ import DashboardAnnouncements from './dashboard/DashboardAnnouncements';
 import DashboardLoader from './dashboard/DashboardLoader';
 import { SquadAccommodation } from './dashboard/sidebar/AccommodationWorkspace';
 import { useDashboardHash } from './dashboard/use-dashboard-hash';
-import { getAdminHash, isAdminSubView } from './dashboard/admin-navigation';
+import { getAdminHash, canOpenAdminSubview } from './dashboard/admin-navigation';
 import AmbassadorDashboard from './ambassadors/AmbassadorDashboard';
 import { monitorDashboardSession } from '../utils/dashboard-session';
 import { clearBrowserSession, signOutAndOpenLogin, openDashboardSignIn, renewBrowserSession, upgradeLegacyBrowserSession } from '../utils/browser-session';
@@ -164,7 +164,7 @@ export default function DashboardApp() {
           return parsed.adminSub;
         }
         const storedSub = localStorage.getItem('vayuthon_admin_subview');
-        if (isAdminSubView(storedSub)) return storedSub;
+        if (canOpenAdminSubview(storedSub, role)) return storedSub;
       }
     } catch (e) { }
     return 'dashboard';
@@ -1206,6 +1206,8 @@ export default function DashboardApp() {
     return { confirmationStatus: data.participant.confirmation_status };
   };
 
+  const canManageShowcase = Boolean(!loading && !sessionUnavailable && user?.role === 'super_admin'
+    && primaryRoleRef.current === 'super_admin' && !user.isSystemToken && !user.impersonation && !user.isAdminImpersonation);
   const showProfileReminder = !user?.isSystemToken && !profileCompletionLoading && !profileComplete;
   const blurDashboardContent = showProfileReminder && activeTab !== 'profile' && activeTab !== 'eventFeedback';
   const effectiveTab = activeTab;
@@ -1274,6 +1276,7 @@ export default function DashboardApp() {
           coordinatorCapabilities={coordinatorCapabilities}
           onLogout={handleLogout}
           adminSubView={adminSubView}
+          canManageShowcase={canManageShowcase}
           setAdminSubView={setAdminSubView}
           adminRegistrationCount={adminOverview?.summary?.totalSquads ?? adminRegistrations.length}
           adminUserCount={adminOverview?.totalUsers ?? adminUsers.length}
@@ -1788,6 +1791,7 @@ export default function DashboardApp() {
                 ? adminRequest?.view === adminSubView ? adminRequest.status : 'loading'
                 : 'ready'}
               userRole={user?.role}
+              canManageShowcase={canManageShowcase}
               onRoleChange={handleRoleChange}
               onTableSaved={(teamId, tableNumber) => setAdminRegistrations((teams) =>
                 teams.map((team) => team.id === teamId ? { ...team, tableNumber } : team)

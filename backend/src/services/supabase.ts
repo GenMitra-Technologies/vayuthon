@@ -628,8 +628,8 @@ export class DatabaseService {
     return this.accountsService.revokeBrowserSession(accessToken);
   }
 
-  async getUserByToken(token: string) {
-    return this.accountsService.getUserByToken(token);
+  async getUserByToken(token: string, options?: { restoreProfile?: boolean }) {
+    return this.accountsService.getUserByToken(token, options);
   }
 
   async getSquadImpersonationByToken(token: string) {
