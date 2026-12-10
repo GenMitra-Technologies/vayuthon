@@ -13,17 +13,21 @@ invoices, send messages, or change event counts and operations.
 3. Under presentation settings, choose **Combined Presentation** or
    **Showcase Only**. **Live Only** is the default. Keep the audience to Super
    Admin, or choose signed-in administrators who already have Admin access.
-4. Open **Showcase Presentation**. The presentation session notice explains
-   when synthetic records are included. Combined Presentation is a separate,
-   read-only directory, not a different mode of the operational Squads screen.
+4. Open **Showcase Presentation**, or use **Open demo** from the equivalent
+   live admin area. The demo uses the dashboard's familiar Overview, Squads,
+   Accounts, and Payments layouts. In Combined mode each section has one
+   combined list or total and a visible session notice. Payment totals in
+   that view are presentation totals, not revenue or reconciliation.
+   Switching back to the normal admin workspace shows genuine data only.
 5. Use **Disable showcase visibility** when finished. The server stops serving
    synthetic records once the setting is saved. Details already displayed in a
    viewer are cleared on the next session recheck. Settings changes and record
    writes are recorded in Showcase Management's audit history.
 
-The presentation's live projection deliberately excludes live member and
-captain contacts, transactions, invoices and operational contact actions.
-Only synthetic records have simulated receipts and timelines. Do not enter
+The presentation's live projection excludes member and captain contacts,
+credentials, unmasked account identifiers, gateway references, official
+invoices and operational actions. Only synthetic records have simulated
+receipts and timelines. Do not enter
 actual participant information in Showcase Management.
 
 ## JSON import

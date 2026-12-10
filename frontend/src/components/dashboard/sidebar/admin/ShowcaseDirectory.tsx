@@ -1,64 +1,117 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import ActionDialog from '../../ActionDialog';
 import DashboardLoader from '../../DashboardLoader';
+import DashboardStatus from '../../DashboardStatus';
 import {
-  SHOWCASE_DISCLOSURE, SHOWCASE_MODES, SHOWCASE_STATUSES, SHOWCASE_TRACKS,
-  type DirectorySquad, type ShowcasePresentationDetail, type ShowcasePresentationResponse,
+  PRESENTATION_ACCOUNT_ROLES, PRESENTATION_PAYMENT_STATUSES, SHOWCASE_MODES, SHOWCASE_STATUSES, SHOWCASE_TRACKS,
+  type DirectorySquad, type PresentationAccount, type PresentationOverview as PresentationOverviewResult,
+  type PresentationPage, type PresentationPayment, type PresentationSession, type ShowcasePresentationDetail,
 } from '../../../../../../shared/showcase-registration';
 import { ShowcaseSquadDetails } from './ShowcaseSquadDetails';
+import { PresentationAccounts, PresentationOverview, PresentationPayments } from './ShowcasePresentationViews';
 import { labelize, modeNames, showcaseRequest, type ShowcaseWorkspaceProps } from './showcase-ui-utils';
 import './showcase-workspace.css';
 
 const path = '/api/showcase/presentation';
-type Session = Pick<ShowcasePresentationResponse, 'mode' | 'revision' | 'disclosure'>;
-type DetailState = { requested: DirectorySquad; data?: ShowcasePresentationDetail; error?: string };
+const hashPath = '#admin/showcasePresentation';
+const sections = [
+  { id: 'overview', label: 'Overview', livePath: '#admin', scope: 'Presentation totals stay separate from the live dashboard.' },
+  { id: 'squads', label: 'Squads', livePath: '#admin/squads', scope: 'Browse squads in the current presentation session.' },
+  { id: 'accounts', label: 'Accounts', livePath: '#admin/users', scope: 'Captain and participant registrations. Contact details are not shown.' },
+  { id: 'payments', label: 'Payments', livePath: '#admin/payments', scope: 'Current squad registration payments only. No transaction references or financial actions.' },
+] as const;
+type Tab = typeof sections[number]['id'];
+type Panel =
+  | { tab: 'overview'; data: PresentationOverviewResult }
+  | { tab: 'squads'; data: PresentationPage<DirectorySquad> }
+  | { tab: 'accounts'; data: PresentationPage<PresentationAccount> }
+  | { tab: 'payments'; data: PresentationPage<PresentationPayment> };
+type DetailRow = Pick<DirectorySquad, 'id' | 'teamName'>;
+type DetailState = { requested: DetailRow; data?: ShowcasePresentationDetail; error?: string };
+const initialCriteria = { q: '', status: '', track: '', role: '', page: 1 };
 
-function validateSession(session: Session) {
+function sectionFromHash() {
+  if (typeof window === 'undefined') return 'squads';
+  const query = new URLSearchParams(window.location.hash.split('?')[1] ?? '');
+  return sections.find(section => section.id === query.get('tab'))?.id ?? 'squads';
+}
+
+function validateSession(session: PresentationSession) {
   if (!SHOWCASE_MODES.includes(session.mode) || !Number.isSafeInteger(session.revision)) {
     throw new Error('The presentation session could not be verified.');
   }
 }
 
+function validatePanel(panel: Panel) {
+  validateSession(panel.data);
+  if (panel.tab === 'overview') {
+    const counts = panel.data.counts;
+    if (!counts || ![counts.squads, counts.confirmed, counts.accounts, counts.payments, counts.paidPayments, counts.paidAmount].every(
+      value => typeof value === 'number' && Number.isFinite(value) && value >= 0,
+    ) || counts.currency !== 'INR') throw new Error('The overview totals could not be verified.');
+  } else if (!Array.isArray(panel.data.records) || !Number.isInteger(panel.data.total) || !Number.isInteger(panel.data.matched) ||
+    !Number.isInteger(panel.data.pageSize) || panel.data.pageSize < 1) {
+    throw new Error('The presentation records could not be verified.');
+  }
+}
+
 function Disclosure({ sticky = false }: { sticky?: boolean }) {
-  return <div className={sticky ? "showcase-notice showcase-disclosure-sticky" : "showcase-notice"}>
-    <strong>Demonstration session</strong><p>{SHOWCASE_DISCLOSURE}</p>
+  return <div className={sticky ? 'showcase-notice showcase-disclosure-sticky' : 'showcase-notice'}>
+    <strong>Demo · includes simulated data</strong><p>Presentation only. Not an official count, payment record, or report.</p>
   </div>;
 }
 
 export function ShowcaseDirectory({ apiBase, token }: ShowcaseWorkspaceProps) {
+  const [tab, setTab] = useState<Tab>(sectionFromHash);
   const [query, setQuery] = useState('');
-  const [criteria, setCriteria] = useState({ q: '', status: '', track: '', page: 1 });
+  const [criteria, setCriteria] = useState(initialCriteria);
   const [reload, setReload] = useState(0);
-  const [directory, setDirectory] = useState<ShowcasePresentationResponse | null>(null);
+  const [panel, setPanel] = useState<Panel | null>(null);
   const [error, setError] = useState('');
   const [detail, setDetail] = useState<DetailState | null>(null);
-  const current = useRef<ShowcasePresentationResponse | null>(null);
+  const current = useRef<Panel | null>(null);
   const detailRequest = useRef<AbortController | null>(null);
 
-  function closeDetail() {
+  const closeDetail = useCallback(() => {
     detailRequest.current?.abort();
     detailRequest.current = null;
     setDetail(null);
-  }
+  }, []);
+
+  const clear = useCallback(() => {
+    current.current = null;
+    setPanel(null);
+    closeDetail();
+  }, [closeDetail]);
+
+  useEffect(() => {
+    function changeSection() {
+      if (!window.location.hash.toLowerCase().startsWith(hashPath.toLowerCase())) {
+        clear();
+        return;
+      }
+      const nextSection = sectionFromHash();
+      if (nextSection === tab) return;
+      clear();
+      setError('');
+      setQuery('');
+      setCriteria(initialCriteria);
+      setTab(nextSection);
+    }
+    window.addEventListener('hashchange', changeSection);
+    return () => window.removeEventListener('hashchange', changeSection);
+  }, [clear, tab]);
 
   useEffect(() => {
     let sequence = 0;
     let alive = true;
     let active = document.visibilityState === 'visible';
     let request: AbortController | null = null;
-    let checkBusy = false;
-
-    function clear() {
-      current.current = null;
-      setDirectory(null);
-      closeDetail();
-    }
 
     function abortCurrent() {
       ++sequence;
       request?.abort();
       request = null;
-      checkBusy = false;
     }
 
     async function load() {
@@ -75,18 +128,30 @@ export function ShowcaseDirectory({ apiBase, token }: ShowcaseWorkspaceProps) {
         if (criteria.q) params.set('q', criteria.q);
         if (criteria.status) params.set('status', criteria.status);
         if (criteria.track) params.set('track', criteria.track);
-        const list = await showcaseRequest<ShowcasePresentationResponse>({ apiBase, token }, path + '?' + params, { signal: controller.signal });
-        validateSession(list);
-        if (!Array.isArray(list.records) || !Number.isInteger(list.matched) || !Number.isInteger(list.pageSize) || list.pageSize < 1) {
-          throw new Error('The presentation directory could not be verified.');
-        }
+        if (criteria.role) params.set('role', criteria.role);
+        const options = { signal: controller.signal };
+        const config = { apiBase, token };
+        let next: Panel;
+        if (tab === 'overview') next = {
+          tab, data: await showcaseRequest<PresentationOverviewResult>(config, path + '/overview', options),
+        };
+        else if (tab === 'accounts') next = {
+          tab, data: await showcaseRequest<PresentationPage<PresentationAccount>>(config, path + '/accounts?' + params, options),
+        };
+        else if (tab === 'payments') next = {
+          tab, data: await showcaseRequest<PresentationPage<PresentationPayment>>(config, path + '/payments?' + params, options),
+        };
+        else next = {
+          tab, data: await showcaseRequest<PresentationPage<DirectorySquad>>(config, path + '?' + params, options),
+        };
+        validatePanel(next);
         if (!alive || !active || sequence !== key) return;
-        current.current = list;
-        setDirectory(list);
+        current.current = next;
+        setPanel(next);
       } catch (failure) {
         if (!alive || !active || sequence !== key) return;
         clear();
-        setError(controller.signal.aborted ? 'The directory took too long to load.' : failure instanceof Error ? failure.message : 'Unable to load the presentation directory.');
+        setError(controller.signal.aborted ? 'The presentation took too long to load.' : failure instanceof Error ? failure.message : 'Unable to load the presentation.');
       } finally {
         window.clearTimeout(timeout);
         if (request === controller) request = null;
@@ -95,24 +160,23 @@ export function ShowcaseDirectory({ apiBase, token }: ShowcaseWorkspaceProps) {
 
     async function check() {
       const previous = current.current;
-      if (!active || !previous || checkBusy || request) return;
-      checkBusy = true;
+      if (!active || !previous || request) return;
       const key = sequence;
       const controller = new AbortController();
       request = controller;
       const timeout = window.setTimeout(() => controller.abort(), 3_000);
       try {
-        const session = await showcaseRequest<Session>({ apiBase, token }, path + '/status', { signal: controller.signal });
+        const session = await showcaseRequest<PresentationSession>({ apiBase, token }, path + '/status', { signal: controller.signal });
         validateSession(session);
         if (!alive || !active || sequence !== key) return;
-        if (session.mode !== previous.mode || session.revision !== previous.revision) void load();
+        if (session.mode !== previous.data.mode || session.revision !== previous.data.revision) void load();
       } catch (failure) {
         if (!alive || !active || sequence !== key) return;
         clear();
         setError(controller.signal.aborted ? 'The presentation session could not be verified in time.' : failure instanceof Error ? failure.message : 'The presentation session could not be verified.');
       } finally {
         window.clearTimeout(timeout);
-        if (request === controller) { request = null; checkBusy = false; }
+        if (request === controller) request = null;
       }
     }
 
@@ -142,11 +206,12 @@ export function ShowcaseDirectory({ apiBase, token }: ShowcaseWorkspaceProps) {
       window.removeEventListener('focus', resume);
       document.removeEventListener('visibilitychange', onVisibility);
     };
-  }, [apiBase, token, criteria, reload]);
+  }, [apiBase, token, criteria, reload, tab, clear]);
 
-  async function openDetail(row: DirectorySquad) {
-    const session = current.current;
-    if (!session) return;
+  async function openDetail(row: DetailRow) {
+    const showing = current.current;
+    if (!showing) return;
+    const session = showing.data;
     detailRequest.current?.abort();
     const controller = new AbortController();
     detailRequest.current = controller;
@@ -156,21 +221,21 @@ export function ShowcaseDirectory({ apiBase, token }: ShowcaseWorkspaceProps) {
       const data = await showcaseRequest<ShowcasePresentationDetail>({ apiBase, token },
         path + '/' + encodeURIComponent(row.id), { signal: controller.signal });
       validateSession(data);
-      if (detailRequest.current !== controller || controller.signal.aborted || !current.current) return;
+      if (detailRequest.current !== controller || controller.signal.aborted || current.current !== showing) return;
       if (session.mode !== data.mode || session.revision !== data.revision || (data.details && data.mode === 'live')) {
-        closeDetail(); current.current = null; setDirectory(null); setReload(value => value + 1);
+        clear(); setReload(value => value + 1);
         return;
       }
       if (!data.record || data.record.id !== row.id) throw new Error('This squad could not be verified.');
       setDetail({ requested: row, data });
-    } catch (failure) {
+    } catch {
       if (detailRequest.current !== controller) return;
-      // Fail closed: revalidate the directory on a rejected detail fetch so a revoked
-      // or disabled presentation cannot leave synthetic rows or details visible.
+      // Revalidate on a rejected request so revoked or disabled presentation access
+      // cannot leave synthetic rows or details visible.
       if (controller.signal.reason !== 'timed out') {
-        closeDetail(); current.current = null; setDirectory(null); setReload(value => value + 1);
+        clear(); setReload(value => value + 1);
       } else {
-        setDetail({ requested: row, error: controller.signal.aborted ? 'Squad detail took too long to load.' : failure instanceof Error ? failure.message : 'Unable to load this squad.' });
+        setDetail({ requested: row, error: 'Squad detail took too long to load.' });
       }
     } finally {
       window.clearTimeout(timeout);
@@ -179,18 +244,32 @@ export function ShowcaseDirectory({ apiBase, token }: ShowcaseWorkspaceProps) {
   }
 
   function changeCriteria(next: Partial<typeof criteria>) {
-    closeDetail(); current.current = null; setDirectory(null);
+    clear();
     setCriteria(previous => ({ ...previous, page: 1, ...next }));
   }
 
-  const totalPages = directory ? Math.max(1, Math.ceil(directory.matched / directory.pageSize)) : 1;
-  const synthetic = directory && directory.mode !== 'live';
+  const displayed = panel?.tab === tab ? panel : null;
+  const pageData = displayed?.tab !== 'overview' ? displayed?.data : undefined;
+  const totalPages = pageData ? Math.max(1, Math.ceil(pageData.matched / pageData.pageSize)) : 1;
+  const synthetic = displayed && displayed.data.mode !== 'live';
+  const section = sections.find(item => item.id === tab)!;
 
   return <div className="showcase-workspace">
     <div className="showcase-card">
-      <div><p className="dashboard-eyebrow">Read-only presentation</p><h2 className="dashboard-panel-title">Squad presentation directory</h2>
-        <p className="dashboard-panel-copy">This directory does not change official registrations or event operations.</p></div>
-      {directory && <div><strong>{modeNames[directory.mode]}</strong></div>}
+      <div className="showcase-heading">
+        <div><p className="dashboard-eyebrow">Read-only presentation</p>
+          <h2 className="dashboard-panel-title">{tab === 'squads' ? 'Squad presentation directory' : 'Presentation ' + section.label.toLowerCase()}</h2>
+          <p className="dashboard-panel-copy">{displayed ? <><strong>{modeNames[displayed.data.mode]}</strong> · {section.scope}</> : 'Verifying presentation access'}</p>
+        </div>
+        <a className="btn-builder-white showcase-exit" href={section.livePath} onClick={event => {
+          if (event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) clear();
+        }}>Back to live dashboard</a>
+      </div>
+      <nav className="showcase-section-nav" aria-label="Presentation sections">
+        {sections.map(item => <a key={item.id} href={hashPath + '?tab=' + item.id} aria-current={item.id === tab ? 'page' : undefined}>
+          {item.label}
+        </a>)}
+      </nav>
     </div>
     {synthetic && <Disclosure sticky />}
     <div className="showcase-card">
@@ -198,32 +277,51 @@ export function ShowcaseDirectory({ apiBase, token }: ShowcaseWorkspaceProps) {
         <p role="alert" className="showcase-error">{error}</p>
         <div className="showcase-buttons"><button className="btn-builder-white" type="button" onClick={() => setReload(value => value + 1)}>Retry</button></div>
       </> : <>
-        <form className="showcase-action-bar" onSubmit={event => {
+        {tab !== 'overview' && <form className="showcase-action-bar" onSubmit={event => {
           event.preventDefault(); changeCriteria({ q: query.trim() });
         }}>
-          <label className="showcase-label showcase-search">Search squads<input className="dashboard-control" type="search" value={query} maxLength={100}
-            placeholder="Squad ID, name, or institution" onChange={event => setQuery(event.currentTarget.value)} /></label>
-          <label className="showcase-label">Track<select className="dashboard-control" value={criteria.track}
+          <label className="showcase-label showcase-search">Search {section.label.toLowerCase()}
+            <input className="dashboard-control" type="search" value={query} maxLength={100}
+              placeholder={tab === 'squads' ? 'Squad ID, name, or institution' : tab === 'accounts' ? 'Account display name' : 'Squad ID or name'}
+              onChange={event => setQuery(event.currentTarget.value)} />
+          </label>
+          {tab === 'squads' && <label className="showcase-label">Track<select className="dashboard-control" value={criteria.track}
             onChange={event => changeCriteria({ track: event.currentTarget.value })}>
             <option value="">All tracks</option>{SHOWCASE_TRACKS.map(track => <option key={track} value={track}>{labelize(track)}</option>)}
-          </select></label>
-          <label className="showcase-label">Registration status<select className="dashboard-control" value={criteria.status}
-            onChange={event => changeCriteria({ status: event.currentTarget.value })}>
-            <option value="">All statuses</option>{SHOWCASE_STATUSES.map(status => <option key={status} value={status}>{labelize(status)}</option>)}
-          </select></label>
+          </select></label>}
+          {tab === 'accounts' ? <label className="showcase-label">Account role<select className="dashboard-control" value={criteria.role}
+            onChange={event => changeCriteria({ role: event.currentTarget.value })}>
+            <option value="">All roles</option>{PRESENTATION_ACCOUNT_ROLES.map(role => <option key={role} value={role}>{labelize(role)}</option>)}
+          </select></label> : <label className="showcase-label">{tab === 'squads' ? 'Registration status' : 'Payment status'}
+            <select className="dashboard-control" value={criteria.status} onChange={event => changeCriteria({ status: event.currentTarget.value })}>
+              <option value="">All statuses</option>
+              {(tab === 'squads' ? SHOWCASE_STATUSES : PRESENTATION_PAYMENT_STATUSES).map(status => <option key={status} value={status}>{labelize(status)}</option>)}
+            </select>
+          </label>}
           <div className="showcase-buttons"><button className="btn-builder-white" type="submit">Search</button>
-            {(criteria.q || criteria.status || criteria.track) && <button className="btn-builder-white" type="button" onClick={() => {
-              setQuery(''); changeCriteria({ q: '', status: '', track: '' });
+            {(criteria.q || criteria.status || criteria.track || criteria.role) && <button className="btn-builder-white" type="button" onClick={() => {
+              setQuery(''); changeCriteria(initialCriteria);
             }}>Clear filters</button>}</div>
-        </form>
-        {!directory ? <DashboardLoader>Verifying presentation session…</DashboardLoader> : <>
-          <p className="showcase-muted">{directory.matched} matching in this directory. Not an official event count.</p>
-          {!directory.records.length && <p>{criteria.page > 1 ? 'No squads on this page. Go to the previous page.' : 'No squads match the current presentation filters.'}</p>}
-          <ul className="showcase-list" aria-label="Presentation squads">{directory.records.map(row => <li key={row.id}>
-            <div><strong>{row.teamName}</strong><span>{[row.squadId, row.institution, labelize(row.track), labelize(row.status), `${row.teamSize} ${row.teamSize === 1 ? "member" : "members"}`].filter(Boolean).join(' · ')}</span></div>
+        </form>}
+        {!displayed ? <DashboardLoader>Verifying presentation session…</DashboardLoader> : <>
+          {displayed.tab === 'overview' && <PresentationOverview counts={displayed.data.counts} />}
+          {pageData && <>
+            <p className="showcase-directory-meta">
+              <strong>{new Intl.NumberFormat('en-IN').format(pageData.total)} {section.label.toLowerCase()} in this view</strong>
+              {pageData.matched !== pageData.total ? ` · ${pageData.matched} match the filters` : ''}
+            </p>
+            {!pageData.records.length && <p>{criteria.page > 1 ? 'No records on this page. Go to the previous page.' : 'No records match this presentation view.'}</p>}
+          </>}
+          {displayed.tab === 'accounts' && <PresentationAccounts records={displayed.data.records} />}
+          {displayed.tab === 'payments' && <PresentationPayments records={displayed.data.records} />}
+          {displayed.tab === 'squads' && <ul className="showcase-list" aria-label="Presentation squads">{displayed.data.records.map(row => <li key={row.id}>
+            <div><strong>{row.teamName}</strong>
+              <span>{[row.squadId, row.institution, labelize(row.track), `${row.teamSize} ${row.teamSize === 1 ? 'member' : 'members'}`].filter(Boolean).join(' · ')}</span>
+            </div>
+            <DashboardStatus tone={row.status === 'confirmed' || row.status === 'checked_in' ? 'success' : row.status === 'pending_payment' ? 'warning' : 'neutral'}>{labelize(row.status)}</DashboardStatus>
             <div className="showcase-buttons"><button className="btn-builder-white" type="button" aria-label={`View ${row.teamName}`} onClick={() => void openDetail(row)}>View squad</button></div>
-          </li>)}</ul>
-          {(criteria.page > 1 || totalPages > 1) && <div className="showcase-buttons" aria-label="Presentation pages">
+          </li>)}</ul>}
+          {pageData && (criteria.page > 1 || totalPages > 1) && <div className="showcase-buttons" aria-label="Presentation pages">
             <button className="btn-builder-white" type="button" disabled={criteria.page <= 1} onClick={() => changeCriteria({ page: criteria.page - 1 })}>Previous</button>
             <span>Page {criteria.page} of {totalPages}</span>
             <button className="btn-builder-white" type="button" disabled={criteria.page >= totalPages} onClick={() => changeCriteria({ page: criteria.page + 1 })}>Next</button>
@@ -231,7 +329,7 @@ export function ShowcaseDirectory({ apiBase, token }: ShowcaseWorkspaceProps) {
         </>}
       </>}
     </div>
-    {detail && directory && <ActionDialog title={detail.data?.record.teamName ?? detail.requested.teamName} onClose={closeDetail} maxWidth="760px">
+    {detail && displayed && <ActionDialog title={detail.data?.record.teamName ?? detail.requested.teamName} onClose={closeDetail} maxWidth="760px">
       {synthetic && <Disclosure />}
       {detail.error ? <><p className="showcase-error" role="alert">{detail.error}</p>
         <div className="showcase-buttons"><button className="btn-builder-white" type="button" onClick={() => void openDetail(detail.requested)}>Retry squad detail</button></div></>

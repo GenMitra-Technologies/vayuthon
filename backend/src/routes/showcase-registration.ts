@@ -4,12 +4,13 @@ import type {} from '../middleware/auth.ts';
 import { readSessionBearer } from '../services/browser-session.ts';
 import { DatabaseService } from '../services/supabase.ts';
 import {
-  SHOWCASE_DISCLOSURE, SHOWCASE_ID_PATTERN, SHOWCASE_PAGE_SIZE, SHOWCASE_STATUSES, SHOWCASE_TRACKS,
-  type DirectorySquad, type ShowcaseMode, type ShowcaseSettings,
+  PRESENTATION_ACCOUNT_ROLES, PRESENTATION_PAYMENT_STATUSES, SHOWCASE_DISCLOSURE, SHOWCASE_ID_PATTERN, SHOWCASE_PAGE_SIZE, SHOWCASE_STATUSES, SHOWCASE_TRACKS,
+  type DirectorySquad, type PresentationAccount, type PresentationOverview, type PresentationPage, type ShowcaseMode, type ShowcaseSettings,
 } from '../../../shared/showcase-registration.ts';
 import {
-  configuredShowcasePlans, configuredShowcaseTeamLimits, makeShowcaseRepository, mapShowcase, normalizeShowcaseRecord,
-  showcaseCommandSchema, ShowcaseValidationError, type ShowcaseRepository,
+  configuredShowcasePlans, configuredShowcaseTeamLimits, makeShowcaseRepository, mapShowcase, mapShowcaseAccounts,
+  mapShowcasePayments, normalizeShowcaseRecord,
+  showcaseCommandSchema, ShowcaseValidationError, type ShowcaseRepository, type ShowcaseViewer,
 } from '../services/showcase-registration.ts';
 
 type Env = { Bindings: Record<string, string> };
@@ -20,6 +21,9 @@ const query = z.object({
   status: z.enum(SHOWCASE_STATUSES).optional(),
   track: z.enum(SHOWCASE_TRACKS).optional(),
 });
+const pageQuery = query.pick({ q: true, page: true });
+const accountQuery = pageQuery.extend({ role: z.enum(PRESENTATION_ACCOUNT_ROLES).optional() });
+const paymentQuery = pageQuery.extend({ status: z.enum(PRESENTATION_PAYMENT_STATUSES).optional() });
 const validLiveId = /^[A-Z0-9][A-Z0-9-]{3,45}$/;
 const genuineRegistration = (status: string) => ['confirmed', 'checked_in'].includes(status);
 const modeOf = (settings: ShowcaseSettings): ShowcaseMode => settings.enabled ? settings.mode : 'live';
@@ -28,6 +32,27 @@ const session = (settings: ShowcaseSettings) => ({
   disclosure: modeOf(settings) !== 'live' ? SHOWCASE_DISCLOSURE : null,
   revision: settings.revision,
 });
+
+// The last authorization check happens after genuine reads. A presentation
+// disabled or switched to another audience while a read is in flight fails
+// closed, and switching to Live Only never returns a previous synthetic set.
+async function presentationData<T>(
+  db: ShowcaseRepository, role: 'admin' | 'super_admin', readLive: () => Promise<T>,
+): Promise<{ view: ShowcaseViewer; live: T | null }> {
+  const before = await db.viewer(role, true);
+  let live = modeOf(before.settings) === 'showcase' ? null : await readLive();
+  let view = await db.viewer(role);
+  if (live === null && modeOf(view.settings) !== 'showcase') {
+    live = await readLive();
+    view = await db.viewer(role);
+  }
+  return { view, live: modeOf(view.settings) === 'showcase' ? null : live };
+}
+
+function rows<T>(settings: ShowcaseSettings, data: T[], filtered: T[], page: number): PresentationPage<T> {
+  return { ...session(settings), total: data.length, matched: filtered.length, page, pageSize: SHOWCASE_PAGE_SIZE,
+    records: filtered.slice((page - 1) * SHOWCASE_PAGE_SIZE, page * SHOWCASE_PAGE_SIZE) };
+}
 
 function failure(c: Context<Env>, error: unknown) {
   if (error instanceof ShowcaseValidationError) return c.json({ success: false, error: error.message }, 400);
@@ -174,6 +199,62 @@ export function createShowcaseRouters(makeRepository: RepositoryFactory = makeSh
         ...presentationSession, total: source.length, matched: filtered.length, page, pageSize: SHOWCASE_PAGE_SIZE,
         records: filtered.slice((page - 1) * SHOWCASE_PAGE_SIZE, page * SHOWCASE_PAGE_SIZE),
       });
+    } catch (error) { return failure(c, error); }
+  });
+
+  presentation.get('/overview', async c => {
+    try {
+      const db = repository(c);
+      const { view, live } = await presentationData(db, role(c), () =>
+        Promise.all([db.live(), db.liveAccounts(), db.livePayments()]));
+      const synthetic = modeOf(view.settings) === 'live' ? [] : view.records;
+      const squads = [...(live?.[0] ?? []), ...synthetic.map(mapShowcase)];
+      const accounts = (live?.[1].length ?? 0) + mapShowcaseAccounts(synthetic).length;
+      const payments = [...(live?.[2] ?? []), ...mapShowcasePayments(synthetic)];
+      const paid = payments.filter(payment => payment.status === 'paid');
+      const overview: PresentationOverview = { ...session(view.settings), counts: {
+        squads: squads.length, confirmed: squads.filter(squad => genuineRegistration(squad.status)).length,
+        accounts, payments: payments.length, paidPayments: paid.length,
+        // Sum minor units, not floating-point rupees, to preserve cents.
+        paidAmount: paid.reduce((sum, payment) => sum + Math.round(payment.amount * 100), 0) / 100,
+        currency: 'INR',
+      } };
+      return c.json(overview);
+    } catch (error) { return failure(c, error); }
+  });
+
+  presentation.get('/accounts', async c => {
+    const filter = accountQuery.safeParse(c.req.query());
+    if (!filter.success) return c.json({ success: false, error: 'Choose a valid account filter.' }, 400);
+    try {
+      const db = repository(c);
+      const { view, live } = await presentationData(db, role(c), () => db.liveAccounts());
+      const synthetic = modeOf(view.settings) === 'live' ? [] : view.records;
+      const list: PresentationAccount[] = [...(live ?? []), ...mapShowcaseAccounts(synthetic)]
+        .sort((a,b) => b.createdAt.localeCompare(a.createdAt) || a.displayName.localeCompare(b.displayName))
+        // Ephemeral row keys rather than identity IDs or deterministic hashes.
+        .map((row, index) => ({ ...row, id: 'account-' + (index + 1) }));
+      const { q, role: filterRole, page } = filter.data;
+      const filtered = list.filter(row => (!filterRole || row.role === filterRole)
+        && (!q || row.displayName.toLowerCase().includes(q.toLowerCase())));
+      return c.json(rows(view.settings, list, filtered, page));
+    } catch (error) { return failure(c, error); }
+  });
+
+  presentation.get('/payments', async c => {
+    const filter = paymentQuery.safeParse(c.req.query());
+    if (!filter.success) return c.json({ success: false, error: 'Choose a valid payment filter.' }, 400);
+    try {
+      const db = repository(c);
+      const { view, live } = await presentationData(db, role(c), () => db.livePayments());
+      const synthetic = modeOf(view.settings) === 'live' ? [] : view.records;
+      const list = [...(live ?? []), ...mapShowcasePayments(synthetic)].sort((a,b) =>
+        (b.paymentDate ?? '').localeCompare(a.paymentDate ?? '') || a.squadId.localeCompare(b.squadId));
+      const { q, status, page } = filter.data;
+      const search = q.toLowerCase();
+      const filtered = list.filter(row => (!status || row.status === status)
+        && (!search || [row.squadId, row.teamName].some(value => value.toLowerCase().includes(search))));
+      return c.json(rows(view.settings, list, filtered, page));
     } catch (error) { return failure(c, error); }
   });
 
