@@ -543,7 +543,7 @@ export default function DashboardSidebar({
             {adminNavigation.filter(group => !('showcaseRestricted' in group) || canManageShowcase).map((group) => (
               <React.Fragment key={group.label ?? 'overview'}>
                 {group.label && <div className="dash-nav-group-label">{group.label}</div>}
-                {group.views.map(({ id, label }) => {
+                {group.views.filter(view => view.id !== 'showcasePresentation').map(({ id, label }) => {
                   const isActive = selectedSection === 'admin' && (adminSubView ?? 'dashboard') === id;
                   return (
                     <button

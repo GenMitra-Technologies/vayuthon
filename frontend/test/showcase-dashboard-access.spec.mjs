@@ -67,15 +67,13 @@ test('a system token cannot open Showcase Management from the dashboard', async 
 });
 
 
-test('the live overview keeps operational data separate until a Super Admin opens the demo', async ({ page }) => {
+test('unavailable presentation access leaves live overview on its existing route', async ({ page }) => {
   const hits = await open(page, 'super_admin', 'dashboard');
-  const shortcut = page.getByRole('link', { name: 'Open demo', exact: true });
-  await expect(shortcut).toHaveAttribute('href', '#admin/showcasePresentation?tab=overview');
+  await expect.poll(() => hits.includes('/api/showcase/presentation/status')).toBe(true);
   await expect.poll(() => hits.includes('/api/admin/registrations')).toBe(true);
-  expect(hits.some(path => path.startsWith('/api/showcase/presentation'))).toBe(false);
-  await shortcut.click();
-  await expect(page).toHaveURL(/#admin\/showcasePresentation\?tab=overview$/);
-  await expect.poll(() => hits.includes('/api/showcase/presentation/overview')).toBe(true);
-  await expect(page.getByText('You do not have access to this presentation.')).toBeVisible();
+  await expect(page).toHaveURL(/#admin$/);
+  await expect(page.getByRole('navigation', { name: 'Workspace navigation' })
+    .getByRole('button', { name: 'Showcase Presentation', exact: true })).toHaveCount(0);
+  expect(hits.filter(path => path.startsWith('/api/showcase/presentation'))).toEqual(['/api/showcase/presentation/status']);
   expect(hits).not.toContain('/api/admin/showcase');
 });

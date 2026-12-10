@@ -61,8 +61,13 @@ function Disclosure({ sticky = false }: { sticky?: boolean }) {
   </div>;
 }
 
-export function ShowcaseDirectory({ apiBase, token }: ShowcaseWorkspaceProps) {
-  const [tab, setTab] = useState<Tab>(sectionFromHash);
+export function ShowcaseDirectory({ apiBase, token, dashboardTab, dashboardTitle, onOpenLiveDashboard }: ShowcaseWorkspaceProps & {
+  dashboardTab?: Tab;
+  dashboardTitle?: string;
+  onOpenLiveDashboard?: () => void;
+}) {
+  const [legacyTab, setLegacyTab] = useState<Tab>(sectionFromHash);
+  const tab = dashboardTab ?? legacyTab;
   const [query, setQuery] = useState('');
   const [criteria, setCriteria] = useState(initialCriteria);
   const [reload, setReload] = useState(0);
@@ -85,6 +90,7 @@ export function ShowcaseDirectory({ apiBase, token }: ShowcaseWorkspaceProps) {
   }, [closeDetail]);
 
   useEffect(() => {
+    if (dashboardTab) return;
     function changeSection() {
       if (!window.location.hash.toLowerCase().startsWith(hashPath.toLowerCase())) {
         clear();
@@ -96,11 +102,11 @@ export function ShowcaseDirectory({ apiBase, token }: ShowcaseWorkspaceProps) {
       setError('');
       setQuery('');
       setCriteria(initialCriteria);
-      setTab(nextSection);
+      setLegacyTab(nextSection);
     }
     window.addEventListener('hashchange', changeSection);
     return () => window.removeEventListener('hashchange', changeSection);
-  }, [clear, tab]);
+  }, [clear, tab, dashboardTab]);
 
   useEffect(() => {
     let sequence = 0;
@@ -146,6 +152,7 @@ export function ShowcaseDirectory({ apiBase, token }: ShowcaseWorkspaceProps) {
         };
         validatePanel(next);
         if (!alive || !active || sequence !== key) return;
+        if (dashboardTab && next.data.mode === 'live') return;
         current.current = next;
         setPanel(next);
       } catch (failure) {
@@ -206,7 +213,7 @@ export function ShowcaseDirectory({ apiBase, token }: ShowcaseWorkspaceProps) {
       window.removeEventListener('focus', resume);
       document.removeEventListener('visibilitychange', onVisibility);
     };
-  }, [apiBase, token, criteria, reload, tab, clear]);
+  }, [apiBase, token, criteria, reload, tab, clear, dashboardTab]);
 
   async function openDetail(row: DetailRow) {
     const showing = current.current;
@@ -258,18 +265,23 @@ export function ShowcaseDirectory({ apiBase, token }: ShowcaseWorkspaceProps) {
     <div className="showcase-card">
       <div className="showcase-heading">
         <div><p className="dashboard-eyebrow">Read-only presentation</p>
-          <h2 className="dashboard-panel-title">{tab === 'squads' ? 'Squad presentation directory' : 'Presentation ' + section.label.toLowerCase()}</h2>
+          <h2 className="dashboard-panel-title">{dashboardTitle ?? (tab === 'squads' ? 'Squad presentation directory' : 'Presentation ' + section.label.toLowerCase())}</h2>
           <p className="dashboard-panel-copy">{displayed ? <><strong>{modeNames[displayed.data.mode]}</strong> · {section.scope}</> : 'Verifying presentation access'}</p>
         </div>
-        <a className="btn-builder-white showcase-exit" href={section.livePath} onClick={event => {
-          if (event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) clear();
-        }}>Back to live dashboard</a>
+        {dashboardTab && onOpenLiveDashboard && <button type="button" className="btn-builder-white showcase-exit"
+          onClick={onOpenLiveDashboard}>Switch to live data</button>}
+        {!dashboardTab && <a className="btn-builder-white showcase-exit" href={section.livePath} onClick={event => {
+          if (event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
+            clear();
+            onOpenLiveDashboard?.();
+          }
+        }}>Back to live dashboard</a>}
       </div>
-      <nav className="showcase-section-nav" aria-label="Presentation sections">
+      {!dashboardTab && <nav className="showcase-section-nav" aria-label="Presentation sections">
         {sections.map(item => <a key={item.id} href={hashPath + '?tab=' + item.id} aria-current={item.id === tab ? 'page' : undefined}>
           {item.label}
         </a>)}
-      </nav>
+      </nav>}
     </div>
     {synthetic && <Disclosure sticky />}
     <div className="showcase-card">
