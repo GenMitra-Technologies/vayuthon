@@ -69,11 +69,11 @@ test('a system token cannot open Showcase Management from the dashboard', async 
 
 test('unavailable presentation access leaves live overview on its existing route', async ({ page }) => {
   const hits = await open(page, 'super_admin', 'dashboard');
-  await expect.poll(() => hits.includes('/api/showcase/presentation/status')).toBe(true);
+  await expect.poll(() => hits.includes('/api/showcase/presentation/dashboard-squads')).toBe(true);
   await expect.poll(() => hits.includes('/api/admin/registrations')).toBe(true);
   await expect(page).toHaveURL(/#admin$/);
   await expect(page.getByRole('navigation', { name: 'Workspace navigation' })
     .getByRole('button', { name: 'Showcase Presentation', exact: true })).toHaveCount(0);
-  expect(hits.filter(path => path.startsWith('/api/showcase/presentation'))).toEqual(['/api/showcase/presentation/status']);
+  expect(hits.filter(path => path.startsWith('/api/showcase/presentation'))).toEqual(['/api/showcase/presentation/dashboard-squads']);
   expect(hits).not.toContain('/api/admin/showcase');
 });

@@ -132,6 +132,13 @@ export type ShowcasePresentationDetail = {
 
 /** Read-only projections used only inside an authorized presentation session. */
 export type PresentationSession = { mode: ShowcaseMode; disclosure: string | null; revision: number };
+export type ShowcaseDashboardRow = DirectorySquad & {
+  plan: RegistrationPlanId;
+  paymentStatus: ShowcasePaymentStatus;
+  simulatedAmountPaid: number;
+  members: { name: string; role: 'captain' | 'member'; college?: string; degree?: string }[];
+};
+export type ShowcaseDashboardSnapshot = PresentationSession & { records: ShowcaseDashboardRow[] };
 export const PRESENTATION_ACCOUNT_ROLES = ['captain', 'participant'] as const;
 export const PRESENTATION_PAYMENT_STATUSES = ['pending', 'paid', 'failed', 'refunded'] as const;
 export type PresentationAccount = {

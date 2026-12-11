@@ -179,10 +179,14 @@ export default function DashboardApp() {
     isAdminRole(user?.role) && user && !user.isSystemToken && !user.impersonation && !user.isAdminImpersonation &&
     primaryRoleRef.current === user.role ? `${user.id}:${user.role}` : null;
   const presentationScope = presentationTab ? showcaseIdentity : null;
-  const authorizedPresentation = useShowcaseDashboard(apiBase, token, presentationScope);
+  const useOriginalPresentation = presentationTab === 'overview' || presentationTab === 'squads';
+  const showcaseAccess = useShowcaseDashboard(apiBase, token, presentationScope, useOriginalPresentation);
+  const authorizedPresentation = showcaseAccess.state;
   const [liveDashboardScope, setLiveDashboardScope] = useState<string | null>(null);
   const liveOverride = Boolean(presentationScope && liveDashboardScope === presentationScope);
   const presentationState = liveOverride ? 'live' : authorizedPresentation;
+  const dashboardPresentation = liveOverride ? null : showcaseAccess.dashboard;
+  const readLiveAdmin = presentationState === 'live' || dashboardPresentation?.mode === 'combined';
   const [statusMsg, setStatusMsg] = useState<StatusNotification | null>(null);
   const [eventStatus, setEventStatus] = useState<string>('REGISTRATION_OPEN');
   const [submissionDeadline, setSubmissionDeadline] = useState<string | null>(null);
@@ -816,7 +820,7 @@ export default function DashboardApp() {
   }, [apiBase, token, user?.id, user?.role, activeTab, loading, sessionUnavailable, showAmbassador]);
 
   useEffect(() => {
-    if (loading || sessionUnavailable || !token || !isAdminRole(user?.role) || activeTab !== 'admin' || presentationState !== 'live') return;
+    if (loading || sessionUnavailable || !token || !isAdminRole(user?.role) || activeTab !== 'admin' || !readLiveAdmin) return;
     if (adminSubView !== 'dashboard' && adminSubView !== 'squads' && adminSubView !== 'seating' && adminSubView !== 'users') return;
     if (adminSubView === 'users' && user?.role !== 'super_admin') return;
     if (showCoordinatorWorkstreams) return;
@@ -867,7 +871,7 @@ export default function DashboardApp() {
       if (!controller.signal.aborted) setAdminRequest({ view: adminSubView, status: 'error' });
     });
     return () => controller.abort();
-  }, [activeTab, adminSubView, adminRefresh, apiBase, loading, presentationState, sessionUnavailable, showCoordinatorWorkstreams, token, user?.role]);
+  }, [activeTab, adminSubView, adminRefresh, apiBase, loading, readLiveAdmin, sessionUnavailable, showCoordinatorWorkstreams, token, user?.role]);
 
   const loadJudgeData = async (authToken: string, kind: 'summary' | 'queue') => {
     judgeReads.current[kind]?.abort();
@@ -1798,13 +1802,14 @@ export default function DashboardApp() {
               registrationSummary={adminSubView === 'dashboard' ? adminOverview?.summary : undefined}
               requestCounts={adminSubView === 'dashboard' ? adminOverview?.requestCounts : undefined}
               totalUserCount={adminOverview?.totalUsers}
-              dataStatus={!showCoordinatorWorkstreams && (adminSubView === 'dashboard' || adminSubView === 'squads' || adminSubView === 'seating' || (adminSubView === 'users' && user?.role === 'super_admin'))
+              dataStatus={dashboardPresentation?.mode !== 'showcase' && !showCoordinatorWorkstreams && (adminSubView === 'dashboard' || adminSubView === 'squads' || adminSubView === 'seating' || (adminSubView === 'users' && user?.role === 'super_admin'))
                 ? adminRequest?.view === adminSubView ? adminRequest.status : 'loading'
                 : 'ready'}
               userRole={user?.role}
               canManageShowcase={canManageShowcase}
               presentationTab={presentationTab}
               presentationState={presentationState}
+              dashboardPresentation={dashboardPresentation}
               onOpenLiveDashboard={showcaseIdentity ? () => setLiveDashboardScope(showcaseIdentity) : undefined}
               onRestorePresentation={liveOverride && authorizedPresentation === 'presentation' ? () => setLiveDashboardScope(null) : undefined}
               onRoleChange={handleRoleChange}

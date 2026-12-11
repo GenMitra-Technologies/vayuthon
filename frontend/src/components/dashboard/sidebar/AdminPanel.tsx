@@ -1,3 +1,5 @@
+import type { ShowcaseDashboardSnapshot } from '../../../../../shared/showcase-registration';
+import { showcaseOriginalData } from './admin/showcase-original-data';
 import type { DashboardPresentationTab } from '../use-showcase-dashboard';
 import DashboardLoader from '../DashboardLoader';
 import { AdminAccommodation } from './AccommodationWorkspace';
@@ -69,6 +71,7 @@ interface AdminPanelProps {
   canManageShowcase?: boolean;
   presentationTab: DashboardPresentationTab | null;
   presentationState: 'checking' | 'presentation' | 'live';
+  dashboardPresentation: ShowcaseDashboardSnapshot | null;
   onOpenLiveDashboard?: () => void;
   onRestorePresentation?: () => void;
   onRoleChange: (userId: string, newRole: string) => Promise<void>;
@@ -94,6 +97,7 @@ export default function AdminPanel({
   canManageShowcase = false,
   presentationTab,
   presentationState,
+  dashboardPresentation,
   onOpenLiveDashboard,
   onRestorePresentation,
   onRoleChange,
@@ -416,13 +420,18 @@ export default function AdminPanel({
   if (presentationTab && token && presentationState === 'checking') {
     return <DashboardLoader>Loading dashboard…</DashboardLoader>;
   }
-  if (presentationTab && token && presentationState === 'presentation') {
+  if (presentationTab && token && presentationState === 'presentation' && !dashboardPresentation) {
     return <div className="admin-panel-content">
       <ShowcaseDirectory key={presentationTab} apiBase={apiBase} token={token}
         dashboardTab={presentationTab} dashboardTitle={currentHeader.title} onOpenLiveDashboard={onOpenLiveDashboard} />
     </div>;
   }
 
+  const demo = dashboardPresentation?.mode === 'combined' || dashboardPresentation?.mode === 'showcase'
+    ? showcaseOriginalData(dashboardPresentation, adminRegistrations, registrationSummary) : null;
+  const displayedSquads = demo?.rows ?? adminRegistrations;
+  const displayedSummary = demo?.summary ?? registrationSummary;
+  const showcaseOnly = dashboardPresentation?.mode === 'showcase';
   const recordsStatus = dataStatus !== 'ready' ? (
       <section className="dash-card">
         {dataStatus === 'error' ? (
@@ -465,8 +474,12 @@ export default function AdminPanel({
         </div>
 
         <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
+          {demo && <>
+            <small role="status">Demo · includes simulated data</small>
+            {onOpenLiveDashboard && <button type="button" className="btn-builder-white" onClick={onOpenLiveDashboard}>Switch to live data</button>}
+          </>}
           {onRestorePresentation && <button type="button" className="btn-builder-white" onClick={onRestorePresentation}>Return to demo</button>}
-          {activeSubView === 'squads' && (
+          {activeSubView === 'squads' && !demo && (
             <div className="admin-squad-actions-dropdown">
               <button ref={squadActionsTrigger} type="button" className="admin-squad-actions-trigger"
                 aria-label="Squad actions" aria-expanded={squadActionsOpen}
@@ -551,7 +564,7 @@ export default function AdminPanel({
           </button>
           )}
 
-          {currentHeader.showExport && activeSubView !== 'squads' && (
+          {currentHeader.showExport && !demo && activeSubView !== 'squads' && (
             <>
               <button
                 type="button"
@@ -611,13 +624,13 @@ export default function AdminPanel({
       {activeSubView === 'dashboard' && (
         <AdminOverview
           apiBase={apiBase}
-          token={token}
-          adminRegistrations={adminRegistrations}
-          registrationSummary={registrationSummary}
-          requestCounts={requestCounts}
-          adminUsers={adminUsers}
+          token={showcaseOnly ? null : token}
+          adminRegistrations={displayedSquads}
+          registrationSummary={displayedSummary}
+          requestCounts={showcaseOnly ? undefined : requestCounts}
+          adminUsers={demo ? [] : adminUsers}
           isSuperAdmin={isSuperAdmin}
-          totalUserCount={totalUserCount}
+          totalUserCount={showcaseOnly ? 0 : totalUserCount}
           setActiveSubView={setActiveSubView}
           onPendingRegistrations={() => {
             setStatusFilter('pending');
@@ -626,15 +639,16 @@ export default function AdminPanel({
         />
       )}
       {activeSubView === 'squads' && (
-        <AdminRegistrationStats adminRegistrations={adminRegistrations} isSuperAdmin={isSuperAdmin} totalUserCount={totalUserCount} />
+        <AdminRegistrationStats adminRegistrations={displayedSquads} registrationSummary={demo?.summary} isSuperAdmin={isSuperAdmin} totalUserCount={showcaseOnly ? 0 : totalUserCount} />
       )}
 
       {rosterView && (
         <AdminSquadRoster
           key={rosterView}
-          adminRegistrations={adminRegistrations}
+          adminRegistrations={displayedSquads}
+          readOnly={Boolean(demo)}
           activeSubView={rosterView}
-          linkedSquadId={linkedSquadId}
+          linkedSquadId={linkedSquadId?.startsWith('SHOWCASE-') && !displayedSquads.some(squad => squad.id === linkedSquadId) ? null : linkedSquadId}
           apiBase={apiBase}
           token={token}
           onRefresh={onRefresh}
