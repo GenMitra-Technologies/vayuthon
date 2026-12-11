@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
-import { escapeEmailHtml } from './event-email-template.ts';
+import { escapeEmailHtml, renderEventEmail } from './event-email-template.ts';
 import { ReminderService } from './reminder-service.ts';
 
 export function broadcastDatabase(env: Record<string, string>) {
@@ -12,6 +12,16 @@ export function broadcastDatabase(env: Record<string, string>) {
 }
 
 type BroadcastEmailJob = { broadcast_id: string; email: string; title: string; message: string; link: string | null; claimed_at: string };
+
+function safeEmailActionUrl(value: string | null): string | undefined {
+  if (!value) return;
+  try {
+    const url = new URL(value);
+    if ((url.protocol === 'https:' || url.protocol === 'http:') && !url.username && !url.password) return url.href;
+  } catch {
+    // A missing or invalid historical link should not prevent the email.
+  }
+}
 
 export async function processBroadcastEmails(env: Record<string, string>) {
   const db = broadcastDatabase(env);
@@ -59,13 +69,23 @@ export async function processBroadcastEmails(env: Record<string, string>) {
       await update(job, 'skipped');
       continue;
     }
+    // Keep the approved subject/body from the queue and use the same branded
+    // HTML as the rest of the event's email. Never interpolate unescaped copy.
+    const link = safeEmailActionUrl(job.link);
+    const body = job.message.split(/\r?\n[ \t]*\r?\n/).map(paragraph =>
+      '<p>' + escapeEmailHtml(paragraph).replace(/\r?\n/g, '<br>') + '</p>',
+    ).join('');
     const result = await mail.sendEmail({
       to: job.email,
       subject: job.title,
-      text: job.link ? `${job.message}\n\n${job.link}` : job.message,
-      html: `<p>${escapeEmailHtml(job.message).replace(/\r?\n/g, '<br>')}</p>${
-        job.link ? `<p><a href="${escapeEmailHtml(job.link)}">Open link</a></p>` : ''
-      }`,
+      text: link ? `${job.message}\n\n${link}` : job.message,
+      html: renderEventEmail({
+        subject: job.title,
+        label: pendingSquad ? 'Registration follow-up' : 'Event update',
+        heading: pendingSquad ? 'Find or create your VAYUTHON squad' : job.title,
+        body,
+        action: link ? { url: link, label: pendingSquad ? 'Continue registration' : 'Open link' } : undefined,
+      }),
       templateType: pendingSquad ? 'pending_squad_follow_up' : 'targeted_broadcast',
       metadata: { broadcastId: job.broadcast_id },
     }).catch(() => null);
