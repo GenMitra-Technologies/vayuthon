@@ -1,9 +1,51 @@
+import { REGISTRATION_PLANS } from '../../../../../../shared/registration-plans';
 import ListPagination, { useListPagination } from '../../../ListPagination';
 import React, { useState } from 'react';
 import { mediumColors } from './admin-record-colors';
 import type { SquadRegistration } from './admin-roster-types';
 
 type TableEdit = { teamId: string; value: string; conflict?: string; error?: string };
+
+const registrationPlans = Object.values(REGISTRATION_PLANS);
+
+function recordedPlan(squad: SquadRegistration): string | undefined {
+  return squad.plan || squad.payment?.plan
+    || registrationPlans.find((plan) => plan.price === squad.originalPrice)?.id;
+}
+
+function isConfirmed(squad: SquadRegistration) {
+  return ['confirmed', 'checked_in'].includes(squad.status)
+    || ['success', 'paid', 'captured'].includes(squad.payment?.status || '');
+}
+
+function RegistrationPlanCounts({ squads }: { squads: SquadRegistration[] }) {
+  const counts = new Map(registrationPlans.map((plan) => [plan.id as string, {
+    name: plan.name, total: 0, confirmed: 0,
+  }]));
+  const other = { name: 'Other / not recorded', total: 0, confirmed: 0 };
+  for (const squad of squads) {
+    const plan = recordedPlan(squad);
+    const count = (plan ? counts.get(plan) : undefined) ?? other;
+    count.total++;
+    if (isConfirmed(squad)) count.confirmed++;
+  }
+  const groups = [...counts.values(), ...(other.total ? [other] : [])];
+
+  return (
+    <section className="admin-squad-plan-counts" aria-labelledby="admin-squad-plan-counts-title">
+      <h3 id="admin-squad-plan-counts-title">Registrations by plan</h3>
+      <p>Counts cover the full list, before search or filters.</p>
+      <dl>
+        {groups.map(({ name, total, confirmed }) => (
+          <div key={name}>
+            <dt>{name}</dt>
+            <dd><strong>{total}</strong> {total === 1 ? 'squad' : 'squads'} <span>· {confirmed} confirmed</span></dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  );
+}
 
 interface AdminSquadRosterProps {
   adminRegistrations: SquadRegistration[];
@@ -86,8 +128,7 @@ export default function AdminSquadRoster({
       || Boolean(queryDigits && phones.some((phone) => phone?.replace(/\D/g, '').includes(queryDigits)));
 
     const matchesMedium = mediumFilter === 'all' || (t.medium || '').toLowerCase() === mediumFilter;
-    const confirmed = ['confirmed', 'checked_in'].includes(t.status) || ['success', 'captured'].includes(t.payment?.status || '');
-    const matchesStatus = statusFilter === 'all' || (statusFilter === 'confirmed' ? confirmed : !confirmed);
+    const matchesStatus = statusFilter === 'all' || (statusFilter === 'confirmed' ? isConfirmed(t) : !isConfirmed(t));
 
     return matchesSearch && matchesMedium && matchesStatus && (!isSeating || !unassignedOnly || !t.tableNumber?.trim());
   });
@@ -142,6 +183,7 @@ export default function AdminSquadRoster({
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+      {!isSeating && !linkedSquadId && <RegistrationPlanCounts squads={adminRegistrations} />}
       {/* Filter Bar */}
       <div style={{
         background: '#FFFFFF',
@@ -276,6 +318,8 @@ export default function AdminSquadRoster({
                 {displayedSquads.map((team) => {
                   const med = (team.medium || 'software').toLowerCase();
                   const medStyle = mediumColors[med] || mediumColors.software;
+                  const plan = recordedPlan(team);
+                  const includesMeals = plan === 'team_pass_meals';
                   const isExpanded = linkedSquadId === team.id;
                   const participants = team.participants || [];
                   const assignments = team.assignments || [];
@@ -319,16 +363,16 @@ export default function AdminSquadRoster({
                           <span style={{
                             display: 'inline-flex',
                             alignItems: 'center',
-                            border: `1px solid ${(team.plan || team.payment?.plan) === 'team_pass_meals' ? '#A7F3D0' : '#CBD5E1'}`,
+                            border: `1px solid ${includesMeals ? '#A7F3D0' : '#CBD5E1'}`,
                             borderRadius: '5px',
                             padding: '3px 7px',
-                            background: (team.plan || team.payment?.plan) === 'team_pass_meals' ? '#ECFDF5' : '#F8FAFC',
-                            color: (team.plan || team.payment?.plan) === 'team_pass_meals' ? '#047857' : '#475569',
+                            background: includesMeals ? '#ECFDF5' : '#F8FAFC',
+                            color: includesMeals ? '#047857' : '#475569',
                             fontSize: '10.5px',
                             fontWeight: 700,
                             whiteSpace: 'nowrap',
                           }}>
-                            {(team.plan || team.payment?.plan) === 'team_pass_meals' ? 'Team Pass + Meals' : (team.plan || team.payment?.plan) === 'team_pass' ? 'Team Pass' : team.plan || team.payment?.plan || (team.originalPrice === 1199 ? 'Team Pass + Meals' : team.originalPrice === 499 ? 'Team Pass' : 'Not recorded')}
+                            {registrationPlans.find((entry) => entry.id === plan)?.name ?? plan ?? 'Not recorded'}
                           </span>
                         </td>
 

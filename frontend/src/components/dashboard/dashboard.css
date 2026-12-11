@@ -2790,6 +2790,27 @@ body:has(.dashboard-modal[open]) {
 .admin-request-settings-deadline .dashboard-control { min-height: 36px; }
 .admin-request-settings-help { font-size: 12px; }
 
+.admin-squad-plan-counts {
+  padding: 12px 14px;
+  border: 1px solid #CBD5E1;
+  border-radius: 10px;
+  background: #FFFFFF;
+  box-shadow: 2px 2px 0 #0B0F19;
+}
+.admin-squad-plan-counts h3 { margin: 0; font: 800 14px 'Space Grotesk', sans-serif; color: #0B0F19; }
+.admin-squad-plan-counts p { margin: 2px 0 10px; font-size: 12px; color: #475569; }
+.admin-squad-plan-counts dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr));
+  gap: 8px;
+  margin: 0;
+}
+.admin-squad-plan-counts dl > div { padding: 8px 10px; border: 1px solid #E2E8F0; border-radius: 6px; background: #F8FAFC; }
+.admin-squad-plan-counts dt { font-size: 12px; font-weight: 700; color: #334155; }
+.admin-squad-plan-counts dd { margin: 2px 0 0; font-size: 12px; color: #334155; }
+.admin-squad-plan-counts dd strong { font: 800 16px 'Space Grotesk', sans-serif; color: #0B0F19; }
+.admin-squad-plan-counts dd span { white-space: nowrap; color: #047857; }
+
 .admin-squad-filter-group {
   display: flex;
   flex-wrap: wrap;
