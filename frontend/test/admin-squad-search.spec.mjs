@@ -64,7 +64,7 @@ test('Squads shows whole-roster registration counts by plan, not just the curren
   await page.goto(`${origin}/dashboard/#admin/squads`);
   const summary = page.getByRole('region', { name: 'Registrations by plan' });
   await expect(summary).toBeVisible();
-  const count = (plan) => summary.locator('dl > div').filter({ has: summary.getByText(plan, { exact: true }) });
+  const count = (plan) => summary.locator('dl > div').filter({ has: page.getByText(plan, { exact: true }) });
   await expect(count('Team Pass')).toHaveText(/21 squads · 1 confirmed/);
   await expect(count('Team Pass + Meals')).toHaveText(/3 squads · 2 confirmed/);
   await expect(count('Other / not recorded')).toHaveText(/1 squad · 0 confirmed/);
