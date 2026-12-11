@@ -415,3 +415,30 @@ test('genuine account/payment projections do not select identifiers or duplicate
   assert.doesNotMatch(JSON.stringify({ accounts,payments }),/PRIVATE/);
   assert.deepEqual(hits,['/rest/v1/event_config','/rest/v1/profiles','/rest/v1/teams']);
 });
+
+
+test('original dashboard overlay reads only authorized synthetic projections', async t => {
+  const { req, calls } = fixture(t);
+  const path = presentation + '/dashboard-squads';
+  assert.equal((await req(path)).status, 401);
+  assert.equal((await req(path, 'admin')).status, 403);
+  assert.equal((await req(path, 'helpdesk')).status, 403);
+  assert.deepEqual((await (await req(path, 'super_admin')).json()).records, []);
+  const act = (action, payload) => req(management, 'super_admin', {action, payload});
+  assert.equal((await act('save', {record: record('NATIVE')})).status, 200);
+  assert.equal((await act('settings', {enabled:true, mode:'combined', audience:'admin_staff', expectedRevision:1})).status, 200);
+  const response = await req(path, 'admin');
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get('Cache-Control'), /private.*no-store/);
+  const data = await response.json();
+  assert.equal(data.mode, 'combined');
+  assert.deepEqual(data.records.map(row => row.id), ['SHOWCASE-NATIVE']);
+  assert.equal(data.records[0].members[0].name, 'Demo Captain');
+  assert.equal(data.records[0].members[0].email, undefined);
+  assert.equal(data.records[0].payment, undefined);
+  assert.equal(data.records[0].sampleInvoice, undefined);
+  assert.equal((await act('disable', {})).status, 200);
+  assert.equal((await req(path, 'admin')).status, 403);
+  assert.deepEqual((await (await req(path, 'super_admin')).json()).records, []);
+  assert.deepEqual(calls.map(([action]) => action), ['save', 'settings', 'disable']);
+});

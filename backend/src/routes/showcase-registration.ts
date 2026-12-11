@@ -5,7 +5,7 @@ import { readSessionBearer } from '../services/browser-session.ts';
 import { DatabaseService } from '../services/supabase.ts';
 import {
   PRESENTATION_ACCOUNT_ROLES, PRESENTATION_PAYMENT_STATUSES, SHOWCASE_DISCLOSURE, SHOWCASE_ID_PATTERN, SHOWCASE_PAGE_SIZE, SHOWCASE_STATUSES, SHOWCASE_TRACKS,
-  type DirectorySquad, type PresentationAccount, type PresentationOverview, type PresentationPage, type ShowcaseMode, type ShowcaseSettings,
+  type DirectorySquad, type PresentationAccount, type PresentationOverview, type PresentationPage, type ShowcaseMode, type ShowcaseSettings, type ShowcaseDashboardSnapshot,
 } from '../../../shared/showcase-registration.ts';
 import {
   configuredShowcasePlans, configuredShowcaseTeamLimits, makeShowcaseRepository, mapShowcase, mapShowcaseAccounts,
@@ -165,6 +165,26 @@ export function createShowcaseRouters(makeRepository: RepositoryFactory = makeSh
   presentation.get('/status', async c => {
     try { return c.json(session((await repository(c).viewer(role(c), true)).settings)); }
     catch (error) { return failure(c, error); }
+  });
+
+  // Only isolated rows for the native dashboard components. No genuine data,
+  // gateway references, operational identifiers or member contacts are added here.
+  presentation.get('/dashboard-squads', async c => {
+    try {
+      const view = await repository(c).viewer(role(c));
+      const access = session(view.settings);
+      const result: ShowcaseDashboardSnapshot = {
+        ...access,
+        records: access.mode === 'live' ? [] : view.records.map(entry => ({
+          ...mapShowcase(entry),
+          plan: entry.record.planId,
+          paymentStatus: entry.record.payment.status,
+          simulatedAmountPaid: entry.record.payment.status === 'paid' ? entry.record.payment.total : 0,
+          members: entry.record.members.map(({ name, role, college, degree }) => ({ name, role, college, degree })),
+        })),
+      };
+      return c.json(result);
+    } catch (error) { return failure(c, error); }
   });
 
   presentation.get('/', async c => {

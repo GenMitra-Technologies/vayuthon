@@ -6,6 +6,7 @@ type TableEdit = { teamId: string; value: string; conflict?: string; error?: str
 
 interface AdminSquadRosterProps {
   adminRegistrations: SquadRegistration[];
+  readOnly?: boolean;
   activeSubView: 'squads' | 'seating';
   linkedSquadId: string | null;
   apiBase: string;
@@ -17,7 +18,7 @@ interface AdminSquadRosterProps {
 }
 
 export default function AdminSquadRoster({
-  adminRegistrations, activeSubView, linkedSquadId, apiBase, token,
+  adminRegistrations, readOnly = false, activeSubView, linkedSquadId, apiBase, token,
   onRefresh, onTableSaved, statusFilter, setStatusFilter,
 }: AdminSquadRosterProps) {
   const isSeating = activeSubView === 'seating';
@@ -34,6 +35,7 @@ export default function AdminSquadRoster({
   const [copiedTeamId, setCopiedTeamId] = useState<string | null>(null);
 
   const saveTable = async (edit: TableEdit, teamName: string) => {
+    if (readOnly) return;
     setSavingTable(true);
     setTableNotice('');
     try {
@@ -100,7 +102,7 @@ export default function AdminSquadRoster({
 
   const handleStaffAssignment = async (event: React.SubmitEvent, teamId: string) => {
     event.preventDefault();
-    if (!token) return;
+    if (readOnly || !token) return;
     setAssigningTeamId(teamId);
     try {
       const res = await fetch(`${apiBase}/api/admin/assignments`, {
@@ -119,7 +121,7 @@ export default function AdminSquadRoster({
   };
 
   const handleRemoveAssignment = async (teamId: string, assignment: NonNullable<SquadRegistration['assignments']>[number]) => {
-    if (!token) return;
+    if (readOnly || !token) return;
     setRemovingAssignmentId(assignment.id);
     try {
       const res = await fetch(`${apiBase}/api/admin/assignments/${teamId}/${assignment.staffId}/${assignment.assignmentType}`, {
@@ -401,10 +403,10 @@ export default function AdminSquadRoster({
                                   <div className="admin-squad-detail-label">Table allocation</div>
                                   <p>{team.tableNumber?.trim() || 'Unassigned'}</p>
                                 </div>
-                                {!isSeating && (
+                                {!isSeating && !readOnly && (
                                   <a className="btn-builder-white" href={`#admin/seating?squad=${encodeURIComponent(team.id)}`}>Manage seating</a>
                                 )}
-                                {isSeating && tableEdit?.teamId !== team.id && (
+                                {isSeating && !readOnly && tableEdit?.teamId !== team.id && (
                                   <button
                                     type="button"
                                     className="btn-builder-white"
@@ -419,7 +421,7 @@ export default function AdminSquadRoster({
                                   </button>
                                 )}
                               </div>
-                              {isSeating && tableEdit && tableEdit.teamId === team.id && (
+                              {isSeating && !readOnly && tableEdit && tableEdit.teamId === team.id && (
                                 <form
                                   onSubmit={(event) => {
                                     event.preventDefault();
@@ -458,7 +460,7 @@ export default function AdminSquadRoster({
                               <div className="admin-squad-detail-label">Registration payment</div>
                               <p>{team.payment?.status ? `Latest payment: ${team.payment.status}` : 'No payment status recorded'}</p>
                               {typeof team.amountPaid === 'number' && <p>Recorded amount paid: ₹{team.amountPaid.toLocaleString('en-IN')}</p>}
-                              {team.plan === 'team_pass' && (
+                              {!readOnly && team.plan === 'team_pass' && (
                                 <a className="btn-builder-white" href={`#admin/upgrades?squad=${encodeURIComponent(team.id)}`}>Review plan upgrade</a>
                               )}
                             </div>
@@ -469,7 +471,7 @@ export default function AdminSquadRoster({
                             <div style={{ fontSize: '11px', fontWeight: 800, marginBottom: '6px', color: '#0B0F19', fontFamily: "'Space Grotesk', sans-serif" }}>
                               ROSTER MEMBERS ({participants.length}):
                               {' '}
-                              <a href={`/desk/consent?squad=${encodeURIComponent(team.id)}`}>Open squad in Desk Consent</a>
+                              {!readOnly && <a href={`/desk/consent?squad=${encodeURIComponent(team.id)}`}>Open squad in Desk Consent</a>}
                             </div>
                             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '8px' }}>
                               {participants.map((p, pIdx) => (
@@ -514,7 +516,7 @@ export default function AdminSquadRoster({
                               </div>
                               <div>
                                 <div style={{ fontSize: '10px', fontWeight: 800, color: '#4338CA', fontFamily: "'JetBrains Mono', monospace", marginBottom: '6px' }}>ASSIGNED JUDGES ({juryAssignments.length})</div>
-                                <a href={`#admin/deliberation?tab=assignments&squad=${encodeURIComponent(team.id)}`}>View judge assignments</a>
+                                {!readOnly && <a href={`#admin/deliberation?tab=assignments&squad=${encodeURIComponent(team.id)}`}>View judge assignments</a>}
                                 {juryAssignments.length === 0 ? <div style={{ fontSize: '11px', color: '#64748B' }}>No judge assigned.</div> : juryAssignments.map((assignment) => (
                                   <div key={assignment.id} style={{ display: 'flex', justifyContent: 'space-between', gap: '8px', alignItems: 'center', background: '#EEF2FF', border: '1px solid #C7D2FE', borderRadius: '6px', padding: '6px 8px', marginBottom: '5px' }}>
                                     <div style={{ minWidth: 0 }}><div style={{ fontSize: '11px', fontWeight: 700, overflowWrap: 'anywhere' }}>{assignment.staff?.fullName || assignment.staff?.email || 'Assigned judge'}</div><div style={{ fontSize: '10px', color: '#4F46E5', overflowWrap: 'anywhere' }}>{assignment.staff?.email}</div></div>
@@ -532,14 +534,14 @@ export default function AdminSquadRoster({
                                 </div>
                               ))}
                             </div>
-                            <form onSubmit={(event) => handleStaffAssignment(event, team.id)} style={{ marginTop: '12px', paddingTop: '12px', borderTop: '1px solid #E2E8F0', display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
+                            {!readOnly && <form onSubmit={(event) => handleStaffAssignment(event, team.id)} style={{ marginTop: '12px', paddingTop: '12px', borderTop: '1px solid #E2E8F0', display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
                               <strong style={{ fontSize: '11px' }}>Assign staff</strong>
                               <input maxLength={150} required type="email" value={assignmentEmail} onChange={(e) => setAssignmentEmail(e.target.value)} placeholder="Mentor or judge email" style={{ flex: '1 1 190px', padding: '7px', border: '1px solid #CBD5E1', borderRadius: '6px', fontSize: '11px' }} />
                               <select value={assignmentType} onChange={(e) => setAssignmentType(e.target.value as 'mentor' | 'jury')} style={{ padding: '7px', border: '1px solid #CBD5E1', borderRadius: '6px', fontSize: '11px' }}>
                                 <option value="mentor">Mentor</option><option value="jury">Jury</option>
                               </select>
                               <button type="submit" disabled={assigningTeamId === team.id} className="btn-builder" style={{ padding: '7px 10px', cursor: 'pointer', fontSize: '11px' }}>{assigningTeamId === team.id ? 'Assigning…' : 'Assign'}</button>
-                            </form>
+                            </form>}
                             </>}
                           </td>
                         </tr>

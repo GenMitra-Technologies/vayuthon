@@ -300,102 +300,75 @@ test('demo tabs share combined totals and read-only data, including on a phone',
 });
 
 
-test('Combined Presentation uses the existing Admin tabs and returns to live on disable', async ({ page }) => {
+const nativeSample = { ...simulation, plan: plan.id, paymentStatus: 'paid',
+  simulatedAmountPaid: plan.price, members: [{ name: 'Fictional Captain', role: 'captain' }] };
+const nativeGenuine = { ...live, publicId: live.squadId, createdAt: live.registeredAt, medium: live.track,
+  participantCount: live.teamSize, captain: { name: 'Private fixture captain', email: 'private@example.invalid' } };
+
+test('combined data keeps the original Overview cards and original Squads table', async ({ page }) => {
   let mode = 'combined';
   let revision = 8;
   const requests = await boot(page, 'squads', async (route, url) => {
-    const base = '/api/showcase/presentation';
     if (url.pathname === '/api/admin/registrations') {
-      await route.fulfill({ json: { success: true, teams: [], summary: {
-        totalSquads: 0, totalBuilders: 0, hardwareHybridCount: 0, softwareCount: 0, confirmedCount: 0,
+      await route.fulfill({ json: { success: true, teams: [nativeGenuine], summary: {
+        totalSquads: 41, totalBuilders: 123, hardwareHybridCount: 12, softwareCount: 29, confirmedCount: 38,
       } } });
       return true;
     }
-    if (!url.pathname.startsWith(base)) return false;
+    if (url.pathname !== '/api/showcase/presentation/dashboard-squads') return false;
     expect(route.request().method()).toBe('GET');
-    const session = { mode, revision, disclosure: mode === 'combined' ? 'Demo' : null };
-    const resource = url.pathname.slice(base.length);
-    if (resource === '/status') await route.fulfill({ json: session });
-    else if (resource === '/overview') await route.fulfill({ json: { ...session, counts: {
-      squads: 2, confirmed: 2, accounts: 2, payments: 2, paidPayments: 2, paidAmount: 1997, currency: 'INR',
-    } } });
-    else if (resource === '/' + simulation.id) await route.fulfill({ json: {
-      ...session, record: simulation, details: normalized(input),
-    } });
-    else {
-      const squads = mode === 'combined' ? [live, simulation] : [live];
-      const records = resource === '/accounts' ? squads.map(row => ({
-        id: row.id, displayName: row.teamName + ' Account', role: 'captain', createdAt: '2026-12-10',
-      })) : resource === '/payments' ? squads.map(row => ({
-        id: row.id, squadId: row.squadId, teamName: row.teamName, status: 'paid', amount: 499, currency: 'INR', paymentDate: '2026-12-10',
-      })) : squads;
-      await route.fulfill({ json: { ...session, records, page: 1, pageSize: 30, total: records.length, matched: records.length } });
-    }
+    await route.fulfill({ json: { mode, revision, disclosure: 'Demo', records: mode === 'live' ? [] : [nativeSample] } });
     return true;
   });
-
-  const topNav = page.getByRole('navigation', { name: 'Workspace navigation' });
+  const nav = page.getByRole('navigation', { name: 'Workspace navigation' });
   const notice = page.getByText('Demo · includes simulated data', { exact: true });
-  const list = page.getByRole('list', { name: 'Presentation squads' });
-  await expect(page).toHaveURL(/#admin\/squads$/);
-  await expect(list.getByText('Genuine fixture', { exact: true })).toBeVisible();
-  await expect(list.getByText('Fictional squad', { exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Squad actions', exact: true })).toHaveCount(0);
+  const roster = page.getByRole('table').filter({ has: page.getByRole('columnheader', { name: 'ACTIONS' }) });
+  await expect(roster.getByRole('row').filter({ hasText: 'Genuine fixture' })).toBeVisible();
+  await expect(roster.getByRole('row').filter({ hasText: 'Fictional squad' })).toBeVisible();
   await expect(page.getByRole('navigation', { name: 'Presentation sections' })).toHaveCount(0);
   await expect(notice).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Squad actions' })).toHaveCount(0);
 
-  await topNav.getByRole('button', { name: 'Overview', exact: true }).click();
+  await nav.getByRole('button', { name: 'Overview', exact: true }).click();
   await expect(page).toHaveURL(/#admin$/);
-  await expect(page.getByText('Total squads', { exact: true })).toBeVisible();
-  await expect(page.getByText('Not an official revenue total', { exact: true })).toBeVisible();
+  await expect(page.getByText('Needs attention', { exact: true })).toBeVisible();
+  await expect(page.getByText('Recent Squad Registrations', { exact: true })).toBeVisible();
+  await expect(page.getByText('42 squads registered (39 confirmed) →', { exact: true })).toBeVisible();
+  await expect(page.getByText('Not an official revenue total')).toHaveCount(0);
+  await expect(page.getByText('Private fixture captain')).toHaveCount(0);
+  await expect(page.getByText('Fictional squad', { exact: true })).toBeVisible();
 
-  await topNav.getByRole('button', { name: 'Accounts & Access', exact: true }).click();
-  await expect(page).toHaveURL(/#admin\/users$/);
-  await expect(page.getByRole('row').filter({ hasText: 'Genuine fixture Account' })).toBeVisible();
-  await expect(page.getByRole('row').filter({ hasText: 'Fictional squad Account' })).toBeVisible();
-
-  await topNav.getByRole('button', { name: 'Payment Methods', exact: true }).click();
-  await expect(page).toHaveURL(/#admin\/payments$/);
-  await expect(page.getByRole('row').filter({ hasText: 'Genuine fixture' })).toBeVisible();
-  await expect(page.getByRole('row').filter({ hasText: 'Fictional squad' })).toBeVisible();
-  await expect(notice).toBeVisible();
-  expect(requests).not.toContain('/api/admin/registrations');
-  expect(requests).not.toContain('/api/admin/users');
-
-  await topNav.getByRole('button', { name: 'Squads', exact: true }).click();
+  await nav.getByRole('button', { name: 'Squads', exact: true }).click();
   await page.setViewportSize({ width: 360, height: 800 });
-  await list.getByRole('button', { name: 'View Fictional squad' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Fictional squad', exact: true });
-  await expect(dialog.getByRole('heading', { name: 'Sample invoice (simulation only)' })).toBeVisible();
+  await page.getByRole('button', { name: 'View details for Fictional squad' }).click();
+  await expect(page.getByText('Fictional Captain', { exact: true })).toBeVisible();
+  await expect(page.getByText('Assign staff', { exact: true })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Manage seating' })).toHaveCount(0);
   mode = 'live'; revision++;
-  await expect(dialog).toHaveCount(0, { timeout: 8_000 });
   await expect(notice).toHaveCount(0, { timeout: 8_000 });
-  await expect(list).toHaveCount(0);
-  await expect(page).toHaveURL(/#admin\/squads$/);
-  await expect.poll(() => requests.includes('/api/admin/registrations')).toBe(true);
-  await expect(page.getByRole('button', { name: 'Squad actions', exact: true })).toBeVisible();
+  await expect(page.getByText('Fictional squad', { exact: true })).toHaveCount(0);
+  await expect(roster.getByRole('row').filter({ hasText: 'Genuine fixture' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Squad actions' })).toBeVisible();
+  expect(requests).not.toContain('/api/showcase/presentation/overview');
+  expect(requests).not.toContain('/api/admin/showcase');
 });
 
-
-test('staff can return to real operations without turning off the demo for others', async ({ page }) => {
+test('Showcase Only uses the original table without loading genuine records', async ({ page }) => {
   const requests = await boot(page, 'squads', async (route, url) => {
-    const path = '/api/showcase/presentation';
-    const session = { mode: 'combined', revision: 11, disclosure: 'Demo' };
-    if (url.pathname === path + '/status') await route.fulfill({ json: session });
-    else if (url.pathname === path) await route.fulfill({ json: {
-      ...session, records: [live, simulation], page: 1, pageSize: 30, matched: 2, total: 2,
-    } });
-    else return false;
+    if (url.pathname !== '/api/showcase/presentation/dashboard-squads') return false;
+    await route.fulfill({ json: { mode: 'showcase', revision: 11, disclosure: 'Demo', records: [nativeSample] } });
     return true;
   });
   const notice = page.getByText('Demo · includes simulated data', { exact: true });
   await expect(notice).toBeVisible();
+  await expect(page.getByRole('row').filter({ hasText: 'Fictional squad' })).toBeVisible();
+  expect(requests).not.toContain('/api/admin/registrations');
+
   await page.getByRole('button', { name: 'Switch to live data' }).click();
   await expect(notice).toHaveCount(0);
-  await expect(page).toHaveURL(/#admin\/squads$/);
   await expect.poll(() => requests.includes('/api/admin/registrations')).toBe(true);
   await page.getByRole('button', { name: 'Return to demo' }).click();
   await expect(notice).toBeVisible();
-  await expect(page.getByRole('list', { name: 'Presentation squads' }).getByText('Fictional squad')).toBeVisible();
+  await expect(page.getByRole('row').filter({ hasText: 'Fictional squad' })).toBeVisible();
   expect(requests).not.toContain('/api/admin/showcase');
 });

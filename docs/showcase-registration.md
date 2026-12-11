@@ -15,8 +15,9 @@ invoices, send messages, or change event counts and operations.
    Admin, or choose signed-in administrators who already have Admin access.
 4. Save the settings and use the existing **Overview**, **Squads**,
    **Accounts & Access**, and **Payment Methods** tabs. No separate demo
-   navigation is needed. Authorized viewers get one combined list or total per
-   tab, with a single session notice and no per-record labels. These
+   navigation is needed. Overview keeps its original cards with combined
+   registration totals; Squads keeps its original table with both sets of rows.
+   One session notice applies to the whole view; individual rows have no badges. These
    presentation views are read-only. Official data, exports, and financial
    reporting remain unchanged. Use **Switch to live data** to manage genuine
    records in your dashboard without changing the setting for others.
