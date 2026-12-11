@@ -1,6 +1,7 @@
 import ActionDialog from '../../ActionDialog';
 import ConfirmActionDialog from '../../ConfirmActionDialog';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
+import AdminReferralDetails from './AdminReferralDetails';
 import { createPortal } from 'react-dom';
 import ModalPortal from '../../ModalPortal';
 import { formatEventTime } from '../../submission-window';
@@ -56,7 +57,12 @@ export default function AdminReferralsPanel({ apiBase, token, initialTab }: Admi
   const [ambassadors, setAmbassadors] = useState<AmbassadorRecord[]>([]);
   const [exclusions, setExclusions] = useState<any[]>([]);
   const [milestoneFilter, setMilestoneFilter] = useState('all');
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [loadFailures, setLoadFailures] = useState<string[]>([]);
+  const [ambassadorsLoaded, setAmbassadorsLoaded] = useState(false);
+  const [exclusionsLoaded, setExclusionsLoaded] = useState(false);
+  const latestLoad = useRef(0);
+  const overviewUnavailable = loadFailures.includes('referral overview');
   const [savingConfig, setSavingConfig] = useState(false);
   const [statusFilter, setStatusFilter] = useState<'all' | 'pending' | 'approved' | 'rejected' | 'suspended' | 'disqualified'>('all');
   const [searchQuery, setSearchQuery] = useState('');
@@ -132,55 +138,64 @@ export default function AdminReferralsPanel({ apiBase, token, initialTab }: Admi
   };
 
   useEffect(() => {
-    loadData();
-  }, [token]);
+    setOverview(null);
+    setAmbassadors([]);
+    setExclusions([]);
+    setAmbassadorsLoaded(false);
+    setExclusionsLoaded(false);
+    void loadData();
+    return () => { latestLoad.current++; };
+  }, [apiBase, token]);
 
   const loadData = async (clearMessage = true) => {
     if (!token) return;
+    const requestId = ++latestLoad.current;
     setLoading(true);
     if (clearMessage) setMsg(null);
 
-    try {
-      const [overRes, ambRes, exclusionsRes] = await Promise.all([
-        fetch(`${apiBase}/api/admin/referrals/overview`, {
-          headers: { Authorization: `Bearer ${token}` },
-        }),
-        fetch(`${apiBase}/api/admin/referrals/ambassadors`, {
-          headers: { Authorization: `Bearer ${token}` },
-        }),
-        fetch(`${apiBase}/api/admin/referrals/exclusions`, { headers: { Authorization: `Bearer ${token}` } }),
-      ]);
+    const read = async (path: string) => {
+      const res = await fetch(`${apiBase}/api/admin/referrals/${path}`, { headers: { Authorization: `Bearer ${token}` } });
+      if (!res.ok) throw new Error('Referral read failed.');
+      const data = await res.json();
+      if (data?.success !== true) throw new Error('Referral response was not successful.');
+      return data;
+    };
+    const [overviewResult, ambassadorResult, exclusionResult] = await Promise.allSettled([
+      read('overview'), read('ambassadors'), read('exclusions'),
+    ]);
+    if (requestId !== latestLoad.current) return;
 
-      const overData = await overRes.json();
-      const ambData = await ambRes.json();
-      const exclusionData = await exclusionsRes.json();
+    const failures: string[] = [];
+    if (overviewResult.status === 'fulfilled' && overviewResult.value.config) {
+      const overData = overviewResult.value;
+      setOverview(overData);
+      setReferralsEnabled(overData.config.referrals_enabled !== false);
+      setContestEndAt(toIstDateTimeLocal(overData.config.referrals_contest_end_at));
+      if (Array.isArray(overData.config.referrals_milestone_thresholds)) setMilestones(overData.config.referrals_milestone_thresholds.map((item: any) => typeof item === 'number' ? { threshold: item, reward_label: '' } : { threshold: Number(item.threshold), reward_label: String(item.reward_label || '') }));
+      setSquadThreshold(Number(overData.config.referrals_top_squad_threshold) || 3);
+      setPublicTopSquadsEnabled(overData.config.public_top_referring_squads_enabled === true);
+      setApplicationAckEnabled(overData.config.ambassador_application_ack_enabled !== false);
+      setMilestoneEmailsEnabled(overData.config.ambassador_milestone_emails_enabled !== false);
+      setSelfServiceResetEnabled(overData.config.ambassador_self_service_password_reset_enabled === true);
+    } else failures.push('referral overview');
 
-      if (overData.success) {
-        setOverview(overData);
-        setReferralsEnabled(overData.config?.referrals_enabled !== false);
-        setContestEndAt(toIstDateTimeLocal(overData.config?.referrals_contest_end_at));
-        if (Array.isArray(overData.config?.referrals_milestone_thresholds)) setMilestones(overData.config.referrals_milestone_thresholds.map((item: any) => typeof item === 'number' ? { threshold: item, reward_label: '' } : { threshold: Number(item.threshold), reward_label: String(item.reward_label || '') }));
-        setSquadThreshold(Number(overData.config?.referrals_top_squad_threshold) || 3);
-        setPublicTopSquadsEnabled(overData.config?.public_top_referring_squads_enabled === true);
-        setApplicationAckEnabled(overData.config?.ambassador_application_ack_enabled !== false);
-        setMilestoneEmailsEnabled(overData.config?.ambassador_milestone_emails_enabled !== false);
-        setSelfServiceResetEnabled(overData.config?.ambassador_self_service_password_reset_enabled === true);
-      }
+    if (ambassadorResult.status === 'fulfilled' && Array.isArray(ambassadorResult.value.ambassadors)) {
+      setAmbassadors(ambassadorResult.value.ambassadors);
+      setAmbassadorsLoaded(true);
+    } else failures.push('ambassador records');
 
-      if (ambData.success && Array.isArray(ambData.ambassadors)) {
-        setAmbassadors(ambData.ambassadors);
-      }
-      if (exclusionData.success) setExclusions(exclusionData.exclusions || []);
-    } catch (err: any) {
-      setMsg({ type: 'error', text: err.message || 'Error loading referral data.' });
-    } finally {
-      setLoading(false);
-    }
+    if (exclusionResult.status === 'fulfilled' && Array.isArray(exclusionResult.value.exclusions)) {
+      setExclusions(exclusionResult.value.exclusions);
+      setExclusionsLoaded(true);
+    } else failures.push('excluded referrals');
+
+    setLoadFailures(failures);
+    setLoading(false);
   };
 
   const handleSaveConfig = async (e: React.SubmitEvent) => {
     e.preventDefault();
-    if (!overview?.config || savingConfig) return;
+    if (!overview?.config || savingConfig || loading || overviewUnavailable) return;
     setSavingConfig(true);
     setMsg(null);
 
@@ -435,9 +450,9 @@ export default function AdminReferralsPanel({ apiBase, token, initialTab }: Admi
 
   const tabs: Array<{ id: ReferralsTab; label: string; count?: number; badge?: string }> = [
     { id: 'referrals', label: '🔗 Referrals & Rules', count: overview?.stats?.totalPaidSquadsReferred },
-    { id: 'ambassadors', label: '🎓 Ambassadors & Pipeline', count: ambassadors.length, badge: pendingCount > 0 ? `${pendingCount} PENDING` : undefined },
-    { id: 'milestones', label: '🏆 Milestones & Rewards', count: allMilestoneEvents.length },
-    { id: 'exclusions', label: '🛡️ Excluded Referrals', count: exclusions.length },
+    { id: 'ambassadors', label: '🎓 Ambassadors & Pipeline', count: ambassadorsLoaded ? ambassadors.length : undefined, badge: pendingCount > 0 ? `${pendingCount} PENDING` : undefined },
+    { id: 'milestones', label: '🏆 Milestones & Rewards', count: ambassadorsLoaded ? allMilestoneEvents.length : undefined },
+    { id: 'exclusions', label: '🛡️ Excluded Referrals', count: exclusionsLoaded ? exclusions.length : undefined },
   ];
 
   const handleTabKeyDown = (e: React.KeyboardEvent, currentIndex: number) => {
@@ -460,6 +475,10 @@ export default function AdminReferralsPanel({ apiBase, token, initialTab }: Admi
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '20px', fontFamily: "'Inter', sans-serif" }}>
       {/* Notifications */}
+      {loadFailures.length > 0 && <section className="admin-referral-details">
+        <p role="alert">Couldn’t load {loadFailures.join(', ')}. Previously loaded information may be out of date.</p>
+        <button type="button" className="btn-builder-white" disabled={loading} onClick={() => void loadData(false)}>Retry referral data</button>
+      </section>}
       {msg && (
         <div style={{
           padding: '12px 16px',
@@ -481,7 +500,7 @@ export default function AdminReferralsPanel({ apiBase, token, initialTab }: Admi
       </section>}
 
       {/* Overview Metric Cards */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '12px' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: '12px' }}>
         <div
           role="button"
           tabIndex={0}
@@ -493,10 +512,10 @@ export default function AdminReferralsPanel({ apiBase, token, initialTab }: Admi
             Paid Squad Referrals
           </span>
           <div style={{ fontSize: '28px', fontWeight: 800, color: '#0B0F19', fontFamily: "'Space Grotesk', sans-serif", margin: '4px 0' }}>
-            {overview?.stats?.totalPaidSquadsReferred ?? 0}
+            {overview?.stats?.totalPaidSquadsReferred ?? '—'}
           </div>
           <span style={{ fontSize: '11.5px', color: '#10B981', fontWeight: 600 }}>
-            {overview?.stats?.totalAmbassadorReferrals ?? 0} via Ambassadors &bull; {overview?.stats?.totalSquadReferrals ?? 0} via Squads
+            {overview?.stats?.totalAmbassadorReferrals ?? '—'} via Ambassadors &bull; {overview?.stats?.totalSquadReferrals ?? '—'} via Squads
           </span>
         </div>
 
@@ -511,7 +530,7 @@ export default function AdminReferralsPanel({ apiBase, token, initialTab }: Admi
             Active Ambassadors
           </span>
           <div style={{ fontSize: '28px', fontWeight: 800, color: '#0B0F19', fontFamily: "'Space Grotesk', sans-serif", margin: '4px 0' }}>
-            {overview?.stats?.ambassadorsApproved ?? 0}
+            {overview?.stats?.ambassadorsApproved ?? (ambassadorsLoaded ? ambassadors.filter(ambassador => ambassador.status === 'approved').length : '—')}
           </div>
           <span style={{ fontSize: '11.5px', color: '#475569' }}>
             Approved with active referral links
@@ -529,7 +548,7 @@ export default function AdminReferralsPanel({ apiBase, token, initialTab }: Admi
             Pending Applications
           </span>
           <div style={{ fontSize: '28px', fontWeight: 800, color: '#FF5500', fontFamily: "'Space Grotesk', sans-serif", margin: '4px 0' }}>
-            {overview?.stats?.ambassadorsPending ?? 0}
+            {overview?.stats?.ambassadorsPending ?? (ambassadorsLoaded ? pendingCount : '—')}
           </div>
           <span style={{ fontSize: '11.5px', color: '#C2410C' }}>
             Awaiting administrator review
@@ -541,7 +560,7 @@ export default function AdminReferralsPanel({ apiBase, token, initialTab }: Admi
             Suspicious Signals
           </span>
           <div style={{ fontSize: '28px', fontWeight: 800, color: (overview?.suspiciousFlags?.length ?? 0) > 0 ? '#DC2626' : '#10B981', fontFamily: "'Space Grotesk', sans-serif", margin: '4px 0' }}>
-            {overview?.suspiciousFlags?.length ?? 0}
+            {overview?.suspiciousFlags?.length ?? '—'}
           </div>
           <span style={{ fontSize: '11.5px', color: '#64748B' }}>
             Clustered phones/payers detected
@@ -646,6 +665,7 @@ export default function AdminReferralsPanel({ apiBase, token, initialTab }: Admi
       {/* TAB 1: REFERRALS & CONTEST RULES */}
       {activeTab === 'referrals' && (
         <div id="referrals-panel-referrals" role="tabpanel" aria-labelledby="referrals-tab-referrals" style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+          <AdminReferralDetails rows={overview?.paidReferrals} loading={loading} />
           {/* Admin Settings Card */}
           <div style={{
             background: '#FFFFFF',
@@ -658,7 +678,7 @@ export default function AdminReferralsPanel({ apiBase, token, initialTab }: Admi
               Referral System Controls & Contest Settings
             </h3>
 
-            <form onSubmit={handleSaveConfig} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '16px', alignItems: 'end' }}>
+            <form onSubmit={handleSaveConfig} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: '16px', alignItems: 'end' }}>
               <div>
                 <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#334155', marginBottom: '6px' }}>
                   REFERRAL SYSTEM STATUS
@@ -681,7 +701,7 @@ export default function AdminReferralsPanel({ apiBase, token, initialTab }: Admi
                 <input
                   id="referral-contest-cutoff"
                   type="datetime-local"
-                  disabled={savingConfig || loading || !overview?.config}
+                  disabled={savingConfig || loading || !overview?.config || overviewUnavailable}
                   value={contestEndAt}
                   onChange={(e) => setContestEndAt(e.target.value)}
                   style={{ width: '100%', padding: '7px 10px', border: '1px solid #CBD5E1', borderRadius: '6px', fontSize: '12.5px' }}
@@ -730,7 +750,7 @@ export default function AdminReferralsPanel({ apiBase, token, initialTab }: Admi
               <div>
                 <button
                   type="submit"
-                  disabled={savingConfig || loading || !overview?.config}
+                  disabled={savingConfig || loading || !overview?.config || overviewUnavailable}
                   className="btn-builder-orange"
                   style={{ padding: '8px 18px', fontSize: '13px', fontWeight: 700, cursor: 'pointer', border: 'none' }}
                 >
@@ -756,7 +776,7 @@ export default function AdminReferralsPanel({ apiBase, token, initialTab }: Admi
             {overview?.needsFinalSnapshot && <p role="alert" style={{ margin: '0 0 10px', color: '#92400E', fontWeight: 700 }}>The contest end date has passed and final standings have not been frozen.</p>}
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
               <div><strong>Final standings</strong><div style={{ fontSize: 12, color: '#64748B', marginTop: 3 }}>{overview?.snapshotHistory?.length || 0} snapshot entries in history. Re-freezing preserves earlier snapshots.</div></div>
-              <button type="button" onClick={() => openAction({ kind: 'freeze' })} style={{ padding: '8px 12px', border: '1px solid #CBD5E1', borderRadius: 7, background: '#0B0F19', color: '#FFFFFF', fontWeight: 700, cursor: 'pointer' }}>{overview?.hasFinalSnapshot ? 'Freeze new snapshot' : 'Freeze final standings'}</button>
+              <button type="button" disabled={loading || !overview?.config || overviewUnavailable} onClick={() => openAction({ kind: 'freeze' })} style={{ padding: '8px 12px', border: '1px solid #CBD5E1', borderRadius: 7, background: '#0B0F19', color: '#FFFFFF', fontWeight: 700, cursor: 'pointer' }}>{overview?.hasFinalSnapshot ? 'Freeze new snapshot' : 'Freeze final standings'}</button>
             </div>
           </section>
 
@@ -870,15 +890,14 @@ export default function AdminReferralsPanel({ apiBase, token, initialTab }: Admi
                     <th style={{ padding: '10px 12px' }}>Status</th>
                     <th style={{ padding: '10px 12px' }}>Email</th>
                     <th style={{ padding: '10px 12px' }}>Referral Code</th>
-                    <th style={{ padding: '10px 12px', textAlign: 'center' }}>Paid Squads</th>
                     <th style={{ padding: '10px 12px', textAlign: 'right' }}>Actions</th>
                   </tr>
                 </thead>
                 <tbody>
                   {filteredAmbassadors.length === 0 ? (
                     <tr>
-                      <td colSpan={7} style={{ padding: '24px', textAlign: 'center', color: '#64748B' }}>
-                        No ambassador records matching filter.
+                      <td colSpan={6} style={{ padding: '24px', textAlign: 'center', color: '#64748B' }}>
+                        {!ambassadorsLoaded ? (loading ? 'Loading ambassadors…' : 'Ambassador records are unavailable.') : 'No ambassador records matching filter.'}
                       </td>
                     </tr>
                   ) : (
@@ -889,6 +908,13 @@ export default function AdminReferralsPanel({ apiBase, token, initialTab }: Admi
                           <td style={{ padding: '10px 12px' }}>
                             <strong style={{ color: '#0F172A', display: 'block' }}>{amb.name}</strong>
                             <span style={{ color: '#64748B', fontSize: '11.5px' }}>{amb.email} &bull; {amb.phone}</span>
+                            <div className="admin-referral-count">
+                              {amb.status === 'approved' ? <button type="button" className="btn-builder-white admin-referral-count-button"
+                                aria-label={`View paid referrals for ${amb.name}: ${amb.paidCount}`}
+                                onClick={() => { setSelectedAmbassador(amb); setShowSquadsModal(true); }}>
+                                {amb.paidCount} paid {amb.paidCount === 1 ? 'squad' : 'squads'}
+                              </button> : <span>{amb.paidCount} paid {amb.paidCount === 1 ? 'squad' : 'squads'}</span>}
+                            </div>
                           </td>
                           <td style={{ padding: '10px 12px' }}>
                             <span style={{
@@ -965,11 +991,6 @@ export default function AdminReferralsPanel({ apiBase, token, initialTab }: Admi
                             ) : (
                               <span style={{ color: '#94A3B8' }}>Unassigned</span>
                             )}
-                          </td>
-                          <td style={{ padding: '10px 12px', textAlign: 'center' }}>
-                            <span style={{ fontSize: '15px', fontWeight: 800, color: amb.paidCount > 0 ? '#10B981' : '#64748B' }}>
-                              {amb.paidCount}
-                            </span>
                           </td>
                           <td style={{ padding: '10px 12px', textAlign: 'right' }}>
                             <div style={{ display: 'inline-flex', justifyContent: 'flex-end' }}>
@@ -1325,7 +1346,7 @@ export default function AdminReferralsPanel({ apiBase, token, initialTab }: Admi
               No squads have completed payment using this code yet.
             </div>
           ) : (
-            <div style={{ maxHeight: '350px', overflowY: 'auto' }}>
+            <div style={{ maxHeight: '350px', overflow: 'auto' }}>
               <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px' }}>
                 <thead>
                   <tr style={{ background: '#F8FAFC', borderBottom: '1px solid #E2E8F0', textAlign: 'left', color: '#475569' }}>
@@ -1353,7 +1374,7 @@ export default function AdminReferralsPanel({ apiBase, token, initialTab }: Admi
                         </span>
                       </td>
                       <td style={{ padding: '8px 10px', color: '#64748B' }}>
-                        {squad.paidAt ? new Date(squad.paidAt).toLocaleString('en-IN') : '—'}
+                        {squad.paidAt ? formatEventTime(squad.paidAt) : '—'}
                       </td>
                       <td style={{ padding: '8px 10px' }}>
                         <button type="button" onClick={() => openAction({ kind: 'exclude', squad })} style={{ padding: '5px 8px', border: '1px solid #FCA5A5', background: '#FEF2F2', color: '#991B1B', borderRadius: 6, fontSize: 11, cursor: 'pointer' }}>Exclude</button>

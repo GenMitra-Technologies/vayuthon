@@ -2991,3 +2991,27 @@ body:has(.dashboard-modal[open]) {
 .crm-manager-sections li { display: flex; justify-content: space-between; gap: 8px; padding: 5px 0; font-size: .75rem; }
 .crm-manager-sections li + li { border-top: 1px solid #e2e8f0; }
 .crm-manager-sections li span { flex: none; }
+
+.admin-referral-details {
+  min-width: 0;
+  padding: 14px 16px;
+  border: 1px solid #CBD5E1;
+  border-radius: 12px;
+  background: #FFFFFF;
+  box-shadow: 2px 2px 0 #0B0F19;
+}
+.admin-referral-details header { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+.admin-referral-details h3 { margin: 0; font: 800 16px 'Space Grotesk', sans-serif; color: #0B0F19; }
+.admin-referral-details p { margin: 3px 0 8px; color: #475569; font-size: 12px; }
+.admin-referral-details header p { margin-bottom: 0; }
+.admin-referral-details input { width: min(100%, 265px); }
+.admin-referral-detail-list { display: grid; gap: 6px; list-style: none; margin: 0; padding: 0; }
+.admin-referral-detail-list li { display: grid; grid-template-columns: 1.15fr 1fr 1fr; gap: 8px 12px; padding: 9px 10px; border: 1px solid #E2E8F0; border-radius: 7px; background: #F8FAFC; color: #0F172A; font-size: 12px; overflow-wrap: anywhere; }
+.admin-referral-detail-list small { display: block; color: #475569; font-size: 11px; }
+.admin-referral-detail-list code { font-weight: 700; }
+.admin-referral-count { margin-top: 6px; font-size: 12px; color: #475569; }
+.admin-referral-count-button { min-width: 42px; min-height: 32px; padding: 4px 10px; font-weight: 800; }
+@media (max-width: 550px) {
+  .admin-referral-detail-list li { grid-template-columns: 1fr 1fr; }
+  .admin-referral-detail-list li > :first-child { grid-column: 1 / -1; }
+}
