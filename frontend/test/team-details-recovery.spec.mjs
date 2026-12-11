@@ -24,14 +24,17 @@ async function dashboard(page, role, hash, reply) {
 
 
 test('team roster recovery never enables edits from an incomplete read and preserves an open draft', async ({ page }) => {
+  await page.clock.install();
   const team = { id: 'fixture-team', teamName: 'Fixture Squad', status: 'confirmed', teamEditsEnabled: true,
     captain: { isMe: true, email: 'staff@example.test' } };
   const member = { id: 'fixture-member', name: 'Fixture Teammate', email: 'member@example.test', confirmationStatus: 'confirmed' };
   let state = 'malformed';
   const writes = [];
+  let rosterReads = 0;
   await dashboard(page, 'captain', 'team', (route, path) => {
     if (path === '/api/squad/overview') return ok(route, { team });
     if (path === '/api/squad/team') {
+      rosterReads++;
       if (state === 'outage') return unavailable(route);
       return ok(route, { team: state === 'malformed' ? team : { ...team, participants: [member] } });
     }
@@ -51,6 +54,11 @@ test('team roster recovery never enables edits from an incomplete read and prese
   const dialog = page.getByRole('dialog', { name: 'Edit team name' });
   await dialog.getByLabel('Team name').fill('My unsaved squad name');
   state = 'outage';
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await page.clock.runFor(100);
+  expect(rosterReads).toBe(2);
+  await expect(dialog.getByLabel('Team name')).toHaveValue('My unsaved squad name');
+  await page.clock.fastForward(31_000);
   await page.evaluate(() => window.dispatchEvent(new Event('focus')));
   await expect(page.getByText(/Showing your last loaded roster/)).toBeVisible();
   await expect(page.getByText('Fixture Teammate', { exact: true })).toBeVisible();

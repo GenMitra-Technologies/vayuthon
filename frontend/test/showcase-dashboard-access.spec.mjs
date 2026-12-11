@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 
 const origin = 'http://127.0.0.1:4321';
 
-async function open(page, role, view, { impersonation, isSystemToken } = {}) {
+async function open(page, role, view, { impersonation, isSystemToken, allowLivePresentation } = {}) {
   const user = { id: 'fixture-account', email: 'fixture@example.invalid', fullName: 'Fixture User',
     role, roles: [role], profileComplete: true, impersonation, isSystemToken, isAdminImpersonation: Boolean(impersonation) };
   const hits = [];
@@ -19,7 +19,9 @@ async function open(page, role, view, { impersonation, isSystemToken } = {}) {
       json: { success: true, settings: { enabled: false, mode: 'live', audience: 'super_admin', revision: 0 },
         records: [], audit: [], plans: [], counts: { live: 35, showcase: 0 } },
     });
-    if (url.pathname.startsWith('/api/showcase/presentation')) return route.fulfill({
+    if (url.pathname.startsWith('/api/showcase/presentation')) return allowLivePresentation
+      ? route.fulfill({ json: { mode: 'live', revision: 0, records: [] } })
+      : route.fulfill({
       status: 403, json: { success: false, error: 'You do not have access to this presentation.' },
     });
     if (url.pathname === '/api/admin/registrations') return route.fulfill({ json: {
@@ -76,4 +78,39 @@ test('unavailable presentation access leaves live overview on its existing route
     .getByRole('button', { name: 'Showcase Presentation', exact: true })).toHaveCount(0);
   expect(hits.filter(path => path.startsWith('/api/showcase/presentation'))).toEqual(['/api/showcase/presentation/dashboard-squads']);
   expect(hits).not.toContain('/api/admin/showcase');
+});
+
+test('quick browser tab switches keep live admin content mounted without extra API reads', async ({ page }) => {
+  await page.clock.install();
+  const hits = await open(page, 'super_admin', 'dashboard', { allowLivePresentation: true });
+  await expect(page.getByText('TOTAL SQUADS', { exact: true })).toBeVisible();
+  const tracked = () => hits.filter(path => path === '/api/auth/me' || path === '/api/admin/registrations' ||
+    path === '/api/admin/users' || path.startsWith('/api/showcase/presentation'));
+  const initial = tracked();
+  const visibility = state => page.evaluate(visibility => {
+    Object.defineProperty(document, 'visibilityState', { configurable: true, value: visibility });
+    document.dispatchEvent(new Event('visibilitychange'));
+    if (visibility === 'visible') window.dispatchEvent(new Event('focus'));
+  }, state);
+
+  for (let i = 0; i < 3; i++) {
+    await visibility('hidden');
+    await expect(page.getByText('TOTAL SQUADS', { exact: true })).toBeVisible();
+    await visibility('visible');
+    await expect(page.getByText('TOTAL SQUADS', { exact: true })).toBeVisible();
+  }
+  await page.clock.runFor(100);
+  expect(tracked()).toEqual(initial);
+
+  // Returning after a long absence still checks session and presentation access.
+  await visibility('hidden');
+  await page.clock.fastForward(61_000);
+  expect(tracked()).toEqual(initial);
+  await visibility('visible');
+  await expect.poll(() => tracked().filter(path => path === '/api/auth/me').length)
+    .toBe(initial.filter(path => path === '/api/auth/me').length + 1);
+  await expect.poll(() => tracked().filter(path => path === '/api/showcase/presentation/dashboard-squads').length)
+    .toBe(initial.filter(path => path === '/api/showcase/presentation/dashboard-squads').length + 1);
+  expect(tracked().filter(path => path.startsWith('/api/admin/')))
+    .toEqual(initial.filter(path => path.startsWith('/api/admin/')));
 });

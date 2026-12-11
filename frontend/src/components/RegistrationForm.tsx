@@ -135,11 +135,21 @@ export default function RegistrationForm({
     if (propGateways && propGateways.length > 0) {
       setGateways(propGateways);
     }
+    const controller = new AbortController();
+    let lastAttempt = -Infinity;
+    let inFlight = false;
     const loadConfig = async () => {
+      const now = performance.now();
+      if (document.hidden || inFlight || now - lastAttempt < 20_000) return;
+      lastAttempt = now;
+      inFlight = true;
       try {
-        const res = await fetch(`${apiBase}/api/config`);
+        const res = await fetch(`${apiBase}/api/config`, {
+          signal: AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]),
+        });
         if (res.ok) {
           const data = await res.json();
+          if (controller.signal.aborted) return;
           setRegistrationCapacity(data.config?.registrationCapacity || null);
           const configuredMealsPlan = Array.isArray(data.config?.registrationPlans)
             ? data.config.registrationPlans.find((item: any) => item.id === 'team_pass_meals')
@@ -164,11 +174,14 @@ export default function RegistrationForm({
             }
           }
         }
-      } catch (err) { }
+      } catch { } finally { inFlight = false; }
     };
-    loadConfig();
+    void loadConfig();
     window.addEventListener('focus', loadConfig);
-    return () => window.removeEventListener('focus', loadConfig);
+    return () => {
+      controller.abort();
+      window.removeEventListener('focus', loadConfig);
+    };
   }, [propGateways, spotPaymentMode]);
 
   useEffect(() => {
