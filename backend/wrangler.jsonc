@@ -111,6 +111,14 @@
     },
     "live": {
       "name": "vayuthon-api",
+      "triggers": {
+        "crons": [
+          "*/15 * * * *",
+          "30 18 * * *",
+          "30 3 * * 1",
+          "29 18 15 12 *"
+        ]
+      },
       "placement": {
         "mode": "smart"
       },

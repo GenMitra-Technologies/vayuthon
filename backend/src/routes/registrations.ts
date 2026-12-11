@@ -1,3 +1,4 @@
+import { registrationCutoffReached } from '../utils/registration-cutoff.ts';
 import { CAPACITY_FULL_MESSAGE } from '../../../shared/registration-capacity.ts';
 import { consentEvidence, modalConsentEvents } from '../services/consent.ts';
 import { allChoices } from '../../../shared/consent.ts';
@@ -79,7 +80,7 @@ registrationsRouter.post('/', async (c) => {
     );
   }
 
-  if (config.registration_close_at && now > new Date(config.registration_close_at)) {
+  if (registrationCutoffReached(config.registration_close_at, now.getTime())) {
     const formattedClose = formatDateTimeIST(config.registration_close_at) || config.registration_close_at;
     return c.json(
       {

@@ -127,6 +127,7 @@ export class CashfreeProvider {
       order_id: `CF_${params.teamId.replace(/-/g, '').substring(0, 16)}_${Date.now()}`,
       order_amount: params.amount,
       order_currency: params.currency || 'INR',
+      ...(params.orderExpiresAt ? { order_expiry_time: new Date(params.orderExpiresAt).toISOString() } : {}),
       customer_details: {
         customer_id: `CUST_${params.teamId.replace(/-/g, '').substring(0, 16)}`,
         customer_name: params.customer.name,
@@ -336,6 +337,18 @@ export class CashfreeProvider {
       paymentSessionId: data.payment_session_id ? String(data.payment_session_id) : undefined,
       paymentMethods: data.order_meta?.payment_methods ? String(data.order_meta.payment_methods).toLowerCase() : null,
     };
+  }
+
+  async hasOnlyClosedAttempts(orderId: string): Promise<boolean> {
+    if (!this.isConfigured()) return false;
+    const response = await fetch(`${this.baseUrl}/orders/${encodeURIComponent(orderId)}/payments`, {
+      headers: this.getHeaders(), signal: AbortSignal.timeout(6_000),
+    });
+    if (!response.ok) throw new Error('Cashfree attempts could not be checked.');
+    const attempts = await response.json();
+    if (!Array.isArray(attempts)) throw new Error('Cashfree returned an unexpected list of attempts.');
+    return attempts.every(attempt => attempt?.order_id === orderId &&
+      ['FAILED', 'USER_DROPPED', 'CANCELLED', 'VOID'].includes(attempt.payment_status));
   }
 
   async terminateOrder(orderId: string): Promise<string> {
