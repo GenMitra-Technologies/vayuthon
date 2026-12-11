@@ -1,3 +1,4 @@
+import { closeExpiredRegistrationCheckouts } from './services/close-expired-registration-checkouts.ts';
 import { isAllowedOrigin } from './utils/allowed-origins.ts';
 export { isAllowedOrigin } from './utils/allowed-origins.ts';
 import { broadcastFeedRouter } from './routes/targeted-broadcasts.ts';
@@ -276,6 +277,14 @@ app.onError((err, c) => {
 export default Object.assign(app, {
   async scheduled(event: any, env: any, ctx: any) {
     const cron = event?.cron;
+    if (env.ENVIRONMENT === 'production' && ['29 18 15 12 *', '*/15 * * * *'].includes(cron)) {
+      try {
+        await closeExpiredRegistrationCheckouts(env);
+      } catch {
+        console.error('[Registration cutoff] Cashfree cleanup could not be verified; next scheduled pass retries.');
+      }
+      if (cron === '29 18 15 12 *') return;
+    }
     // Daily snapshot at 18:30 UTC or weekly at 03:30 UTC Monday
     if (!cron || cron === '30 18 * * *' || cron === '30 3 * * 1') {
       try {

@@ -92,6 +92,7 @@ export interface TeamData {
   teamEditsEnabled?: boolean;
   hasPaymentReceipt?: boolean;
   planChangeCancelsCheckout?: boolean;
+  checkoutClosed?: boolean;
   planChangeOptions?: Array<{ id: string; name: string; price: number }>;
   id: string;
   publicId?: string;

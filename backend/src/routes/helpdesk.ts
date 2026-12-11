@@ -1,3 +1,4 @@
+import { registrationCutoffReached, checkoutClosedMessage } from '../utils/registration-cutoff.ts';
 import { crmMobile } from '../../../shared/crm-manual-leads.ts';
 import { describeCrmPayment } from '../services/crm-payment-guidance.ts';
 import { crmContactChannels, crmQueues, crmStatuses, validCrmDate, validCrmTime, type CrmQueue } from '../../../shared/crm-follow-up.ts';
@@ -140,6 +141,7 @@ helpdeskRouter.put('/leads/:teamId', ...crmStaffOnly, async (c) => {
 helpdeskRouter.get('/payment-options', staffOnly, async (c) => {
   try {
     const config = await new DatabaseService(c.env).getEventConfig(c.env.EDITION_SLUG || '2026');
+    if (registrationCutoffReached(config.registration_close_at)) return c.json({ success: true, gateways: [] });
     const gateways = config.public_checkout_enabled === true && Array.isArray(config.enabled_payment_gateways)
       ? config.enabled_payment_gateways.filter((gateway: unknown): gateway is 'razorpay' | 'cashfree' => gateway === 'razorpay' || gateway === 'cashfree')
       : [];
@@ -179,6 +181,9 @@ helpdeskRouter.post('/payment-links', staffOnly, async (c) => {
     }
 
     const config = await db.getEventConfig(team.edition_slug || c.env.EDITION_SLUG || '2026');
+    const closeAt = config.registration_close_at;
+    const closed = () => c.json({ success: false, error: checkoutClosedMessage(closeAt) }, 410);
+    if (registrationCutoffReached(closeAt)) return closed();
     const gateways = config.public_checkout_enabled === true && Array.isArray(config.enabled_payment_gateways)
       ? config.enabled_payment_gateways.filter((gateway: unknown): gateway is 'razorpay' | 'cashfree' => gateway === 'razorpay' || gateway === 'cashfree')
       : [];
@@ -221,7 +226,9 @@ helpdeskRouter.post('/payment-links', staffOnly, async (c) => {
       if (!Number.isFinite(amount) || amount <= 0) return c.json({ success: false, error: 'No valid outstanding payment balance was found.' }, 409);
       const amountSubunits = Math.round(amount * 100);
       if (!Number.isSafeInteger(amountSubunits) || amountSubunits <= 0) return c.json({ success: false, error: 'The outstanding balance is invalid.' }, 409);
+      if (registrationCutoffReached(closeAt)) return closed();
       const order = await new PaymentService(c.env).createOrder(provider, {
+        orderExpiresAt: closeAt ?? undefined,
         teamId: team.id, teamName: team.team_name, editionSlug: team.edition_slug,
         amount, amountSubunits, currency,
         customer: { name: team.captain_name, email: team.captain_email, phone: team.captain_phone },
@@ -240,7 +247,8 @@ helpdeskRouter.post('/payment-links', staffOnly, async (c) => {
     const randomToken = new Uint8Array(32);
     crypto.getRandomValues(randomToken);
     const tokenValue = Array.from(randomToken, (byte) => byte.toString(16).padStart(2, '0')).join('');
-    const expiresAt = new Date(Date.now() + 72 * 60 * 60 * 1000).toISOString();
+    if (registrationCutoffReached(closeAt)) return closed();
+    const expiresAt = new Date(Math.min(Date.now() + 72 * 60 * 60 * 1000, closeAt ? Date.parse(closeAt) : Infinity)).toISOString();
     await db.createHelpdeskPaymentLink({ tokenHash: await sha256(tokenValue), teamId: team.id, orderId, createdBy: c.get('user').id, expiresAt });
 
     let siteOrigin = c.env.PUBLIC_SITE_URL || ((c.env.ENVIRONMENT || 'development').toLowerCase() !== 'production' ? 'http://localhost:4321' : '');
@@ -269,6 +277,7 @@ helpdeskRouter.get('/payment-links/:token', async (c) => {
       return c.json({ success: false, error: 'This payment link was created in local simulation and cannot be paid. Ask helpdesk to create a new link.' }, 410);
     }
 
+    const config = await db.getEventConfig(team.edition_slug || c.env.EDITION_SLUG || '2026');
     const payments = new PaymentService(c.env);
     let checkout: any;
     if (payment.provider === 'razorpay') {
@@ -290,6 +299,9 @@ helpdeskRouter.get('/payment-links/:token', async (c) => {
       }
       if (gatewayOrder?.status !== 'ACTIVE' || !gatewayOrder.paymentSessionId) return c.json({ success: false, error: 'This payment attempt has closed. Ask support for a new link.' }, 410);
       checkout = { paymentSessionId: gatewayOrder.paymentSessionId, orderId: payment.order_id, currency: gatewayOrder.currency || 'INR' };
+    }
+    if (registrationCutoffReached(config.registration_close_at)) {
+      return c.json({ success: false, error: checkoutClosedMessage(config.registration_close_at) }, 410);
     }
     return c.json({ success: true, status: 'pending', teamName: team.team_name, amount: Number(payment.amount), currency: payment.currency || 'INR', provider: payment.provider, checkout });
   } catch (error: any) {

@@ -160,6 +160,7 @@ export type AddParticipantInput = z.infer<typeof AddParticipantInputSchema>;
 export type PaymentProviderName = 'razorpay' | 'cashfree' | 'cash_on_site' | 'free_exemption';
 
 export interface CreateOrderParams {
+  orderExpiresAt?: string;
   teamId: string;
   teamName: string;
   editionSlug: string;
