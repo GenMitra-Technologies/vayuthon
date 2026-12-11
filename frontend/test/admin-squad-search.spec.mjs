@@ -43,3 +43,39 @@ test('roster phone search matches one contact and not digits inside text queries
     await expect(page.getByText('No squad registrations match the specified criteria.')).toBeVisible();
   }
 });
+
+test('Squads shows whole-roster registration counts by plan, not just the current page or search', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  const teams = [
+    ...Array.from({ length: 21 }, (_, i) => ({
+      id: `regular-${i}`, teamName: `Regular Squad ${i}`, plan: 'team_pass',
+      status: i === 0 ? 'checked_in' : 'pending_payment',
+    })),
+    { id: 'meals', teamName: 'Meals Squad', plan: 'team_pass_meals', status: 'confirmed', payment: { plan: 'team_pass' } },
+    { id: 'payment-plan', teamName: 'Payment Plan Squad', payment: { plan: 'team_pass_meals', status: 'success' }, status: 'pending_payment' },
+    { id: 'legacy', teamName: 'Legacy Squad', originalPrice: 1199, status: 'pending_payment' },
+    { id: 'unknown', teamName: 'Unknown Plan Squad', originalPrice: 1498, status: 'pending_payment' },
+  ];
+  await mockDashboard(page, (route, url) => {
+    if (url.pathname === '/api/auth/me') return route.fulfill({ json: { success: true, user } });
+    if (url.pathname === '/api/admin/registrations') return route.fulfill({ json: { success: true, teams } });
+    return route.fulfill({ json: { success: true } });
+  });
+  await page.goto(`${origin}/dashboard/#admin/squads`);
+  const summary = page.getByRole('region', { name: 'Registrations by plan' });
+  await expect(summary).toBeVisible();
+  const count = (plan) => summary.locator('dl > div').filter({ has: page.getByText(plan, { exact: true }) });
+  await expect(count('Team Pass')).toHaveText(/21 squads · 1 confirmed/);
+  await expect(count('Team Pass + Meals')).toHaveText(/3 squads · 2 confirmed/);
+  await expect(count('Other / not recorded')).toHaveText(/1 squad · 0 confirmed/);
+  const { x, width } = await summary.boundingBox();
+  expect(x).toBeGreaterThanOrEqual(0);
+  expect(x + width).toBeLessThanOrEqual(320);
+  await expect(page.getByRole('row', { name: /Legacy Squad/ })).toHaveCount(0);
+  await page.getByRole('textbox', { name: 'Search squads' }).fill('Legacy Squad');
+  await expect(page.getByRole('row', { name: /Legacy Squad/ }).getByText('Team Pass + Meals')).toBeVisible();
+  await expect(count('Team Pass')).toHaveText(/21 squads · 1 confirmed/);
+  await page.goto(`${origin}/dashboard/#admin/seating`);
+  await expect(page.getByRole('textbox', { name: 'Search squads' })).toBeVisible();
+  await expect(summary).toHaveCount(0);
+});

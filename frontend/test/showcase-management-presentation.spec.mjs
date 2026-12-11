@@ -303,7 +303,7 @@ test('demo tabs share combined totals and read-only data, including on a phone',
 const nativeSample = { ...simulation, plan: plan.id, paymentStatus: 'paid',
   simulatedAmountPaid: plan.price, members: [{ name: 'Fictional Captain', role: 'captain' }] };
 const nativeGenuine = { ...live, publicId: live.squadId, createdAt: live.registeredAt, medium: live.track,
-  participantCount: live.teamSize, captain: { name: 'Private fixture captain', email: 'private@example.invalid' } };
+  plan: plan.id, participantCount: live.teamSize, captain: { name: 'Private fixture captain', email: 'private@example.invalid' } };
 
 test('combined data keeps the original Overview cards and original Squads table', async ({ page }) => {
   let mode = 'combined';
@@ -325,6 +325,8 @@ test('combined data keeps the original Overview cards and original Squads table'
   const roster = page.getByRole('table').filter({ has: page.getByRole('columnheader', { name: 'ACTIONS' }) });
   await expect(roster.getByRole('row').filter({ hasText: 'Genuine fixture' })).toBeVisible();
   await expect(roster.getByRole('row').filter({ hasText: 'Fictional squad' })).toBeVisible();
+  const planCounts = page.getByRole('region', { name: 'Registrations by plan' });
+  await expect(planCounts.getByText('2 squads · 2 confirmed', { exact: true })).toBeVisible();
   await expect(page.getByRole('navigation', { name: 'Presentation sections' })).toHaveCount(0);
   await expect(notice).toBeVisible();
   await expect(page.getByRole('button', { name: 'Squad actions' })).toHaveCount(0);
@@ -349,6 +351,7 @@ test('combined data keeps the original Overview cards and original Squads table'
   await expect(page.getByText('Fictional squad', { exact: true })).toHaveCount(0);
   await expect(roster.getByRole('row').filter({ hasText: 'Genuine fixture' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Squad actions' })).toBeVisible();
+  await expect(planCounts.getByText('1 squad · 1 confirmed', { exact: true })).toBeVisible();
   expect(requests).not.toContain('/api/showcase/presentation/overview');
   expect(requests).not.toContain('/api/admin/showcase');
 });
@@ -362,6 +365,9 @@ test('Showcase Only uses the original table without loading genuine records', as
   const notice = page.getByText('Demo · includes simulated data', { exact: true });
   await expect(notice).toBeVisible();
   await expect(page.getByRole('row').filter({ hasText: 'Fictional squad' })).toBeVisible();
+  const planCounts = page.getByRole('region', { name: 'Registrations by plan' });
+  await expect(planCounts.getByText('0 squads · 0 confirmed', { exact: true })).toBeVisible();
+  await expect(planCounts.getByText('1 squad · 1 confirmed', { exact: true })).toBeVisible();
   expect(requests).not.toContain('/api/admin/registrations');
 
   await page.getByRole('button', { name: 'Switch to live data' }).click();
