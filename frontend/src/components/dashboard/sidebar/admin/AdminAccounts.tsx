@@ -1,3 +1,4 @@
+import ListPagination, { useListPagination } from '../../../ListPagination';
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import ActionDialog from '../../ActionDialog';
@@ -179,6 +180,12 @@ function AccountDirectory({
     return order(a) - order(b);
   });
 
+  const pages = useListPagination(groupedUsers.flatMap(group => group.users), JSON.stringify([searchUser, roleFilter]));
+  const visibleUserIds = new Set(pages.items.map(user => user.id));
+  const pageGroups = groupedUsers.map(group => ({
+    ...group, groupTotal: group.users.length, users: group.users.filter(user => visibleUserIds.has(user.id)),
+  })).filter(group => group.users.length);
+
   const handleAddStaff = async (event: React.SubmitEvent) => {
     event.preventDefault();
     if (addingStaff) return;
@@ -275,6 +282,10 @@ function AccountDirectory({
           ))}
         </div>
 
+        <ListPagination label="Accounts" pagination={{ ...pages, goTo: next => {
+          setOpenUserRoleMenu(null);
+          pages.goTo(next);
+        } }} />
         {/* User Table Card */}
         <div style={{
           background: '#FFFFFF',
@@ -302,7 +313,7 @@ function AccountDirectory({
                     </td>
                   </tr>
                 ) : (
-                  groupedUsers.flatMap(({ key, title, users }) => [
+                  pageGroups.flatMap(({ key, title, users, groupTotal }) => [
                     ...(title ? [
                       <tr key={`group-heading:${key}`} style={{ background: '#F8FAFC', borderBottom: '1px solid #E2E8F0' }}>
                         <td colSpan={5} style={{ padding: 0 }}>
@@ -318,7 +329,7 @@ function AccountDirectory({
                             style={{ width: '100%', padding: '9px 14px', border: 0, background: 'transparent', color: '#0B0F19', fontSize: '11px', fontWeight: 800, textAlign: 'left', cursor: 'pointer' }}
                           >
                             <span aria-hidden="true" style={{ display: 'inline-block', width: 16, color: '#64748B' }}>{collapsedUserTeams.has(key) ? '▸' : '▾'}</span>
-                            {title} <span style={{ color: '#64748B', fontWeight: 600 }}>· {users.length} account{users.length === 1 ? '' : 's'}</span>
+                            {title} <span style={{ color: '#64748B', fontWeight: 600 }}>· {groupTotal} account{groupTotal === 1 ? '' : 's'}</span>
                           </button>
                         </td>
                       </tr>,

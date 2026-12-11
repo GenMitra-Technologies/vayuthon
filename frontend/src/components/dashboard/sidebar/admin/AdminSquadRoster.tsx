@@ -1,3 +1,4 @@
+import ListPagination, { useListPagination } from '../../../ListPagination';
 import React, { useState } from 'react';
 import { mediumColors } from './admin-record-colors';
 import type { SquadRegistration } from './admin-roster-types';
@@ -91,9 +92,10 @@ export default function AdminSquadRoster({
     return matchesSearch && matchesMedium && matchesStatus && (!isSeating || !unassignedOnly || !t.tableNumber?.trim());
   });
 
+  const pages = useListPagination(filteredSquads, JSON.stringify([activeSubView, searchSquad, mediumFilter, statusFilter, unassignedOnly, readOnly]));
   const displayedSquads = linkedSquadId
     ? adminRegistrations.filter((team) => team.id === linkedSquadId)
-    : filteredSquads;
+    : pages.items;
 
   const closeSquad = () => {
     setTableEdit(null);
@@ -235,6 +237,7 @@ export default function AdminSquadRoster({
         </label>}
       </div>
 
+      {!linkedSquadId && <ListPagination label={isSeating ? "Seating" : "Squads"} pagination={pages} disabled={savingTable} />}
       {linkedSquadId && (
         <button className="admin-squad-back-button" type="button" disabled={savingTable} onClick={closeSquad}>
           ← Back to all squads

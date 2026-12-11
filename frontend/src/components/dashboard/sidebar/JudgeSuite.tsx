@@ -1,3 +1,4 @@
+import ListPagination, { useListPagination } from '../../ListPagination';
 import DashboardLoader from '../DashboardLoader';
 import React, { useEffect, useRef, useState } from "react";
 import {
@@ -140,6 +141,7 @@ export default function JudgeSuite({
           : team.myEvaluation?.status !== "submitted"))
     );
   });
+  const pages = useListPagination(matches, JSON.stringify([search, filter]), 12);
   const unsaved = judgeTeams.filter(
     (t) =>
       drafts[judgeDraftKey(t)] &&
@@ -333,8 +335,9 @@ export default function JudgeSuite({
               <option value="submitted">Submitted</option>
             </select>
           </label>
+          <ListPagination label="Judging queue" pagination={pages} disabled={busy} />
           <div className="judge-team-list">
-            {matches.map((team) => {
+            {pages.items.map((team) => {
               const changed =
                 drafts[judgeDraftKey(team)] &&
                 judgeDraftFingerprint(drafts[judgeDraftKey(team)]) !==

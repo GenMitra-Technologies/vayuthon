@@ -1,3 +1,4 @@
+import ListPagination, { useListPagination } from '../../../ListPagination';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import ActionDialog from '../../ActionDialog';
 import DashboardLoader from '../../DashboardLoader';
@@ -121,6 +122,12 @@ export function ShowcaseManagement({ apiBase, token }: ShowcaseWorkspaceProps) {
 
   const disableShowcase = () => void mutate({ action: 'disable', payload: {} }, 'Showcase visibility disabled. The dashboard now shows only genuine data.');
 
+  const normalized = query.trim().toLocaleLowerCase();
+  const records = (data?.records ?? []).filter(({ record }) => !normalized || [record.squadId, record.teamName, record.institution, record.projectTitle, record.problemStatement,
+    ...record.members.map(member => member.name)].some(field => field?.toLocaleLowerCase().includes(normalized)));
+  const squadsPage = useListPagination(records, normalized);
+  const auditPage = useListPagination(data?.audit ?? []);
+
   if (!data || !settings) return <div className="showcase-workspace">
     <div className="showcase-card">
       <h2 className="dashboard-panel-title">Showcase Management</h2>
@@ -136,9 +143,6 @@ export function ShowcaseManagement({ apiBase, token }: ShowcaseWorkspaceProps) {
     </div>
   </div>;
 
-  const normalized = query.trim().toLocaleLowerCase();
-  const records = data.records.filter(({ record }) => !normalized || [record.squadId, record.teamName, record.institution, record.projectTitle, record.problemStatement,
-    ...record.members.map(member => member.name)].some(field => field?.toLocaleLowerCase().includes(normalized)));
   const actualMode = data.settings.enabled ? data.settings.mode : 'live';
   const dirty = settings.enabled !== data.settings.enabled || settings.mode !== data.settings.mode || settings.audience !== data.settings.audience;
 
@@ -199,7 +203,8 @@ export function ShowcaseManagement({ apiBase, token }: ShowcaseWorkspaceProps) {
       {data.records.length > 0 && <label className="showcase-label">Search showcase squads
         <input type="search" className="dashboard-control" value={query} onChange={event => setQuery(event.currentTarget.value)} />
       </label>}
-      {records.length ? <ul className="showcase-list" aria-label="Showcase squads">{records.map(entry => <li key={entry.id}>
+      <ListPagination label="Showcase squads" pagination={squadsPage} disabled={saving} />
+      {records.length ? <ul className="showcase-list" aria-label="Showcase squads">{squadsPage.items.map(entry => <li key={entry.id}>
         <div><strong>{entry.record.teamName}</strong>
           <span>{[entry.record.squadId, labelize(entry.record.track), labelize(entry.record.status)].join(' · ')}</span></div>
         <div className="showcase-buttons">
@@ -211,7 +216,8 @@ export function ShowcaseManagement({ apiBase, token }: ShowcaseWorkspaceProps) {
     </div>
     <div className="showcase-card">
       <details><summary>Showcase audit history</summary>
-        {data.audit.length ? <ul className="showcase-list">{data.audit.map(item => <li key={item.id}>
+        <ListPagination label="Showcase audit history" pagination={auditPage} />
+        {data.audit.length ? <ul className="showcase-list">{auditPage.items.map(item => <li key={item.id}>
           <div><strong>{labelize(item.action)}{item.squadId ? ` · ${item.squadId}` : ''}</strong>
             <span>{dateLabel(item.createdAt)}{item.actor ? ` · Actor: ${item.actor}` : ''}</span></div>
         </li>)}</ul> : <p className="showcase-muted">No showcase changes have been recorded.</p>}

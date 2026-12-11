@@ -1,3 +1,4 @@
+import ListPagination, { useListPagination } from '../../../ListPagination';
 import DashboardLoader from '../../DashboardLoader';
 import { useCallback, useEffect, useState } from 'react';
 
@@ -73,6 +74,7 @@ export default function AdminJudgeAssignments({ apiBase, token, squadId }: { api
   };
 
   const rows = (data?.matrix ?? []).filter((row) => !squadId || row.teamId === squadId);
+  const pages = useListPagination(rows, squadId ?? '');
 
   return (
     <section className="dashboard-panel" aria-labelledby="judge-assignments-title">
@@ -96,7 +98,8 @@ export default function AdminJudgeAssignments({ apiBase, token, squadId }: { api
       {notice && <p role={notice.error ? 'alert' : 'status'}>{notice.text}</p>}
       {!loading && !loadError && (
         <div className="dashboard-list">
-          {rows.map((row) => (
+          <ListPagination label="Judge assignments" pagination={pages} disabled={assigning} />
+          {pages.items.map((row) => (
             <article key={row.teamId} className="dashboard-list-card">
               <div className="dashboard-list-card-copy">
                 <strong>{row.teamName}</strong>

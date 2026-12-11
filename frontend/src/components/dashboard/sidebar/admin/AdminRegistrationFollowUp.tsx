@@ -1,3 +1,4 @@
+import ListPagination, { useListPagination } from '../../../ListPagination';
 import { registrationFollowUpLabels, type RegistrationFollowUpStage } from '../../../../../../shared/registration-follow-up';
 import DashboardLoader from '../../DashboardLoader';
 import ActionDialog from '../../ActionDialog';
@@ -178,6 +179,9 @@ export default function AdminRegistrationFollowUp({ apiBase, token, refreshVersi
   const checkoutStarted = data?.unpaid.filter(squad => squad.registrationStage !== 'squad_created' && squad.registrationStage !== 'squad_incomplete') || [];
   const visibleSquads = selectedQueue === 'squadCreated' ? needsCheckout : checkoutStarted;
 
+  const accountsPage = useListPagination(data?.pendingSquads ?? []);
+  const squadsPage = useListPagination(visibleSquads, selectedQueue);
+
   return (
     <div className="dashboard-workspace registration-follow-up">
       <section className="dashboard-panel" aria-label="Registration follow-up queues">
@@ -220,8 +224,9 @@ export default function AdminRegistrationFollowUp({ apiBase, token, refreshVersi
                 <button type="button" className="btn-builder-white" disabled={sending} onClick={() => void bulkEmail({ scope: 'all' })}>Email all eligible</button>
               </div>
             </div>}
+            <ListPagination label="Pending squad accounts" pagination={accountsPage} disabled={sending} />
             <div className="dashboard-list">
-              {data.pendingSquads.map((account) => (
+              {accountsPage.items.map((account) => (
                 <article className="dashboard-list-card registration-follow-up-card registration-follow-up-account" key={account.id}>
                   <div className="dashboard-list-card-copy registration-follow-up-card-copy">
                     <div className="registration-follow-up-card-title">
@@ -255,8 +260,9 @@ export default function AdminRegistrationFollowUp({ apiBase, token, refreshVersi
               <div><h2>{selectedQueue === 'squadCreated' ? 'Squad Created' : 'Payment Pending'}</h2><p>{selectedQueue === 'squadCreated' ? 'Squads that have not started checkout, including incomplete drafts.' : 'Squads that started checkout but have not paid.'}</p></div>
               <span>{visibleSquads.length} {visibleSquads.length === 1 ? 'squad' : 'squads'}</span>
             </div>
+            <ListPagination label={selectedQueue === 'squadCreated' ? "Squad Created" : "Payment Pending"} pagination={squadsPage} disabled={sending} />
             <div className="dashboard-list">
-              {visibleSquads.map((squad) => (
+              {squadsPage.items.map((squad) => (
                 <article className="dashboard-list-card registration-follow-up-card" key={squad.id}>
                   <div className="dashboard-list-card-copy registration-follow-up-card-copy">
                     <div className="registration-follow-up-card-title"><strong>{squad.teamName}</strong><span className="registration-follow-up-status">{registrationFollowUpLabels[squad.registrationStage || 'payment_pending']}</span></div>
