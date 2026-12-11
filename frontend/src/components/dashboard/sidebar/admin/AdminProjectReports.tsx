@@ -1,3 +1,4 @@
+import ListPagination, { useListPagination } from '../../../ListPagination';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ReportContent, ReportJuryEvaluation, reportArtifactUrl, reportFields, roundNames } from '../ProjectReport';
 import type { ReportNotes, ReportProject } from '../ProjectReport';
@@ -183,6 +184,8 @@ export default function AdminProjectReports({ apiBase, token }: { apiBase: strin
     return matchesStatus && `${row.name} ${row.title}`.toLowerCase().includes(query);
   });
 
+  const pages = useListPagination(visibleRows, JSON.stringify([query, filter]));
+
   return <section className="dashboard-panel admin-project-reports">
     <header className="admin-project-reports-header">
       <h3 className="admin-project-reports-title">Project reports</h3>
@@ -262,8 +265,9 @@ export default function AdminProjectReports({ apiBase, token }: { apiBase: strin
         {visibleRows.length === 0 && <p className="admin-project-reports-notice">
           {rows.length ? 'No reports match your search and filter.' : 'No submitted or evaluated projects are available yet.'}
         </p>}
+        <ListPagination label="Project reports" pagination={pages} disabled={busy} />
         <ul aria-label="Squad report status" className="admin-project-reports-list">
-          {visibleRows.map(row => (
+          {pages.items.map(row => (
             <li key={row.id} className="admin-project-reports-row" data-current={selected?.id === row.id} data-selected={list.canPublish && batch.has(row.id)}>
               <div className="admin-project-reports-identity">
                 <strong>{row.name}</strong>

@@ -1,3 +1,4 @@
+import ListPagination, { useListPagination } from '../../ListPagination';
 import DashboardLoader from '../DashboardLoader';
 import { resolveApiBase } from '../../../utils/api-base';
 import { useState, useEffect, useRef } from 'react';
@@ -141,6 +142,9 @@ export default function MentorDesk({ teams, userId, canUsePrivateNotes, activeVi
       (t.submission?.tech_stack || []).some((tech) => tech.toLowerCase().includes(q));
     return matchesMedium && matchesSearch;
   });
+
+  const rosterPage = useListPagination(filteredTeams, JSON.stringify([filterMedium, searchQuery]), 12);
+  const ticketsPage = useListPagination(visibleTickets, JSON.stringify([ticketFilter, showResolved]), 12);
 
   const loadNotes = async () => {
     if (!canUsePrivateNotes) return;
@@ -358,6 +362,7 @@ export default function MentorDesk({ teams, userId, canUsePrivateNotes, activeVi
             <input type="checkbox" checked={showResolved} onChange={(event) => setShowResolved(event.target.checked)} />
             {' '}Show resolved requests
           </label>
+          {ticketsLoaded && <ListPagination label="Mentor help requests" pagination={ticketsPage} disabled={updatingTicket !== null} />}
           {!ticketsLoaded ? (
             !loadError && <DashboardLoader>Loading help requests…</DashboardLoader>
           ) : visibleTickets.length === 0 ? (
@@ -365,7 +370,7 @@ export default function MentorDesk({ teams, userId, canUsePrivateNotes, activeVi
               <p style={{ margin: '4px 0 0', fontSize: '13px' }}>No help requests match these filters.</p>
             </div>
           ) : (
-            visibleTickets.map((ticket) => (
+            ticketsPage.items.map((ticket) => (
                 <div
                   key={ticket.id}
                   style={{
@@ -602,6 +607,7 @@ export default function MentorDesk({ teams, userId, canUsePrivateNotes, activeVi
         />
       </div>
 
+      <ListPagination label="Assigned mentor squads" pagination={rosterPage} disabled={savingTeamId !== null} />
       {/* Squad Cards Grid */}
       {filteredTeams.length === 0 ? (
         <div style={{
@@ -620,7 +626,7 @@ export default function MentorDesk({ teams, userId, canUsePrivateNotes, activeVi
         </div>
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-          {filteredTeams.map((team) => (
+          {rosterPage.items.map((team) => (
             <div
               key={team.id}
               style={{

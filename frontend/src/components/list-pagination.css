@@ -1,0 +1,25 @@
+.list-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  color: #475569;
+  font-size: 0.8125rem;
+  padding: 8px 0;
+}
+.list-pagination p { margin: 0; }
+.list-pagination__controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.list-pagination__controls button {
+  min-height: 34px;
+  padding: 6px 9px;
+  font: inherit;
+  font-weight: 700;
+  color: #0b0f19;
+}
+.list-pagination__controls button:disabled { opacity: 0.55; cursor: not-allowed; }
