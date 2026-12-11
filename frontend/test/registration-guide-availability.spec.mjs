@@ -4,7 +4,7 @@ const origin = 'http://127.0.0.1:4321';
 const register = '/dashboard?action=register';
 
 test('registration guide follows the new-squad window without blocking team invites', async ({ page }) => {
-  await page.clock.setFixedTime(new Date('2026-12-07T10:00:00Z'));
+  await page.clock.install({ time: new Date('2026-12-07T10:00:00Z') });
   let config = { status: 'REGISTRATION_OPEN', registrationCloseAt: '2026-12-07T09:30:00Z' };
   await page.route('**/*', route => {
     const url = new URL(route.request().url());
@@ -23,7 +23,7 @@ test('registration guide follows the new-squad window without blocking team invi
     config = { ...config, ...patch };
     await Promise.all([
       page.waitForResponse(response => new URL(response.url()).pathname === '/api/config'),
-      page.evaluate(() => window.dispatchEvent(new Event('focus'))),
+      page.clock.fastForward(21_000),
     ]);
   };
   await refresh({ registrationCloseAt: '2026-12-15T12:30:00Z', registrationCapacity: { full: true } });

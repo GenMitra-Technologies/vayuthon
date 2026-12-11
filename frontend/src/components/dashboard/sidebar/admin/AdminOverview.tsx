@@ -187,24 +187,30 @@ export default function AdminOverview({
 
   useEffect(() => {
     if (!token) return;
-    let active = true;
+    const controller = new AbortController();
+    let inFlight = false;
     const refreshCounts = async () => {
+      if (document.visibilityState !== 'visible' || inFlight) return;
+      inFlight = true;
       try {
         const response = await fetch(`${apiBase}/api/admin/registrations?view=overview`, {
+          signal: AbortSignal.any([controller.signal, AbortSignal.timeout(10_000)]),
           cache: 'no-store', headers: { Authorization: `Bearer ${token}` },
         });
         if (!response.ok) return;
         const data = await response.json();
-        if (!active || !data.requestCounts) return;
+        if (controller.signal.aborted || !data.requestCounts) return;
         setPendingAccommodation(data.requestCounts.accommodationPending ?? null);
         setPendingAmbassadors(data.requestCounts.ambassadorPending ?? null);
       } catch {
         // Keep the last known counts visible if a refresh is temporarily unavailable.
+      } finally {
+        inFlight = false;
       }
     };
     const interval = window.setInterval(() => void refreshCounts(), 60_000);
     return () => {
-      active = false;
+      controller.abort();
       window.clearInterval(interval);
     };
   }, [apiBase, token]);

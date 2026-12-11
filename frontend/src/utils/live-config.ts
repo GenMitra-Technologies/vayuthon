@@ -6,6 +6,8 @@ const listeners = new Set<Listener>();
 let snapshot: EventConfigResponse | undefined;
 let started = false;
 let inFlight = false;
+let lastAttempt = -Infinity;
+const configRefreshMs = 20_000;
 
 export function subscribeToLiveConfig(apiBase: string, listener: Listener) {
   listeners.add(listener);
@@ -14,7 +16,9 @@ export function subscribeToLiveConfig(apiBase: string, listener: Listener) {
   started = true;
 
   const refresh = async () => {
-    if (document.hidden || inFlight) return;
+    const now = performance.now();
+    if (document.hidden || inFlight || now - lastAttempt < configRefreshMs) return;
+    lastAttempt = now;
     inFlight = true;
     try {
       const response = await fetch(`${apiBase.replace(/\/+$/, '')}/api/config`, {
@@ -35,6 +39,6 @@ export function subscribeToLiveConfig(apiBase: string, listener: Listener) {
 
   window.addEventListener('focus', refresh);
   document.addEventListener('visibilitychange', refresh);
-  window.setInterval(refresh, 20000);
+  window.setInterval(refresh, 5_000);
   void refresh();
 }

@@ -7,13 +7,16 @@ export function monitorDashboardSession(apiBase: string, token: string, expire: 
   const controller = new AbortController();
   const authorization = `Bearer ${token}`;
   const account = localStorage.getItem('vayuthon_user');
+  let lastVerification = performance.now();
   let verification: Promise<string | undefined> | undefined;
 
   function verify(): Promise<string | undefined> | undefined {
     if (controller.signal.aborted || localStorage.getItem('vayuthon_token') !== token) return;
     // A protected API may use 401 or 403 for a failed operation or role check.
     // Only the session endpoint decides whether the signed-in account is gone.
-    verification ??= originalFetch.call(window, sessionUrl, {
+    if (verification) return verification;
+    lastVerification = performance.now();
+    verification = originalFetch.call(window, sessionUrl, {
       headers: { Authorization: authorization },
       cache: 'no-store',
       signal: AbortSignal.any([controller.signal, AbortSignal.timeout(10000)]),
@@ -52,7 +55,7 @@ export function monitorDashboardSession(apiBase: string, token: string, expire: 
   window.fetch = monitoredFetch;
 
   const onVisibilityChange = () => {
-    if (document.visibilityState === 'visible') void verify();
+    if (document.visibilityState === 'visible' && performance.now() - lastVerification >= 60_000) void verify();
   };
   function syncStoredSession() {
     const currentToken = localStorage.getItem('vayuthon_token');
@@ -71,7 +74,7 @@ export function monitorDashboardSession(apiBase: string, token: string, expire: 
   document.addEventListener('visibilitychange', onVisibilityChange);
   window.addEventListener('pageshow', onPageShow);
   window.addEventListener('storage', onStorage);
-  const interval = window.setInterval(onVisibilityChange, 60000);
+  const interval = window.setInterval(onVisibilityChange, 15_000);
 
   return () => {
     controller.abort();

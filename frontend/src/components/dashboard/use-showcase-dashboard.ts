@@ -24,8 +24,13 @@ export function useShowcaseDashboard(apiBase: string, token: string | null, scop
     const identity = { token, scope, useOriginal };
     let alive = true;
     let controller: AbortController | null = null;
+    let lastResult: Access | undefined;
+    let lastAttempt = -Infinity;
     const check = async () => {
-      if (document.visibilityState !== 'visible' || controller) return;
+      const now = performance.now();
+      if (document.visibilityState !== 'visible' || controller ||
+        (lastResult?.state === 'live' && now - lastAttempt < 15_000)) return;
+      lastAttempt = now;
       const request = new AbortController();
       controller = request;
       const timeout = window.setTimeout(() => request.abort(), 3_000);
@@ -47,15 +52,22 @@ export function useShowcaseDashboard(apiBase: string, token: string | null, scop
         window.clearTimeout(timeout);
         if (controller === request) { controller = null; isCurrent = true; }
       }
-      if (alive && isCurrent && document.visibilityState === 'visible') setSession(previous => previous?.token === token &&
-        previous.scope === scope && previous.useOriginal === useOriginal && previous.access.state === access.state &&
-        previous.access.dashboard?.revision === access.dashboard?.revision &&
-        previous.access.dashboard?.mode === access.dashboard?.mode ? previous : { ...identity, access });
+      if (alive && isCurrent && document.visibilityState === 'visible') {
+        lastResult = access;
+        setSession(previous => previous?.token === token && previous.scope === scope &&
+          previous.useOriginal === useOriginal && previous.access.state === access.state &&
+          previous.access.dashboard?.revision === access.dashboard?.revision &&
+          previous.access.dashboard?.mode === access.dashboard?.mode ? previous : { ...identity, access });
+      }
     };
     const onVisibility = () => {
       if (document.visibilityState === 'visible') void check();
       else {
-        setSession(undefined);
+        // Hide synthetic data while backgrounded, but don't unmount the live dashboard.
+        if (lastResult?.state !== 'live') {
+          lastResult = undefined;
+          setSession(undefined);
+        }
         const running = controller;
         controller = null;
         running?.abort();
@@ -63,13 +75,11 @@ export function useShowcaseDashboard(apiBase: string, token: string | null, scop
     };
     void check();
     const timer = window.setInterval(() => void check(), 4_000);
-    window.addEventListener('focus', check);
     document.addEventListener('visibilitychange', onVisibility);
     return () => {
       alive = false;
       controller?.abort();
       window.clearInterval(timer);
-      window.removeEventListener('focus', check);
       document.removeEventListener('visibilitychange', onVisibility);
     };
   }, [apiBase, token, scope, useOriginal]);

@@ -1699,3 +1699,47 @@ test('squad ID shows invite-code guidance without sending a team preview', async
   await expect(page.getByText('Fixture Squad', { exact: true })).toBeVisible();
   expect(previews).toEqual(['A1234567890ABCDE']);
 });
+
+test('admin navigation reuses fresh squad data and manual refresh bypasses it', async ({ page }) => {
+  await page.clock.install();
+  const requests = [];
+  await mockDashboard(page, (route, url) => {
+    if (url.pathname === '/api/auth/me') return route.fulfill({ json: { success: true, user } });
+    if (url.pathname === '/api/admin/registrations' || url.pathname === '/api/admin/users') {
+      requests.push(url.pathname + url.search);
+      return route.fulfill({ json: {
+        success: true,
+        teams: [{ id: 'fixture-squad', teamName: 'Cached Circuit Builders', status: 'confirmed', participantCount: 3 }],
+        summary: { totalSquads: 1, totalBuilders: 3, hardwareHybridCount: 1, softwareCount: 0, confirmedCount: 1 },
+        users: [], totalUsers: 0,
+      } });
+    }
+    return route.fulfill({ json: { success: true } });
+  });
+  await page.goto(`${origin}/dashboard/#admin`);
+  const registrationCount = view => requests.filter(path => path === '/api/admin/registrations' + view).length;
+  const nav = page.getByRole('navigation', { name: 'Workspace navigation' });
+  const open = label => nav.getByRole('button', { name: label, exact: true }).click();
+  const squad = page.getByRole('row').filter({ hasText: 'Cached Circuit Builders' });
+  await expect(page.getByText('Cached Circuit Builders', { exact: true })).toBeVisible();
+  await open('Squads');
+  await expect(squad).toBeVisible();
+  expect(registrationCount('')).toBe(1);
+  await open('Overview');
+  await expect(page.getByText('Cached Circuit Builders', { exact: true })).toBeVisible();
+  expect(registrationCount('?view=overview')).toBe(1);
+  await open('Squads');
+  await expect(squad).toBeVisible();
+  expect(registrationCount('')).toBe(1);
+
+  await page.getByRole('button', { name: 'Squad actions', exact: true }).click();
+  await page.getByRole('button', { name: 'Refresh', exact: true }).click();
+  await expect.poll(() => registrationCount('')).toBe(2);
+  await expect(squad).toBeVisible();
+
+  await open('Overview');
+  await expect.poll(() => registrationCount('?view=overview')).toBe(2);
+  await page.clock.fastForward(31_000);
+  await open('Squads');
+  await expect.poll(() => registrationCount('')).toBe(3);
+});

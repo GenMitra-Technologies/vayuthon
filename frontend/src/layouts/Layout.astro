@@ -984,10 +984,14 @@ const structuredData = {
     }
 
     let checkingNavigationSession = false;
+    let lastNavigationCheck: { token: string; time: number } | undefined;
     async function verifyNavigationSession() {
       if (document.visibilityState !== 'visible' || checkingNavigationSession) return;
       const activeToken = localStorage.getItem('vayuthon_token');
-      if (!activeToken) return;
+      if (!activeToken) { lastNavigationCheck = undefined; return; }
+      const time = performance.now();
+      if (lastNavigationCheck?.token === activeToken && time - lastNavigationCheck.time < 60_000) return;
+      lastNavigationCheck = { token: activeToken, time };
       checkingNavigationSession = true;
       try {
         const apiBase = resolveApiBase();
