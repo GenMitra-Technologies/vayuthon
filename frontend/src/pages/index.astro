@@ -1070,20 +1070,15 @@ import { eventData } from '../data/event';
     const schedule = document.getElementById('registrationCountdownSchedule');
     const timer = document.getElementById('heroCountdownTimer');
 
-    if (config?.registrationCapacity?.full) {
-      if (timer) timer.style.display = 'none';
-      if (label) label.textContent = 'Registration full';
-      if (schedule) schedule.textContent = 'All team spots are taken';
-      return;
-    }
-
     const state = getRegistrationCountdownState(
       config ? config.status : eventData.registration.status,
       opensAtTarget,
       config ? config.registrationCloseAt : eventData.registration.closesAt,
     );
+    const full = config?.registrationCapacity?.full &&
+      (state.mode === 'closing' || state.mode === 'open-no-deadline');
     if (label) {
-      label.textContent = {
+      label.textContent = full ? 'Registration full' : {
         closing: 'Registration open',
         'opens-on': 'Registration opens',
         'open-no-deadline': 'Registration open',
@@ -1093,7 +1088,7 @@ import { eventData } from '../data/event';
 
     if (state.mode !== 'closing' || !state.targetAt) {
       if (timer) timer.style.display = 'none';
-      if (schedule) schedule.textContent = state.display;
+      if (schedule) schedule.textContent = full ? 'All team spots are taken' : state.display;
       return;
     }
 
@@ -1122,9 +1117,9 @@ import { eventData } from '../data/event';
       const deadline = new Intl.DateTimeFormat('en-GB', {
         day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Kolkata',
       }).format(targetDate);
-      schedule.textContent = `Register by ${deadline}`;
+      schedule.textContent = full ? `Join the waitlist by ${deadline}` : `Register by ${deadline}`;
     }
-    if (timer) timer.setAttribute('aria-label', 'Registration closes in');
+    if (timer) timer.setAttribute('aria-label', full ? 'Waitlist closes in' : 'Registration closes in');
     updateCountdown();
     if (targetDate > Date.now()) registrationCountdownTimer = setInterval(updateCountdown, 1000);
   }
@@ -1151,7 +1146,8 @@ import { eventData } from '../data/event';
       config?.registrationOpenAt ?? eventData.registration.opensAt,
       config?.registrationCloseAt,
     );
-    const capacity = config?.registrationCapacity;
+    const windowOpen = state.mode === 'closing' || state.mode === 'open-no-deadline';
+    const capacity = windowOpen ? config?.registrationCapacity : undefined;
     const remaining = capacity?.remaining;
     const nearCapacity = capacity && (capacityPercentFilled(capacity) ?? 0) >= 90;
     const deadline = state.targetAt && Date.parse(state.targetAt) - Date.now() <= 7 * dayMs
@@ -1160,7 +1156,7 @@ import { eventData } from '../data/event';
     const details: string[] = [];
 
     if (capacity?.full) {
-      details.push('The confirmed-squad limit has been reached.');
+      details.push('All team spots are taken. You can join the waitlist.');
     } else if (state.mode === 'closing' || state.mode === 'open-no-deadline') {
       if (deadline) details.push(`Registration closes ${deadline}.`);
       if (nearCapacity && remaining != null && remaining > 0) {
