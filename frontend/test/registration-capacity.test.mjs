@@ -9,16 +9,16 @@ test('capacity wording uses confirmed counts and never advertises fake selection
  assert.equal(capacityFromCount(150,151).remaining,0);
  assert.equal(registrationLimitError(150),null);assert.ok(registrationLimitError(0));
 });
-test('full capacity disables homepage CTA even while the registration window is open',()=>{
+test('full capacity directs homepage visitors to the waitlist while registration is open',()=>{
  const elements=new Map();const get=selector=>{if(!elements.has(selector))elements.set(selector,{textContent:'',attributes:{},style:{},setAttribute(k,v){this.attributes[k]=v;},getAttribute(k){return this.attributes[k] ?? null;},removeAttribute(k){delete this.attributes[k];}});return elements.get(selector);};
  const doc={querySelectorAll:selector=>[get(selector)],querySelector:get};
  const links=['reg-cta','final-reg-cta'].map(key=>get(`[data-cfg="${key}"]`));
  for(const link of links)link.setAttribute('href','/dashboard?action=register');
  applyConfigToDOM({success:true,config:{status:'REGISTRATION_OPEN',registrationCapacity:capacityFromCount(63,63)}},doc);
- assert.equal(get('[data-cfg="reg-cta-text"]').textContent,'Registration Full');
+ assert.equal(get('[data-cfg="reg-cta-text"]').textContent,'Join the waitlist');
  for(const link of links){
-  assert.equal(link.getAttribute('aria-disabled'),'true');
-  assert.equal(link.getAttribute('href'),null);
+  assert.equal(link.getAttribute('aria-disabled'),'false');
+  assert.equal(link.getAttribute('href'),'/dashboard?action=register');
  }
  assert.equal(get('[data-registration-capacity]').textContent,'Registration full');
  assert.match(capacityMessage(capacityFromCount(63,63)),/63 confirmed squads/);

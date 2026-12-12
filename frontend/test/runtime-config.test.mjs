@@ -534,7 +534,7 @@ describe('Public registration availability', () => {
   it('distinguishes full capacity from open signups', () => {
     assert.deepEqual(apply({ status: 'REGISTRATION_OPEN', registrationCapacity: { full: true, confirmed: 50, limit: 50, remaining: 0 } }), {
       pill: 'Registration: Full', workbench: 'REGISTRATION_FULL',
-      cta: 'Registration Full', finalCta: 'Registration Full', disabled: 'true',
+      cta: 'Join the waitlist', finalCta: 'Join the waitlist', disabled: 'false',
     });
     const open = apply({ status: 'REGISTRATION_OPEN', registrationCloseAt: '2099-12-15T12:00:00Z' });
     assert.equal(open.pill, 'Registration: Open');

@@ -9,9 +9,9 @@
       </a>
     </div>
     <div class="banner-slide" data-index="1" aria-hidden="true" inert>
-      <a href="/dashboard?action=register" class="banner-slide-link campaign campaign-build" aria-label="Register your squad">
+      <a href="/dashboard?action=register" class="banner-slide-link campaign campaign-build" data-cfg="carousel-reg-cta" aria-label="Register your squad">
         <div class="campaign-top"><img src="/brand/vayuthon-logo.svg" alt="VAYUTHON" width="120" height="44" /><span>24 HOURS. YOUR IDEAS.</span></div>
-        <div class="campaign-copy"><span class="campaign-eyebrow">OPEN INNOVATION / 2026</span><h2>Your problem.<br />Your next big thing.</h2><p>Software, hardware, or both. Build something that matters.</p><p>Solo builders and teams of 1–5 welcome.</p><span class="campaign-cta">Register now <span aria-hidden="true">↗</span></span></div>
+        <div class="campaign-copy"><span class="campaign-eyebrow">OPEN INNOVATION / 2026</span><h2>Your problem.<br />Your next big thing.</h2><p>Software, hardware, or both. Build something that matters.</p><p>Solo builders and teams of 1–5 welcome.</p><span class="campaign-cta"><span data-cfg="carousel-reg-cta-text">Register now</span> <span aria-hidden="true">↗</span></span></div>
         <div class="campaign-fee-card" aria-label="Choose Team Pass for ₹499 per team or Team Pass + Meals for ₹1,199 per team">
           <span class="campaign-fee-label">TEAM PRICING</span>
           <span class="campaign-fee-plan campaign-fee-plan-recommended"><span>Team Pass <b>RECOMMENDED</b></span><strong>₹499 <small>per team</small></strong></span>
@@ -158,8 +158,8 @@
     .banner-slide.active :is(.campaign-award, .campaign-fee-card, .night-art, .campaign-university) {
       animation: campaign-art-in 1250ms var(--motion-ease) 220ms backwards;
     }
-    .campaign-cta > span { transition: translate 180ms var(--motion-ease); }
-    .campaign:is(:hover, :focus-visible) .campaign-cta > span { translate: 3px -2px; }
+    .campaign-cta > span[aria-hidden="true"] { transition: translate 180ms var(--motion-ease); }
+    .campaign:is(:hover, :focus-visible) .campaign-cta > span[aria-hidden="true"] { translate: 3px -2px; }
   }
 
   @keyframes campaign-wipe {
@@ -207,7 +207,7 @@
 
   .campaign-cta { display: inline-flex; gap: 16px; align-items: center; padding: 9px 13px; background: #101827; color: white; border-radius: 5px; font-size: clamp(9px, .9vw, 13px); font-weight: 700; }
 
-  .campaign-cta > span { color: #ff7b35; }
+  .campaign-cta > span[aria-hidden="true"] { color: #ff7b35; }
 
   .campaign-ambassadors { background: #302052; color: #fff; }
 
@@ -246,7 +246,7 @@
 
   .campaign-ambassadors .campaign-cta { background: #fff; color: #302052; }
 
-  .campaign-ambassadors .campaign-cta > span { color: #633ca0; }
+  .campaign-ambassadors .campaign-cta > span[aria-hidden="true"] { color: #633ca0; }
 
   .campaign-edition { position: absolute; bottom: 5%; font: 700 clamp(7px, .65vw, 10px) var(--font-mono); letter-spacing: .1em; color: #5c6470; }
 
@@ -260,7 +260,7 @@
 
   .campaign-prizes .campaign-cta { background: #ff5500; color: #0b0f19; }
 
-  .campaign-prizes .campaign-cta > span { color: #0b0f19; }
+  .campaign-prizes .campaign-cta > span[aria-hidden="true"] { color: #0b0f19; }
 
   .campaign-award { position: absolute; right: 6%; top: 34%; width: 23%; aspect-ratio: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; border: 1px solid #ffb16c; border-radius: 50%; background: linear-gradient(135deg, #ffce93, #e6641b); color: #20283b; box-shadow: 0 15px 50px #0004; transform: rotate(-10deg); }
 
@@ -316,7 +316,7 @@
 
   .campaign-night .campaign-cta { background: #ff6b29; color: #170f17; }
 
-  .campaign-night .campaign-cta > span { color: #170f17; }
+  .campaign-night .campaign-cta > span[aria-hidden="true"] { color: #170f17; }
 
   .night-art { position: absolute; width: 35%; right: 2%; top: 27%; color: #ffba7d; }
 
@@ -342,7 +342,7 @@
 
   .campaign-investor .campaign-cta { background: #10b981; color: #052e16; }
 
-  .campaign-investor .campaign-cta > span { color: #052e16; }
+  .campaign-investor .campaign-cta > span[aria-hidden="true"] { color: #052e16; }
 
   .investor-art { position: absolute; width: 34%; right: 3%; top: 28%; }
 
