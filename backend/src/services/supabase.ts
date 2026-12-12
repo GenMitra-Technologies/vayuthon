@@ -467,6 +467,10 @@ export class DatabaseService {
     return this.paymentsService.getHelpdeskPaymentLink(tokenHash);
   }
 
+  async prepareExistingSquadCollection(input: Parameters<PaymentsService['prepareExistingSquadCollection']>[0]) {
+    return this.paymentsService.prepareExistingSquadCollection(input);
+  }
+
   async searchHelpdeskSquads(query: string, editionSlug: string, limit = 25) {
     return this.paymentsService.searchHelpdeskSquads(query, editionSlug, limit);
   }

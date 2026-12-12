@@ -515,6 +515,9 @@ squadRouter.post('/payment/retry', async (c) => {
       return c.json({ success: false, error: error.message || 'Unable to start payment checkout.' }, 502);
     }
   }
+  if (current.provider === 'cash_on_site' && String(current.order_id).startsWith('cash_desk_')) {
+    return c.json({ success: false, error: 'Your squad has switched to desk collection. Contact Helpdesk to complete payment.' }, 409);
+  }
   const targetProvider = requestedProvider || current.provider;
   if (targetProvider !== 'cashfree' && targetProvider !== 'razorpay') {
     return c.json({ success: false, error: 'Online retry is available only for Razorpay or Cashfree payments.' }, 400);

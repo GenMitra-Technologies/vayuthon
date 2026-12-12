@@ -1,3 +1,5 @@
+import { closeCashfreeOrdersForDesk, deskCollectionQuote, DeskCollectionBlocked } from '../services/desk-collection.ts';
+import { CashfreeProvider } from '../services/providers/cashfree.ts';
 import { registrationCutoffReached, checkoutClosedMessage } from '../utils/registration-cutoff.ts';
 import { crmMobile } from '../../../shared/crm-manual-leads.ts';
 import { describeCrmPayment } from '../services/crm-payment-guidance.ts';
@@ -156,10 +158,57 @@ helpdeskRouter.get('/squads/search', staffOnly, async (c) => {
   if (query.length < 2 || query.length > 120) return c.json({ success: false, error: 'Enter at least 2 characters to search.' }, 400);
   try {
     const editionSlug = c.env.EDITION_SLUG || '2026';
-    const squads = await new DatabaseService(c.env).searchHelpdeskSquads(query, editionSlug);
-    return c.json({ success: true, squads });
+    const db = new DatabaseService(c.env);
+    const [squads, config] = await Promise.all([db.searchHelpdeskSquads(query, editionSlug), db.getEventConfig(editionSlug).catch(() => null)]);
+    c.header('Cache-Control', 'private, no-store');
+    return c.json({ success: true, squads: squads.map((team: any) => {
+      const quote = !config || c.get('user').impersonation ? null : deskCollectionQuote(team, config);
+      const { deferred_coupon_reservation_id, checkout_started_at, spot_registration_surcharge, spot_team_pass_price, spot_team_pass_meals_price, ...display } = team;
+      return { ...display, deskCollection: quote && {
+        plan: quote.plan, amountSubunits: quote.amountSubunits, currency: quote.currency, closesCashfree: quote.orders.length > 0,
+      } };
+    }) });
   } catch (error: any) {
     return c.json({ success: false, error: error.message || 'Unable to search squad accounts.' }, 500);
+  }
+});
+
+helpdeskRouter.post('/desk-collections/prepare', staffOnly, async (c) => {
+  c.header('Cache-Control', 'private, no-store');
+  const actor = c.get('user');
+  if (actor.impersonation) return c.json({ success: false, error: 'Sign in directly to record a desk collection.' }, 403);
+  const body = await c.req.json().catch(() => null);
+  if (!body || !crmUuid.test(typeof body.teamId === 'string' ? body.teamId : '') ||
+    !Number.isSafeInteger(body.amountSubunits) || body.amountSubunits <= 0 ||
+    !['team_pass', 'team_pass_meals'].includes(body.plan) || typeof body.currency !== 'string' ||
+    typeof body.closeCashfree !== 'boolean') {
+    return c.json({ success: false, error: 'Select a squad and confirm the displayed balance.' }, 400);
+  }
+  const db = new DatabaseService(c.env);
+  const edition = c.env.EDITION_SLUG || '2026';
+  try {
+    const [teams, config] = await Promise.all([db.searchHelpdeskSquads(body.teamId, edition, 1), db.getEventConfig(edition)]);
+    const team = teams.find((row: any) => row.id === body.teamId);
+    if (!team) return c.json({ success: false, error: 'Squad not found in this edition.' }, 404);
+    const quote = deskCollectionQuote(team, config);
+    if (!quote || quote.plan !== body.plan || quote.amountSubunits !== body.amountSubunits || quote.currency !== body.currency ||
+      (quote.orders.length > 0) !== body.closeCashfree) {
+      return c.json({ success: false, error: 'The squad or its payment options changed. Look it up again before accepting payment.' }, 409);
+    }
+    if ((await db.getRegistrationCapacity(edition, config)).full || await db.getDiscountReservationForTeam(team.id)) {
+      return c.json({ success: false, error: 'Squad capacity or a coupon reservation prevents this collection. Do not collect yet.' }, 409);
+    }
+    const closedOrders = quote.orders.length ? await closeCashfreeOrdersForDesk(quote.orders, new CashfreeProvider(c.env)) : [];
+    const result = await db.prepareExistingSquadCollection({
+      teamId: team.id, edition, actorId: actor.id, plan: quote.plan, amountSubunits: quote.amountSubunits, currency: quote.currency, closedOrders,
+    });
+    if (!result?.success) throw new Error('Desk collection was not confirmed.');
+    return c.json({ success: true, message: quote.orders.length
+      ? 'Cashfree checkout closed. Ready to collect at the desk; payment is not recorded yet.'
+      : 'Ready to collect at the desk; payment is not recorded yet.' });
+  } catch (error) {
+    if (error instanceof DeskCollectionBlocked) return c.json({ success: false, error: error.message }, 409);
+    return c.json({ success: false, error: 'Could not verify that the desk collection was prepared. Do not collect yet.' }, 503);
   }
 });
 
@@ -311,8 +360,12 @@ helpdeskRouter.get('/payment-links/:token', async (c) => {
 
 helpdeskRouter.post('/cash-payments/:orderId/confirm', staffOnly, async (c) => {
   const orderId = c.req.param('orderId');
+  if (orderId?.startsWith('cash_desk_') && c.get('user').impersonation) return c.json({ success: false, error: 'Sign in directly to record a desk collection.' }, 403);
   if (!orderId || !/^(cash|cash_upgrade)_[A-Za-z0-9_-]+$/.test(orderId)) return c.json({ success: false, error: 'Invalid cash receipt reference.' }, 400);
   const body: any = await c.req.json().catch(() => ({}));
+  if (orderId.startsWith('cash_desk_') && (body?.received !== true || !['cash', 'upi'].includes(body.method))) {
+    return c.json({ success: false, error: 'Confirm that you received the displayed amount first.' }, 400);
+  }
   const method = body.method === 'upi' ? 'upi' : 'cash';
   const reference = typeof body.reference === 'string' ? body.reference.trim() : '';
   if (method === 'upi' && reference.length < 6) return c.json({ success: false, error: 'Enter the UTR number for a UPI payment.' }, 400);

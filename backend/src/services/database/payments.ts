@@ -1,3 +1,4 @@
+import { DeskCollectionBlocked } from '../desk-collection.ts';
 import { crmMobile } from '../../../../shared/crm-manual-leads.ts';
 import { matchManualRegistration } from '../crm-manual-matching.ts';
 import { summarizeCrmManagerReport } from '../crm-manager-report.ts';
@@ -396,12 +397,27 @@ export class PaymentsService {
     return (((mockStorage as any).helpdeskPaymentLinks || []) as any[]).find((link) => link.token_hash === tokenHash) || null;
   }
 
+  async prepareExistingSquadCollection(input: { teamId: string; edition: string; actorId: string; plan: string; amountSubunits: number; currency: string; closedOrders: string[] }) {
+    this.connection.assertCanExecute();
+    const client = this.connection.isLive ? this.connection.client : null;
+    if (!client) throw new Error('Desk collection requires the payment ledger.');
+    const { data, error } = await client.rpc('prepare_existing_squad_collection', {
+      p_team_id: input.teamId, p_edition: input.edition, p_actor_id: input.actorId,
+      p_plan: input.plan, p_amount_subunits: input.amountSubunits, p_currency: input.currency, p_closed_orders: input.closedOrders,
+    });
+    if (error) {
+      if (error.code === '23514') throw new DeskCollectionBlocked(error.message);
+      throw new Error('Could not verify that the desk collection was prepared.');
+    }
+    return data as { success: boolean; orderId: string; alreadyPrepared?: boolean };
+  }
+
   async searchHelpdeskSquads(query: string, editionSlug: string, limit = 25) {
     this.connection.assertCanExecute();
     const clean = query.trim();
     if (this.connection.isLive && this.connection.client) {
       let builder = this.connection.client.from('teams').select(
-        'id, public_id, edition_slug, team_name, captain_name, captain_email, captain_phone, status, registration_plan, registration_plan_id, public_checkout_deferred, original_price, coupon_discount, amount_paid, created_at, participants(id, name, email, phone, is_captain), payments(order_id, provider, amount, amount_subunits, currency, status, receipt, verified_at, created_at, collection_method, collection_reference, plan_change_retired_at)'
+        'id, public_id, edition_slug, team_name, captain_name, captain_email, captain_phone, status, registration_plan, registration_plan_id, public_checkout_deferred, original_price, coupon_discount, amount_paid, checkout_started_at, deferred_coupon_reservation_id, spot_registration_surcharge, spot_team_pass_price, spot_team_pass_meals_price, created_at, participants(id, name, email, phone, is_captain), payments(order_id, provider, amount, amount_subunits, currency, status, receipt, verified_at, created_at, collection_method, collection_reference, plan_change_retired_at, upgrade_for_plan)'
       ).eq('edition_slug', editionSlug);
       if (/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(clean)) builder = builder.eq('id', clean);
       else if (/^VAYU\d{2}-SQ-\d+$/i.test(clean)) builder = builder.ilike('public_id', clean);
@@ -785,6 +801,15 @@ export class PaymentsService {
 
   async confirmCashPayment(orderId: string, confirmedBy: string, method: 'cash' | 'upi' = 'cash', reference?: string) {
     this.connection.assertCanExecute();
+    if (orderId.startsWith('cash_desk_')) {
+      const client = this.connection.isLive ? this.connection.client : null;
+      if (!client) throw new Error('Desk collection requires the payment ledger.');
+      const { data, error } = await client.rpc('confirm_prepared_squad_collection', {
+        p_order_id: orderId, p_actor_id: confirmedBy, p_method: method, p_reference: reference ?? null,
+      });
+      if (error) throw new Error(error.code === '23514' ? error.message : 'Could not verify the recorded payment.');
+      return data as { success: boolean; duplicate: boolean; teamId: string };
+    }
     if (this.connection.isLive && this.connection.client) return confirmOnSitePayment(this.connection.client, orderId, confirmedBy, method, reference);
 
     const payment = mockStorage.payments.find((item: any) => item.order_id === orderId) as any;

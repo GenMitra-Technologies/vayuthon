@@ -126,6 +126,7 @@ app.use('/api/registrations/feedback', rateLimiter({ limit: 30, windowSeconds: 6
 app.use('/api/registrations/unsubscribe', rateLimiter({ limit: 30, windowSeconds: 60 }));
 app.use('/api/onboarder/captains', rateLimiter({ limit: 20, windowSeconds: 60 }));
 app.use('/api/onboarder/cash-payments/*', rateLimiter({ limit: 30, windowSeconds: 60 }));
+app.use('/api/helpdesk/desk-collections/prepare', rateLimiter({ limit: 20, windowSeconds: 60 }));
 app.use('/api/helpdesk/*', rateLimiter({ limit: 40, windowSeconds: 60 }));
 app.use('/api/squad/spot-register', rateLimiter({ limit: 30, windowSeconds: 60 }));
 app.use('/api/squad/payment/retry', rateLimiter({ limit: 10, windowSeconds: 60 }));
