@@ -88,7 +88,7 @@ adminAccommodationRouter.patch('/accommodation/:teamId/manage', async (c) => {
         const roomingChanged = old?.boys !== data.boys || old?.girls !== data.girls || (old?.needs ?? '') !== data.needs;
         patch = { origin: data.origin, details: { ...old, college: data.college,
           arrivalWindow: data.arrivalWindow, needs: data.needs || null, boys: data.boys, girls: data.girls },
-          ...(roomingChanged && request.status === 'approved' ? { ...review, status: 'on_hold' } : {}) };
+          ...(roomingChanged && request.status === 'approved' ? { ...review, status: 'on_hold', silent_review_revision: data.revision + 1 } : {}) };
         break;
       }
       case 'reject':
@@ -104,7 +104,8 @@ adminAccommodationRouter.patch('/accommodation/:teamId/manage', async (c) => {
         if (terminal !== (data.action === 'reopen')) return stale();
         const status: AccommodationStatus = data.action === 'approve' ? 'approved' : data.action === 'hold' ? 'on_hold' : 'pending';
         if (request.status === status) return stale();
-        patch = { ...review, status, decision_reason: null };
+        patch = { ...review, status, decision_reason: null,
+          ...(data.action === 'reopen' ? { silent_review_revision: data.revision + 1 } : {}) };
         break;
       }
       case 'decline_guests':

@@ -13,7 +13,7 @@ interface AccommodationRequest {
   decision_reason?: string | null;
   pending_guest_change?: GuestChange | null;
   guest_change_outcome?: { status: 'accepted' | 'declined'; reason?: string; consent?: Consent } | null;
-  captain_remark?: string;
+  captain_remark?: string | null;
   captain_remark_revision?: number;
   details?: {
     members: { id: string; name: string }[];
@@ -25,6 +25,12 @@ interface AccommodationRequest {
     girls?: number;
   };
 }
+type CaptainRequest = Pick<AccommodationRequest, 'team_id' | 'origin' | 'places' | 'status' | 'created_at'
+  | 'details' | 'captain_remark' | 'request_revision' | 'decision_reason'> & {
+    guest_change_pending?: boolean;
+    guest_change_outcome?: { status: 'accepted' | 'declined'; reason?: string } | null;
+  };
+
 interface Consent {
   version: string;
   outstation: true;
@@ -84,7 +90,7 @@ export class AccommodationService {
     this.connection = connection;
   }
 
-  async get(edition: string, teamId: string, applicantCaptain?: ApplicantCaptain) {
+  async get(edition: string, teamId: string, applicantCaptain?: ApplicantCaptain): Promise<CaptainRequest | null> {
     this.connection.assertCanExecute();
     const { client, isLive } = this.connection;
     if (isLive && client) {
@@ -99,7 +105,7 @@ export class AccommodationService {
           : query.eq('teams.captain_user_id', applicantCaptain.id)).maybeSingle();
         if (error) throw error;
         if (data) {
-          const { teams: _, pending_guest_change, guest_change_outcome, ...request } = data;
+          const { teams: _, pending_guest_change, guest_change_outcome, ...request } = data as unknown as AccommodationRequest & { teams: unknown };
           return { ...request, guest_change_pending: Boolean(pending_guest_change),
             guest_change_outcome: guest_change_outcome && { status: guest_change_outcome.status, reason: guest_change_outcome.reason } };
         }

@@ -6,11 +6,12 @@ ALTER TABLE public.accommodation_requests
     CHECK (status IN ('pending', 'approved', 'on_hold', 'rejected', 'cancelled')),
   ADD COLUMN request_revision integer NOT NULL DEFAULT 0 CHECK (request_revision >= 0),
   ADD COLUMN decision_reason text CHECK (char_length(decision_reason) BETWEEN 1 AND 500),
+  ADD COLUMN silent_review_revision integer,
   ADD COLUMN pending_guest_change jsonb,
   ADD COLUMN guest_change_outcome jsonb;
 
 GRANT UPDATE (origin, places, details, contact_phone, request_revision, decision_reason,
-  pending_guest_change, guest_change_outcome) ON public.accommodation_requests TO service_role;
+  silent_review_revision, pending_guest_change, guest_change_outcome) ON public.accommodation_requests TO service_role;
 
 CREATE FUNCTION public.bump_accommodation_request_revision()
 RETURNS trigger LANGUAGE plpgsql SECURITY INVOKER SET search_path = '' AS $$
@@ -91,5 +92,33 @@ END;
 $;
 REVOKE ALL ON FUNCTION public.apply_accommodation_guest_change(text, uuid, integer, text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.apply_accommodation_guest_change(text, uuid, integer, text) TO service_role;
+
+CREATE OR REPLACE FUNCTION public.enqueue_accommodation_emails()
+RETURNS trigger LANGUAGE plpgsql SECURITY INVOKER SET search_path = '' AS $
+BEGIN
+  IF TG_OP = 'UPDATE' AND OLD.status IS NOT DISTINCT FROM NEW.status THEN
+    RETURN NEW;
+  END IF;
+
+  IF NEW.status NOT IN ('pending','approved','on_hold')
+    OR NEW.silent_review_revision = NEW.request_revision THEN
+    RETURN NEW;
+  END IF;
+
+  INSERT INTO public.workflow_email_queue (team_id, edition_slug, team_name, recipient, event_type)
+  SELECT NEW.team_id, NEW.edition_slug, team.team_name, addresses.email, 'accommodation_' || NEW.status
+  FROM public.teams AS team
+  CROSS JOIN LATERAL (
+    SELECT nullif(lower(trim(team.captain_email)), '') AS email
+    UNION
+    SELECT nullif(lower(trim(profile.email)), '')
+    FROM public.profiles AS profile
+    WHERE profile.id::text = NEW.consent->>'participantId'
+  ) AS addresses
+  WHERE team.id = NEW.team_id AND addresses.email IS NOT NULL;
+
+  RETURN NEW;
+END;
+$;
 
 COMMIT;
