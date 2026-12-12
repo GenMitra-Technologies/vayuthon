@@ -87,3 +87,44 @@ test('helpdesk keeps a recorded collection visible when the account refresh fail
   await expect(page.getByRole('button', { name: 'Record collection' })).toHaveCount(0);
   expect(searches).toEqual(['Alpha', squad.id]);
 });
+
+test('helpdesk switches a Cashfree squad before confirming a received UPI payment', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 760 });
+  let phase = 0;
+  const prior = { order_id: 'fixture-online', provider: 'cashfree', status: 'created', amount: 499, currency: 'INR' };
+  const offline = { order_id: 'cash_desk_fixture', provider: 'cash_on_site', status: 'created', amount: 499, currency: 'INR' };
+  const search = await mount(page, (url, route) => {
+    if (url.pathname === '/api/helpdesk/payment-options') return route.fulfill({ json: { success: true, gateways: ['cashfree'] } });
+    if (url.pathname === '/api/helpdesk/squads/search') return route.fulfill({ json: { success: true, squads: [{
+      ...squad, status: phase === 2 ? 'confirmed' : 'pending_payment',
+      deskCollection: phase === 0 ? { plan: 'team_pass', amountSubunits: 49900, currency: 'INR', closesCashfree: true } : null,
+      payments: phase === 0 ? [prior] : [{ ...offline, status: phase === 2 ? 'success' : 'created' }, { ...prior, status: 'failed', plan_change_retired_at: 'now' }],
+    }] } });
+    if (url.pathname === '/api/helpdesk/desk-collections/prepare') {
+      expect(phase).toBe(0);
+      expect(route.request().postDataJSON()).toEqual({ teamId: squad.id, plan: 'team_pass', amountSubunits: 49900, currency: 'INR', closeCashfree: true });
+      phase = 1;
+      return route.fulfill({ json: { success: true, message: 'Cashfree checkout closed. Ready to collect at the desk.' } });
+    }
+    if (url.pathname === '/api/helpdesk/cash-payments/cash_desk_fixture/confirm') {
+      expect(phase).toBe(1);
+      expect(route.request().postDataJSON()).toEqual({ method: 'upi', reference: '123456789012', received: true });
+      phase = 2;
+      return route.fulfill({ json: { success: true, message: 'Payment recorded and squad confirmed.' } });
+    }
+  });
+  await search('Alpha');
+  await page.getByRole('button', { name: 'Prepare offline collection' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Prepare offline collection' });
+  await expect(dialog).toContainText('Wait for confirmation');
+  await dialog.getByRole('button', { name: 'Close checkout and prepare' }).click();
+  await expect(page.getByText(/Cashfree checkout closed/)).toBeVisible();
+  await expect(page.getByRole('button', { name: /Create.*payment/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Record collection' })).toBeDisabled();
+  await page.getByLabel('Collection method').selectOption('upi');
+  await page.getByLabel('UTR number').fill('123456789012');
+  await page.getByRole('checkbox', { name: /I received/ }).check();
+  await page.getByRole('button', { name: 'Record collection' }).click();
+  await expect(page.getByText('Payment recorded and squad confirmed.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Record collection' })).toHaveCount(0);
+});

@@ -1,3 +1,4 @@
+import ActionDialog from '../ActionDialog';
 import DashboardStatus from '../DashboardStatus';
 import React, { useEffect, useRef, useState } from 'react';
 
@@ -46,6 +47,8 @@ export default function HelpdeskWorkspace({ apiBase, token }: Props) {
   const [optionsAttempt, setOptionsAttempt] = useState(0);
   const [method, setMethod] = useState<'cash' | 'upi'>('cash');
   const [reference, setReference] = useState('');
+  const [prepareOpen, setPrepareOpen] = useState(false);
+  const [receiptConfirmed, setReceiptConfirmed] = useState(false);
   const confirmedOrders = useRef(new Set<string>());
 
   const headers = { Authorization: `Bearer ${token || ''}`, 'Content-Type': 'application/json' };
@@ -73,6 +76,8 @@ export default function HelpdeskWorkspace({ apiBase, token }: Props) {
     setPaymentAmount(null);
     setPaymentExpiresAt('');
     setReference('');
+    setReceiptConfirmed(false);
+    setPrepareOpen(false);
   };
 
   const loadSquads = async (lookup: string, preferredId?: string, savedMessage?: string) => {
@@ -137,12 +142,37 @@ export default function HelpdeskWorkspace({ apiBase, token }: Props) {
     finally { setBusy(false); }
   };
 
+  const prepareCollection = async () => {
+    const quote = selected?.deskCollection;
+    if (!selected || busy || !quote) return;
+    const id = selected.id;
+    setBusy(true);
+    setMessage('');
+    try {
+      const response = await fetch(`${apiBase}/api/helpdesk/desk-collections/prepare`, {
+        method: 'POST', headers, body: JSON.stringify({
+          teamId: id, plan: quote.plan, amountSubunits: quote.amountSubunits,
+          currency: quote.currency, closeCashfree: quote.closesCashfree,
+        }),
+      });
+      const data = await response.json();
+      if (!response.ok || data.success !== true) throw new Error(data.error || 'Could not verify that the desk collection was prepared.');
+      await loadSquads(id, id, data.message || 'Desk collection prepared. Payment is not recorded yet.');
+    } catch (error) {
+      setSquads([]);
+      setSelected(null);
+      clearPaymentDraft();
+      setMessage(`${error instanceof Error ? error.message : 'Desk preparation could not be verified.'} Look up the squad again before collecting.`);
+    } finally { setBusy(false); }
+  };
+
   const confirmCollection = async (payment: any) => {
-    if (!selected || busy || confirmedOrders.current.has(payment.order_id)) return;
+    const preparedDesk = String(payment.order_id).startsWith('cash_desk_');
+    if (!selected || busy || confirmedOrders.current.has(payment.order_id) || (preparedDesk && !receiptConfirmed)) return;
     if (method === 'upi' && reference.trim().length < 6) { setMessage('Enter the UPI UTR number before confirming.'); return; }
     setBusy(true); setMessage('');
     try {
-      const response = await fetch(`${apiBase}/api/helpdesk/cash-payments/${encodeURIComponent(payment.order_id)}/confirm`, { method: 'POST', headers, body: JSON.stringify({ method, reference: reference.trim() }) });
+      const response = await fetch(`${apiBase}/api/helpdesk/cash-payments/${encodeURIComponent(payment.order_id)}/confirm`, { method: 'POST', headers, body: JSON.stringify({ method, reference: reference.trim(), ...(preparedDesk ? { received: receiptConfirmed } : {}) }) });
       const data = await response.json();
       if (!response.ok || data?.success !== true) {
         throw new Error(typeof data?.error === 'string' ? data.error : 'Confirmation could not be verified.');
@@ -180,6 +210,9 @@ export default function HelpdeskWorkspace({ apiBase, token }: Props) {
     ['created', 'processing'].includes(payment.status) && confirmedOrders.current.has(payment.order_id));
   const hasPaid = ['confirmed', 'checked_in'].includes(selected?.status) || payments.some((payment: any) =>
     payment.status === 'success' || confirmedOrders.current.has(payment.order_id));
+  const preparedOnSite = payments.some((payment: any) => ['created', 'processing'].includes(payment.status) && payment.provider === 'cash_on_site' && String(payment.order_id).startsWith('cash_desk_'));
+  const blockedRazorpay = payments.some((payment: any) => payment.provider === 'razorpay' && !payment.plan_change_retired_at);
+  const deskQuote = selected?.deskCollection;
   const activeOnline = payments.some((payment: any) => ['created', 'processing'].includes(payment.status) && ['razorpay', 'cashfree'].includes(payment.provider));
 
   return <div className="helpdesk-workspace">
@@ -210,7 +243,8 @@ export default function HelpdeskWorkspace({ apiBase, token }: Props) {
           ? selected.status === 'checked_in' ? 'This squad has checked in.' : 'Registration is confirmed. Direct the squad to check-in.'
           : 'Review the payment options and payment history below.'}</p>
         {!!selected.participants?.length && <div className="helpdesk-roster"><h3>Registered participants</h3><div>{selected.participants.map((member: any) => <p key={member.id}><strong>{member.name}</strong><span>{member.is_captain ? 'Lead · ' : ''}{member.email || member.phone || 'No contact on file'}</span></p>)}</div></div>}
-        {!hasPaid && <div className="helpdesk-actions">
+        {!hasPaid && !preparedOnSite && <div className="helpdesk-actions">
+          {deskQuote && !paymentUrl && <button type="button" className="btn-builder-white" disabled={busy} onClick={() => setPrepareOpen(true)}>Prepare offline collection</button>}
           {optionsStatus === 'loading' && <p role="status">Loading payment options…</p>}
           {optionsStatus === 'error' && <>
             <p role="status">Could not load payment options.</p>
@@ -224,12 +258,30 @@ export default function HelpdeskWorkspace({ apiBase, token }: Props) {
             <button type="button" className="btn-builder-orange" onClick={createLink} disabled={busy || !gateways.length}>{!gateways.length ? 'Online checkout unavailable' : activeOnline ? 'Create link for pending payment' : 'Create payment link'}</button>
           </>}
         </div>}
+        {preparedOnSite && <p className="dashboard-panel-copy">Ready for desk payment. Verify the cash or UPI receipt before recording it below.</p>}
+        {!hasPaid && blockedRazorpay && !deskQuote && <p className="dashboard-panel-copy">Offline switching is unavailable for an existing Razorpay order. Verify its status before accepting another payment.</p>}
+        {prepareOpen && deskQuote && <ActionDialog
+          title="Prepare offline collection"
+          description={<>{selected.team_name} · {money(deskQuote.amountSubunits / 100, deskQuote.currency)} due</>}
+          busy={busy}
+          onClose={() => setPrepareOpen(false)}
+        >
+          <p className="dashboard-panel-copy">{deskQuote.closesCashfree
+            ? 'This closes the Cashfree checkout and switches this squad to desk payment. Wait for confirmation before taking cash or UPI.'
+            : 'This switches this squad to desk payment and prevents online checkout. It does not record a payment.'}</p>
+          <div className="dashboard-form-actions">
+            <button type="button" className="btn-builder-white" disabled={busy} onClick={() => setPrepareOpen(false)}>Cancel</button>
+            <button type="button" className="btn-builder-orange" disabled={busy} onClick={prepareCollection}>
+              {busy ? 'Checking payment…' : deskQuote.closesCashfree ? 'Close checkout and prepare' : 'Prepare collection'}
+            </button>
+          </div>
+        </ActionDialog>}
       </section>
 
       <section className="dashboard-panel dashboard-workspace-panel">
         <p className="dashboard-eyebrow">// PAYMENT RECORDS</p><h2 className="dashboard-panel-title">Payment history</h2>
         {staleConfirmedCollection && <p className="dashboard-panel-copy" role="alert">This collection was already recorded. The displayed status has not refreshed; do not collect again.</p>}
-        {!payments.length ? <p className="dashboard-panel-copy">No payment attempts are recorded.</p> : payments.map((payment: any) => <div className="helpdesk-payment" key={payment.order_id}><div><strong>{money(payment.amount, payment.currency)} · {payment.provider === 'cash_on_site' ? 'On-site collection' : payment.provider}</strong><span>{payment.status} · {payment.order_id}</span>{payment.collection_reference && <span>Reference: {payment.collection_reference}</span>}</div>{payment.provider === 'cash_on_site' && ['created', 'processing'].includes(payment.status) && !confirmedOrders.current.has(payment.order_id) && <div className="helpdesk-collect"><select className="dashboard-control" aria-label="Collection method" value={method} onChange={(event) => setMethod(event.target.value as typeof method)}><option value="cash">Cash received</option><option value="upi">UPI received</option></select>{method === 'upi' && <input className="dashboard-control" value={reference} onChange={(event) => setReference(event.target.value)} placeholder="UTR number" aria-label="UTR number" minLength={6} maxLength={64} /> }<button type="button" className="btn-builder-orange" onClick={() => confirmCollection(payment)} disabled={busy}>Record collection</button></div>}</div>)}
+        {!payments.length ? <p className="dashboard-panel-copy">No payment attempts are recorded.</p> : payments.map((payment: any) => <div className="helpdesk-payment" key={payment.order_id}><div><strong>{money(payment.amount, payment.currency)} · {payment.provider === 'cash_on_site' ? 'On-site collection' : payment.provider}</strong><span>{payment.plan_change_retired_at ? 'Checkout closed' : payment.status} · {payment.order_id}</span>{payment.collection_reference && <span>Reference: {payment.collection_reference}</span>}</div>{payment.provider === 'cash_on_site' && ['created', 'processing'].includes(payment.status) && !confirmedOrders.current.has(payment.order_id) && <div className="helpdesk-collect"><select className="dashboard-control" aria-label="Collection method" value={method} onChange={(event) => setMethod(event.target.value as typeof method)}><option value="cash">Cash received</option><option value="upi">UPI received</option></select>{method === 'upi' && <input className="dashboard-control" value={reference} onChange={(event) => setReference(event.target.value)} placeholder="UTR number" aria-label="UTR number" minLength={6} maxLength={64} /> }{String(payment.order_id).startsWith('cash_desk_') && <label className="helpdesk-receipt-confirmation"><input type="checkbox" checked={receiptConfirmed} onChange={event => setReceiptConfirmed(event.target.checked)} /> I received {money(payment.amount, payment.currency)}</label>}<button type="button" className="btn-builder-orange" onClick={() => confirmCollection(payment)} disabled={busy || (String(payment.order_id).startsWith('cash_desk_') && !receiptConfirmed)}>Record collection</button></div>}</div>)}
       </section>
     </>}
   </div>;

@@ -21,6 +21,7 @@ export default function OnboarderPaymentDesk({ apiBase, token }: { apiBase: stri
   const [teamId, setTeamId] = useState('');
   const [team, setTeam] = useState<CollectionTeam | null>(null);
   const [method, setMethod] = useState<'cash' | 'upi'>('cash');
+  const [received, setReceived] = useState(false);
   const [utr, setUtr] = useState('');
   const [notice, setNotice] = useState<{ text: string; error?: boolean } | null>(null);
   const [refreshWarning, setRefreshWarning] = useState('');
@@ -31,6 +32,7 @@ export default function OnboarderPaymentDesk({ apiBase, token }: { apiBase: stri
   const confirmationRequest = useRef<AbortController | null>(null);
   const cameraId = useId();
   const payment = team?.payment;
+  const preparedDesk = String(payment?.order_id || '').startsWith('cash_desk_');
   const canConfirm = payment?.provider === 'cash_on_site' && !confirmedOrders.current.has(payment.order_id) &&
     (payment.status === 'created' || payment.status === 'processing') &&
     /^(cash|cash_upgrade)_[A-Za-z0-9_-]+$/.test(payment.order_id);
@@ -46,6 +48,7 @@ export default function OnboarderPaymentDesk({ apiBase, token }: { apiBase: stri
     setNotice(successMessage ? { text: successMessage } : null);
     setRefreshWarning('');
     setUtr('');
+    setReceived(false);
     setMethod('cash');
     const trimmed = id.trim().replace(/^team:/i, '').trim();
     const normalized = /^VAYU\d{2}-SQ-\d+$/i.test(trimmed) ? trimmed.toUpperCase() : trimmed;
@@ -108,12 +111,13 @@ export default function OnboarderPaymentDesk({ apiBase, token }: { apiBase: stri
     setNotice(null);
     setRefreshWarning('');
     setUtr('');
+    setReceived(false);
     setMethod('cash');
   }
 
   async function confirm(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!team || !payment || !canConfirm || confirmedOrders.current.has(payment.order_id) || confirmationRequest.current) return;
+    if (!team || !payment || !canConfirm || (preparedDesk && !received) || confirmedOrders.current.has(payment.order_id) || confirmationRequest.current) return;
     const reference = method === 'upi' ? utr.trim() : '';
     if (method === 'upi' && reference.length < 6) {
       setNotice({ text: 'Enter a UTR number with at least 6 characters.', error: true });
@@ -129,7 +133,7 @@ export default function OnboarderPaymentDesk({ apiBase, token }: { apiBase: stri
       const response = await fetch(`${apiBase}/api/onboarder/cash-payments/${encodeURIComponent(payment.order_id)}/confirm`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ method, reference }),
+        body: JSON.stringify({ method, reference, ...(preparedDesk ? { received } : {}) }),
         signal: request.signal,
       });
       const data = await response.json();
@@ -217,7 +221,8 @@ export default function OnboarderPaymentDesk({ apiBase, token }: { apiBase: stri
                   <input required minLength={6} maxLength={64} className="form-input" value={utr} onChange={(event) => setUtr(event.target.value)} />
                 </label>
               )}
-              <button className="btn-builder-orange" type="submit">
+              {preparedDesk && <label className="helpdesk-receipt-confirmation"><input type="checkbox" checked={received} onChange={event => setReceived(event.target.checked)} /> I received the displayed amount</label>}
+              <button className="btn-builder-orange" type="submit" disabled={preparedDesk && !received}>
                 {confirming ? 'Confirming…' : 'Confirm collection'}
               </button>
             </fieldset>
