@@ -112,6 +112,41 @@ async function accommodationApi<T>(url: string, token: string, options?: Request
   return data;
 }
 
+function roomCounts(request: AccommodationRequest) {
+  const { boys, girls } = request.details ?? {};
+  if (typeof boys !== 'number' || typeof girls !== 'number'
+    || !Number.isSafeInteger(boys) || !Number.isSafeInteger(girls)
+    || boys < 0 || girls < 0 || boys + girls !== request.places) return null;
+  return { boys, girls };
+}
+
+function AccommodationHeadcounts({ requests }: { requests: AccommodationRequest[] }) {
+  const totals = requests.reduce((total, request) => {
+    const split = roomCounts(request);
+    if (split) {
+      total.boys += split.boys;
+      total.girls += split.girls;
+      total.recorded += 1;
+    } else {
+      total.unrecorded += request.places;
+    }
+    return total;
+  }, { boys: 0, girls: 0, recorded: 0, unrecorded: 0 });
+  const countsAvailable = totals.recorded > 0 || requests.length === 0;
+
+  return (
+    <section className="accommodation-headcounts" aria-labelledby="accommodation-headcounts-title">
+      <h4 id="accommodation-headcounts-title" className="dash-panel-title">Accommodation headcount</h4>
+      <p className="dashboard-panel-copy">Totals for all requests matching the search and status filters.</p>
+      <dl>
+        <div><dt>Boys</dt><dd>{countsAvailable ? totals.boys : 'Not recorded'}</dd></div>
+        <div><dt>Girls</dt><dd>{countsAvailable ? totals.girls : 'Not recorded'}</dd></div>
+        {totals.unrecorded > 0 && <div><dt>Places without a breakdown</dt><dd>{totals.unrecorded}</dd></div>}
+      </dl>
+    </section>
+  );
+}
+
 function RequestStatus({ status }: { status: Status }) {
   const tone = status === 'approved' ? ' dashboard-status-success' : status === 'on_hold' ? ' accommodation-on-hold' : '';
   return <span role="status" className={`dashboard-status-pill${tone}`}>{statusLabels[status]}</span>;
@@ -630,6 +665,7 @@ export function AdminAccommodation({ apiBase, token }: Props) {
               </select>
             </label>
           </div>
+          <AccommodationHeadcounts requests={matches} />
           {!matches.length ? (
             <p className="dashboard-panel-copy">{requests.length ? 'No requests match your filters.' : 'No accommodation requests yet.'}</p>
           ) : (
@@ -642,11 +678,17 @@ export function AdminAccommodation({ apiBase, token }: Props) {
                   <tbody>
                     {visible.map((request) => {
                       const name = request.teams?.team_name || 'Squad';
+                      const split = roomCounts(request);
                       return (
                         <tr key={request.team_id}>
                           <td><strong>{name}</strong><small>{request.teams?.public_id || request.team_id}</small></td>
                           <td>{request.origin}</td>
-                          <td>{request.places}</td>
+                          <td>
+                            {request.places}
+                            <small className="accommodation-place-split">{split
+                              ? `${split.boys} ${split.boys === 1 ? 'boy' : 'boys'} · ${split.girls} ${split.girls === 1 ? 'girl' : 'girls'}`
+                              : 'Breakdown not recorded'}</small>
+                          </td>
                           <td><RequestStatus status={request.status} /></td>
                           <td><button type="button" className="btn-builder-white" aria-label={`Review ${request.teams?.team_name || request.team_id}`}
                             onClick={() => {

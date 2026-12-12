@@ -23,6 +23,10 @@ test('squad accommodation form and admin review show the same request status', a
   const otherRequests = Array.from({ length: 11 }, (_, index) => ({
     team_id: `other-${index}`, origin: 'Vijayawada', places: 2, status: 'approved',
     teams: { team_name: `Campus Squad ${index + 1}`, public_id: `SQ-${index + 1}` },
+    details: index === 0 || index === 1 || index === 10
+      ? { members: [], contactName: 'Fixture', arrivalWindow: null, needs: null,
+          boys: index === 0 ? 1 : index === 1 ? 2 : 0, girls: index === 0 ? 1 : 2 }
+      : null,
   }));
   await page.addInitScript((captain) => {
     localStorage.setItem('vayuthon_token', 'test-token');
@@ -49,7 +53,7 @@ test('squad accommodation form and admin review show the same request status', a
         });
         request = {
           team_id: team.id, origin: 'Hyderabad', places: 1, status: 'pending', teams: { team_name: team.teamName },
-          details: { members: [roster[1]], contactName: roster[1].name, arrivalWindow: 'after_18', needs: 'Step-free access' },
+          details: { members: [roster[1]], contactName: roster[1].name, arrivalWindow: 'after_18', needs: 'Step-free access', boys: 1, girls: 0 },
         };
       }
       return reply({ eligible, teamName: team.teamName, roster, request });
@@ -203,12 +207,33 @@ test('squad accommodation form and admin review show the same request status', a
   await expect(receivedEmails).not.toBeChecked();
   await settings.getByRole('button', { name: 'Close', exact: true }).click();
   const table = queue.getByRole('table');
+  const headcounts = queue.getByRole('region', { name: 'Accommodation headcount' });
+  const count = (label) => headcounts.getByText(label, { exact: true }).locator('..').locator('dd');
+  await expect(headcounts).toBeVisible();
+  await expect(count('Boys')).toHaveText('2');
+  await expect(count('Girls')).toHaveText('3');
+  await expect(count('Places without a breakdown')).toHaveText('18');
+  const { x, width } = await headcounts.boundingBox();
+  expect(x + width).toBeLessThanOrEqual((await page.viewportSize()).width);
+  await expect(table.getByText('1 boy · 0 girls', { exact: true })).toBeVisible();
   await expect(table.getByRole('row')).toHaveCount(11);
   await queue.getByRole('button', { name: 'Next' }).click();
   await expect(table.getByRole('row')).toHaveCount(3);
   await expect(table.getByText('Campus Squad 11', { exact: true })).toBeVisible();
+  await expect(table.getByText('0 boys · 2 girls', { exact: true })).toBeVisible();
+  await expect(count('Girls')).toHaveText('3');
+  await queue.getByLabel('Status').selectOption('approved');
+  await expect(count('Boys')).toHaveText('1');
+  await expect(count('Girls')).toHaveText('3');
+  await queue.getByLabel('Search requests').fill('Campus Squad 2');
+  await expect(table.getByText('Breakdown not recorded', { exact: true })).toBeVisible();
+  await expect(count('Boys')).toHaveText('Not recorded');
+  await expect(count('Places without a breakdown')).toHaveText('2');
+  await queue.getByLabel('Status').selectOption('all');
   await queue.getByLabel('Search requests').fill('Hyderabad');
   await expect(table.getByRole('row')).toHaveCount(2);
+  await expect(count('Boys')).toHaveText('1');
+  await expect(count('Girls')).toHaveText('0');
   await queue.getByLabel('Status').selectOption('approved');
   await expect(queue).toContainText('No requests match your filters.');
   await queue.getByLabel('Status').selectOption('pending');
