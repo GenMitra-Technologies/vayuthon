@@ -29,7 +29,7 @@ CREATE TRIGGER bump_accommodation_request_revision
 CREATE FUNCTION public.apply_accommodation_guest_change(
   p_edition text, p_team uuid, p_revision integer, p_reviewer text
 ) RETURNS boolean
-LANGUAGE plpgsql SECURITY INVOKER SET search_path = '' AS $
+LANGUAGE plpgsql SECURITY INVOKER SET search_path = '' AS $accommodation$
 DECLARE
   req public.accommodation_requests%ROWTYPE;
   change jsonb;
@@ -89,12 +89,12 @@ BEGIN
     AND request_revision = p_revision;
   RETURN FOUND;
 END;
-$;
+$accommodation$;
 REVOKE ALL ON FUNCTION public.apply_accommodation_guest_change(text, uuid, integer, text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.apply_accommodation_guest_change(text, uuid, integer, text) TO service_role;
 
 CREATE OR REPLACE FUNCTION public.enqueue_accommodation_emails()
-RETURNS trigger LANGUAGE plpgsql SECURITY INVOKER SET search_path = '' AS $
+RETURNS trigger LANGUAGE plpgsql SECURITY INVOKER SET search_path = '' AS $accommodation$
 BEGIN
   IF TG_OP = 'UPDATE' AND OLD.status IS NOT DISTINCT FROM NEW.status THEN
     RETURN NEW;
@@ -119,6 +119,6 @@ BEGIN
 
   RETURN NEW;
 END;
-$;
+$accommodation$;
 
 COMMIT;
