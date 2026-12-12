@@ -327,6 +327,26 @@ export class DatabaseService {
     return this.registrationRemindersService.logSentEmail(entry);
   }
 
+  async waitlistCaptainGrants(edition: string, captain?: string, team?: string) {
+    this.assertCanExecute();
+    if (!this.client) return [];
+    let query = this.client.from('waitlist_captain_grants').select('waitlist_id, consumed_team_id').eq('edition_slug', edition);
+    if (captain) query = query.eq('captain_id', captain);
+    if (team) query = query.eq('consumed_team_id', team);
+    const { data, error } = await query;
+    if (error) throw new Error(error.message);
+    return data || [];
+  }
+
+  async grantWaitlistCaptain(edition: string, waitlist: string, admin: string) {
+    this.assertCanExecute();
+    if (!this.client) throw new Error('Waitlist grants are unavailable.');
+    const { error } = await this.client.rpc('grant_waitlist_captain', {
+      p_edition: edition, p_waitlist: waitlist, p_admin: admin,
+    });
+    if (error) throw new Error(error.code === '23505' ? 'This captain already has a grant for this event.' : error.message);
+  }
+
   async createTeamAtomic(params: {
     editionSlug: string;
     teamName: string;
@@ -349,6 +369,7 @@ export class DatabaseService {
     spotPrices?: { teamPass: number; meals: number; surcharge: number };
     isAdminRegistration?: boolean;
     deferredPublicCheckout?: boolean;
+    waitlistActor?: string;
     attribution?: Record<string, unknown>;
   }) {
     return this.registrationService.createTeamAtomic(params);

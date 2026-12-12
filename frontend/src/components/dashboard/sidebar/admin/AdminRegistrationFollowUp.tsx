@@ -26,6 +26,7 @@ interface WaitlistEntry {
   status: string;
   createdAt?: string | null;
   notifiedAt?: string | null;
+  registrationGrant?: 'granted' | 'used';
 }
 
 const waitlistStatuses: Record<string, string> = {
@@ -48,6 +49,7 @@ interface FollowUpData {
   pendingSquads: Array<{ id: string; fullName: string; email: string; phone?: string; role: string; createdAt?: string }>;
   unpaid: UnpaidSquad[];
   waitlist?: WaitlistEntry[];
+  waitlistGrantsAvailable?: boolean;
   counts: { confirmed: number; unpaid: number; pendingSquad: number; waitlisted: number };
   feedbackSummary?: { total: number; price: number; teammates: number; dates: number; other: number } | null;
 }
@@ -59,6 +61,10 @@ export default function AdminRegistrationFollowUp({ apiBase, token, refreshVersi
   const [data, setData] = useState<FollowUpData | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
+  const [grantTarget, setGrantTarget] = useState<WaitlistEntry | null>(null);
+  const [grantBusy, setGrantBusy] = useState(false);
+  const [grantError, setGrantError] = useState('');
+  const grantInFlight = useRef(false);
   const [sendingId, setSendingId] = useState<string | null>(null);
   const [sendingAccountId, setSendingAccountId] = useState<string | null>(null);
   const sendInFlight = useRef(false);
@@ -104,6 +110,28 @@ export default function AdminRegistrationFollowUp({ apiBase, token, refreshVersi
     void load(controller.signal);
     return () => controller.abort();
   }, [load, refreshVersion]);
+
+  const grantRegistration = async () => {
+    if (!grantTarget || grantInFlight.current || !data?.waitlistGrantsAvailable) return;
+    grantInFlight.current = true;
+    setGrantBusy(true);
+    setGrantError('');
+    try {
+      const response = await fetch(`${apiBase}/api/admin/waitlist/${encodeURIComponent(grantTarget.id)}/grant-registration`, {
+        method: 'POST', headers: { Authorization: `Bearer ${token}`, 'X-Requested-With': 'XMLHttpRequest' },
+      });
+      const result = await response.json();
+      if (!response.ok || result.success !== true) throw new Error(result.error || 'Could not grant registration.');
+      setGrantTarget(null);
+      setNotice({ error: false, text: `Granted one squad registration to ${grantTarget.name}. No notification was sent.` });
+      await load();
+    } catch (error) {
+      setGrantError(error instanceof Error ? error.message : 'Could not verify the grant. Retry or refresh the waitlist.');
+    } finally {
+      grantInFlight.current = false;
+      setGrantBusy(false);
+    }
+  };
 
   const sendReminder = async (squad: UnpaidSquad) => {
     if (sendInFlight.current || loading || loadError || ['cancelled', 'canceled'].includes(squad.status.toLowerCase()) || squad.unsubscribed || squad.remindersSentCount >= 4) return;
@@ -270,6 +298,9 @@ export default function AdminRegistrationFollowUp({ apiBase, token, refreshVersi
                           {entry.notifiedAt && <div><span>Notified on</span><strong>{formatWaitlistDate(entry.notifiedAt)}</strong></div>}
                         </div>
                       </div>
+                      {entry.registrationGrant ? <span className="registration-follow-up-status">{entry.registrationGrant === 'used' ? 'Grant used' : 'Registration granted'}</span>
+                        : data.waitlistGrantsAvailable && ['waiting', 'notified'].includes(entry.status)
+                          ? <button className="btn-builder-white" type="button" onClick={() => { setGrantError(''); setGrantTarget(entry); }}>Grant registration</button> : null}
                     </article>;
                   })}
                   {waitlist.length === 0 && <div className="registration-follow-up-empty"><span aria-hidden="true">✓</span><strong>No waitlist signups yet</strong><p>New entries for this edition will appear here.</p></div>}
@@ -358,6 +389,18 @@ export default function AdminRegistrationFollowUp({ apiBase, token, refreshVersi
           </>
         )}
       </section>
+      {grantTarget && (
+        <ActionDialog title="Grant one squad registration" maxWidth="540px" busy={grantBusy}
+          description={`${grantTarget.name} (${grantTarget.email}) can register and pay for one squad before the normal deadline, even when registration is full.`}
+          onClose={() => setGrantTarget(null)}>
+          <p>The public waitlist stays in place. The captain must sign in with this verified email. This does not confirm or pay for their squad, and no notification is sent.</p>
+          {grantError && <p className="dashboard-alert" role="alert">{grantError}</p>}
+          <div className="dashboard-form-actions">
+            <button type="button" className="btn-builder-white" data-dialog-initial-focus disabled={grantBusy} onClick={() => setGrantTarget(null)}>Cancel</button>
+            <button type="button" className="btn-builder-orange" disabled={grantBusy} onClick={() => void grantRegistration()}>{grantBusy ? 'Granting…' : 'Grant registration'}</button>
+          </div>
+        </ActionDialog>
+      )}
       {bulkPreview && bulkPreviewOpen && (
         <ActionDialog title="Review registration email" maxWidth="540px" busy={bulkBusy}
           description={bulkPreview.audience.scope === 'all' ? 'All eligible accounts in Pending squad.' : 'Eligible accounts from your selection.'}

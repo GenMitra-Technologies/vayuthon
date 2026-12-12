@@ -2,7 +2,8 @@ import { registrationCutoffReached } from '../utils/registration-cutoff.ts';
 import { CAPACITY_FULL_MESSAGE } from '../../../shared/registration-capacity.ts';
 import { consentEvidence, modalConsentEvents } from '../services/consent.ts';
 import { allChoices } from '../../../shared/consent.ts';
-import { Hono } from 'hono';
+import { Hono, type Handler } from 'hono';
+import { requireAuth } from '../middleware/auth.ts';
 import { RegisterTeamInputSchema } from '../types/index.ts';
 import { DatabaseService } from '../services/supabase.ts';
 import { ReminderService } from '../services/reminder-service.ts';
@@ -11,7 +12,28 @@ import { getRegistrationPlan } from '../../../shared/registration-plans.ts';
 
 export const registrationsRouter = new Hono<{ Bindings: Record<string, string> }>();
 
-registrationsRouter.post('/', async (c) => {
+const requireWaitlistCaptain = requireAuth(['captain', 'participant'], { allowStaffGrants: false });
+
+registrationsRouter.get('/waitlist-access', requireWaitlistCaptain, async (c) => {
+  const user = c.get('user');
+  c.header('Cache-Control', 'private, no-store');
+  if (user.impersonation) return c.json({ success: true, allowed: false });
+  const edition = c.env.EDITION_SLUG || '2026';
+  const db = new DatabaseService(c.env);
+  try {
+    const config = await db.getEventConfig(edition);
+    if (config.status !== 'REGISTRATION_OPEN' || registrationCutoffReached(config.registration_close_at)
+      || (config.registration_open_at && Date.now() < Date.parse(config.registration_open_at))) {
+      return c.json({ success: true, allowed: false });
+    }
+    const [grant] = await db.waitlistCaptainGrants(edition, user.id);
+    return c.json({ success: true, allowed: Boolean(grant && !grant.consumed_team_id) });
+  } catch {
+    return c.json({ success: false, error: 'Could not check waitlist access.' }, 503);
+  }
+});
+
+const saveRegistration = (useGrant: boolean): Handler<{ Bindings: Record<string, string> }> => async (c) => {
   let body: unknown;
   try {
     body = await c.req.json();
@@ -53,7 +75,21 @@ registrationsRouter.post('/', async (c) => {
     return c.json({ success: false, error: 'Registration price changed. Refresh and review the current price before continuing.' }, 409);
   }
 
-  if ((await db.getRegistrationCapacity(input.editionSlug, config)).full) {
+  const captain = input.participants.find((p) => p.isCaptain) || input.participants[0];
+  const actor = useGrant ? c.get('user') : undefined;
+  if (useGrant) {
+    c.header('Cache-Control', 'private, no-store');
+    if (!actor || actor.impersonation || input.editionSlug !== (c.env.EDITION_SLUG || '2026')
+      || captain.email?.trim().toLowerCase() !== actor.email.trim().toLowerCase()) {
+      return c.json({ success: false, error: 'Sign in as the approved captain and keep that account as squad captain.' }, 403);
+    }
+    try {
+      const [grant] = await db.waitlistCaptainGrants(input.editionSlug, actor.id);
+      if (!grant || grant.consumed_team_id) return c.json({ success: false, error: 'No unused waitlist registration grant was found.' }, 403);
+    } catch {
+      return c.json({ success: false, error: 'Could not check waitlist access. Try again.' }, 503);
+    }
+  } else if ((await db.getRegistrationCapacity(input.editionSlug, config)).full) {
     return c.json({ success: false, error: CAPACITY_FULL_MESSAGE, full: true }, 409);
   }
 
@@ -121,9 +157,6 @@ registrationsRouter.post('/', async (c) => {
 
   }
   const originalFee = selectedPlan.price;
-
-  // Find captain
-  const captain = input.participants.find((p) => p.isCaptain) || input.participants[0];
 
   // Register first. The captain chooses a currently enabled gateway later
   // from Dashboard → Payment. Still reject an explicitly disabled input from
@@ -197,6 +230,7 @@ registrationsRouter.post('/', async (c) => {
       orderId: totalFee === 0 ? reservationOrderId : null,
       provider: totalFee === 0 ? 'free_exemption' : provider,
       deferredPublicCheckout: true,
+      waitlistActor: actor?.id,
     } as any);
     registered = true;
 
@@ -249,7 +283,9 @@ registrationsRouter.post('/', async (c) => {
       400
     );
   }
-});
+};
+registrationsRouter.post('/', saveRegistration(false));
+registrationsRouter.post('/waitlist-register', requireWaitlistCaptain, saveRegistration(true));
 
 registrationsRouter.post('/waitlist', async (c) => {
   let body: any;

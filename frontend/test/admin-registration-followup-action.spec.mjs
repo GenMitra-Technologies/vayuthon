@@ -190,3 +190,48 @@ test('admin can read and refresh the paginated waitlist without sending notifica
   expect(reads).toBe(3);
   expect(writes).toEqual([]);
 });
+
+test('Waitlist registration grants require review and reflect the saved grant', async ({ page }) => {
+  const origin = 'http://127.0.0.1:4321';
+  const user = { id: 'ops', email: 'ops@example.test', fullName: 'Event Operations', role: 'super_admin', isSystemToken: true };
+  const entry = {
+    id: '20000000-0000-4000-8000-000000000001', name: 'Waitlist Captain',
+    email: 'captain@example.test', status: 'waiting',
+  };
+  let grants = 0;
+  await page.setViewportSize({ width: 375, height: 667 });
+  await page.addInitScript(user => {
+    localStorage.setItem('vayuthon_token', 'test-session');
+    localStorage.setItem('vayuthon_user', JSON.stringify(user));
+  }, user);
+  await page.route('**/*', route => {
+    const url = new URL(route.request().url());
+    if (url.pathname === '/api/admin/unpaid-registrations') return route.fulfill({ json: {
+      success: true, counts: { confirmed: 1, unpaid: 0, pendingSquad: 0, waitlisted: 1 },
+      pendingSquads: [], unpaid: [], waitlistGrantsAvailable: true,
+      waitlist: [{ ...entry, ...(grants > 0 ? { registrationGrant: 'granted' } : {}) }],
+    } });
+    if (url.pathname === `/api/admin/waitlist/${entry.id}/grant-registration`) {
+      expect(route.request().method()).toBe('POST');
+      grants++;
+      return route.fulfill({ json: { success: true } });
+    }
+    if (url.pathname.startsWith('/api/')) return route.fulfill({ json: { success: true, user } });
+    return url.origin === origin ? route.continue() : route.abort();
+  });
+  await page.goto(`${origin}/dashboard/#admin/registrationFollowUp`);
+  await page.getByRole('button', { name: /Waitlist Currently waiting/ }).click();
+  await page.getByRole('button', { name: 'Grant registration', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Grant one squad registration' });
+  await expect(dialog.getByText(/captain@example.test/)).toBeVisible();
+  expect(grants).toBe(0);
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(dialog).toHaveCount(0);
+  expect(grants).toBe(0);
+  await page.getByRole('button', { name: 'Grant registration', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Grant registration', exact: true }).click();
+  await expect(page.getByText('Registration granted', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Grant registration', exact: true })).toHaveCount(0);
+  expect(grants).toBe(1);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+});
