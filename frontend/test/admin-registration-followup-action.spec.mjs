@@ -127,3 +127,66 @@ test('admin previews selected or all eligible account emails before queueing', a
   expect(requests[4]).toEqual(requests[3]);
   await expect(selected).toBeDisabled();
 });
+
+test('admin can read and refresh the paginated waitlist without sending notifications', async ({ page }) => {
+  const origin = 'http://127.0.0.1:4321';
+  const user = { id: 'ops', email: 'ops@example.test', fullName: 'Event Operations', role: 'super_admin', isSystemToken: true };
+  const waitlist = Array.from({ length: 21 }, (_, i) => ({
+    id: `waitlist-${i}`,
+    name: `Contact ${i + 1}`,
+    email: `contact${i + 1}@example.test`,
+    phone: '9999999999',
+    squadDetails: i === 20 ? {} : { teamName: `Waitlist Squad ${i + 1}` },
+    status: i === 20 ? 'notified' : 'waiting',
+    createdAt: '2026-12-12T10:00:00Z',
+    ...(i === 20 && { notifiedAt: '2026-12-12T11:00:00Z' }),
+  }));
+  let reads = 0;
+  const writes = [];
+  await page.setViewportSize({ width: 360, height: 680 });
+  await page.addInitScript(user => {
+    localStorage.setItem('vayuthon_token', 'test-session');
+    localStorage.setItem('vayuthon_user', JSON.stringify(user));
+  }, user);
+  await page.route('**/*', async route => {
+    const { pathname, origin: requestOrigin } = new URL(route.request().url());
+    if (/^\/api\/admin\/(unpaid-registrations|waitlist)/.test(pathname) && route.request().method() !== 'GET') {
+      writes.push(pathname);
+      return route.fulfill({ status: 500, json: { success: false } });
+    }
+    if (pathname === '/api/admin/unpaid-registrations') {
+      reads++;
+      if (reads === 2) return route.fulfill({ status: 503, json: { success: false, error: 'Waitlist temporarily unavailable.' } });
+      return route.fulfill({ json: {
+        success: true, counts: { confirmed: 0, unpaid: 0, pendingSquad: 0, waitlisted: reads === 1 ? 20 : 0 },
+        pendingSquads: [], unpaid: [], waitlist: reads === 1 ? waitlist : [],
+      } });
+    }
+    if (pathname.startsWith('/api/')) return route.fulfill({ json: { success: true, user } });
+    return requestOrigin === origin ? route.continue() : route.abort();
+  });
+  await page.goto(`${origin}/dashboard/#admin/registrationFollowUp`);
+  const waitlistButton = page.getByRole('button', { name: /Waitlist Currently waiting for a spot 20/i });
+  await waitlistButton.click();
+  await expect(waitlistButton).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('heading', { name: 'Waitlist', exact: true })).toBeVisible();
+  await expect(page.getByText('Waitlist Squad 1', { exact: true })).toBeVisible();
+  await expect(page.getByText('contact1@example.test')).toBeVisible();
+  await expect(page.getByText('Contact 21', { exact: true })).toHaveCount(0);
+  const pager = page.getByRole('navigation', { name: 'Waitlist pagination' });
+  await pager.getByRole('button', { name: 'Next' }).click();
+  await expect(page.getByText('Contact 21', { exact: true })).toBeVisible();
+  await expect(page.getByText('Notified', { exact: true })).toBeVisible();
+  await expect(page.getByText('Notified on')).toBeVisible();
+  await expect(page.getByText(/4:30.*IST/)).toBeVisible();
+  await expect(page.getByRole('button', { name: /send reminder|notify waitlist|email all/i })).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+  expect(reads).toBe(1);
+  await page.getByRole('button', { name: 'Refresh waitlist' }).click();
+  await expect(page.getByText('Waitlist temporarily unavailable.')).toBeVisible();
+  await page.getByRole('button', { name: 'Try again', exact: true }).click();
+  await expect(page.getByText('No waitlist signups yet')).toBeVisible();
+  await expect(pager).toHaveCount(0);
+  expect(reads).toBe(3);
+  expect(writes).toEqual([]);
+});

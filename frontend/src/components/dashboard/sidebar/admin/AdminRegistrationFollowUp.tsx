@@ -17,9 +17,37 @@ interface UnpaidSquad {
   unsubscribed: boolean;
 }
 
+interface WaitlistEntry {
+  id: string;
+  name: string;
+  email: string;
+  phone?: string | null;
+  squadDetails?: { teamName?: unknown } | null;
+  status: string;
+  createdAt?: string | null;
+  notifiedAt?: string | null;
+}
+
+const waitlistStatuses: Record<string, string> = {
+  waiting: 'Waiting',
+  notified: 'Notified',
+  registered: 'Registered',
+  cancelled: 'Cancelled',
+};
+
+const waitlistDate = new Intl.DateTimeFormat('en-IN', {
+  dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kolkata',
+});
+
+function formatWaitlistDate(value?: string | null) {
+  const time = value ? Date.parse(value) : NaN;
+  return Number.isFinite(time) ? `${waitlistDate.format(time)} IST` : '—';
+}
+
 interface FollowUpData {
   pendingSquads: Array<{ id: string; fullName: string; email: string; phone?: string; role: string; createdAt?: string }>;
   unpaid: UnpaidSquad[];
+  waitlist?: WaitlistEntry[];
   counts: { confirmed: number; unpaid: number; pendingSquad: number; waitlisted: number };
   feedbackSummary?: { total: number; price: number; teammates: number; dates: number; other: number } | null;
 }
@@ -42,7 +70,7 @@ export default function AdminRegistrationFollowUp({ apiBase, token, refreshVersi
   const [bulkPreviewOpen, setBulkPreviewOpen] = useState(false);
   const [bulkUncertain, setBulkUncertain] = useState(false);
   const sending = Boolean(sendingId || sendingAccountId || bulkBusy);
-  const [selectedQueue, setSelectedQueue] = useState<'pendingSquad' | 'squadCreated' | 'pendingPayment'>('pendingSquad');
+  const [selectedQueue, setSelectedQueue] = useState<'pendingSquad' | 'squadCreated' | 'pendingPayment' | 'waitlist'>('pendingSquad');
   const [notice, setNotice] = useState<{ error: boolean; text: string }>();
 
   const load = useCallback(async (signal?: AbortSignal) => {
@@ -181,12 +209,17 @@ export default function AdminRegistrationFollowUp({ apiBase, token, refreshVersi
 
   const accountsPage = useListPagination(data?.pendingSquads ?? []);
   const squadsPage = useListPagination(visibleSquads, selectedQueue);
+  const waitlist = Array.isArray(data?.waitlist) ? data.waitlist : null;
+  const waitlistPage = useListPagination(waitlist ?? []);
 
   return (
     <div className="dashboard-workspace registration-follow-up">
       <section className="dashboard-panel" aria-label="Registration follow-up queues">
         {loading && <DashboardLoader>Loading registration follow-up…</DashboardLoader>}
-        {loadError && <p className="dashboard-alert registration-follow-up-alert" role="alert">{loadError}</p>}
+        {loadError && <div>
+          <p className="dashboard-alert registration-follow-up-alert" role="alert">{loadError}</p>
+          <button className="btn-builder-white" type="button" disabled={sending} onClick={() => void load()}>Try again</button>
+        </div>}
         {notice && <p className={`registration-follow-up-notice${notice.error ? ' is-error' : ' is-success'}`} role={notice.error ? 'alert' : 'status'}>{notice.text}</p>}
         {!loading && !loadError && data && (
           <>
@@ -206,8 +239,43 @@ export default function AdminRegistrationFollowUp({ apiBase, token, refreshVersi
                 <span className="registration-follow-up-summary-copy"><strong>Payment Pending</strong><small>Checkout started, not paid</small></span>
                 <b>{checkoutStarted.length}</b>
               </button>
+              <button type="button" className={`registration-follow-up-summary-card is-payment${selectedQueue === 'waitlist' ? ' is-selected' : ''}`} aria-pressed={selectedQueue === 'waitlist'} onClick={() => setSelectedQueue('waitlist')}>
+                <span className="registration-follow-up-summary-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2" /></svg></span>
+                <span className="registration-follow-up-summary-copy"><strong>Waitlist</strong><small>Currently waiting for a spot</small></span>
+                <b>{data.counts.waitlisted}</b>
+              </button>
             </div>
-            {selectedQueue === 'pendingSquad' ? <>
+            {selectedQueue === 'waitlist' ? <>
+              <div className="registration-follow-up-list-heading">
+                <div><h2>Waitlist</h2><p>People who joined the waitlist for this edition, oldest first. A waitlist signup does not confirm a squad.</p></div>
+                <button className="btn-builder-white" type="button" disabled={sending} onClick={() => void load()}>Refresh waitlist</button>
+              </div>
+              {waitlist === null ? <p className="dashboard-alert registration-follow-up-alert" role="alert">Waitlist entries weren’t included in the response. Refresh to try again.</p> : <>
+                <ListPagination label="Waitlist" pagination={waitlistPage} />
+                <div className="dashboard-list">
+                  {waitlistPage.items.map(entry => {
+                    const rawTeamName = entry.squadDetails?.teamName;
+                    const teamName = typeof rawTeamName === 'string' ? rawTeamName.trim() : '';
+                    return <article className="dashboard-list-card registration-follow-up-card" key={entry.id}>
+                      <div className="dashboard-list-card-copy registration-follow-up-card-copy">
+                        <div className="registration-follow-up-card-title">
+                          <strong>{teamName || entry.name}</strong>
+                          <span className="registration-follow-up-status">{Object.hasOwn(waitlistStatuses, entry.status) ? waitlistStatuses[entry.status] : 'Unknown'}</span>
+                        </div>
+                        <div className="registration-follow-up-details">
+                          {teamName && <div><span>Contact</span><strong>{entry.name}</strong></div>}
+                          <div><span>Email</span><strong>{entry.email}</strong></div>
+                          <div><span>Mobile</span><strong>{entry.phone || '—'}</strong></div>
+                          <div><span>Joined</span><strong>{formatWaitlistDate(entry.createdAt)}</strong></div>
+                          {entry.notifiedAt && <div><span>Notified on</span><strong>{formatWaitlistDate(entry.notifiedAt)}</strong></div>}
+                        </div>
+                      </div>
+                    </article>;
+                  })}
+                  {waitlist.length === 0 && <div className="registration-follow-up-empty"><span aria-hidden="true">✓</span><strong>No waitlist signups yet</strong><p>New entries for this edition will appear here.</p></div>}
+                </div>
+              </>}
+            </> : selectedQueue === 'pendingSquad' ? <>
             <div className="registration-follow-up-list-heading">
               <div><h2>Pending squad</h2><p>Recent participant accounts not linked to an active squad in this edition.</p></div>
               <span>{data.pendingSquads.length} {data.pendingSquads.length === 1 ? 'account' : 'accounts'}</span>
