@@ -31,10 +31,15 @@ export default function AdminDirectSquadPanel({ apiBase, token, onCreated, inlin
   const [expanded, setExpanded] = useState(false);
   const [step, setStep] = useState(1);
   const closeButton = useRef<HTMLButtonElement>(null);
+  const stepBody = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (expanded) closeButton.current?.focus();
   }, [expanded]);
+
+  useEffect(() => {
+    if (stepBody.current) stepBody.current.scrollTop = 0;
+  }, [step]);
   const [notice, setNotice] = useState<{ type: 'success' | 'error' | 'info'; text: string } | null>(null);
 
   useEffect(() => {
@@ -174,13 +179,14 @@ export default function AdminDirectSquadPanel({ apiBase, token, onCreated, inlin
   );
 
   const formContent = <div className={`admin-direct-squad__dialog${inline ? ' is-inline' : ''}`}>
-        <div className="admin-direct-squad__dialog-head"><div><div className="dashboard-eyebrow">// SQUAD REGISTRATION</div><h2>Register a squad</h2><p>Handle regular registration support or an enabled on-site spot registration.</p></div>{!inline && <button ref={closeButton} type="button" aria-label="Close dialog" disabled={saving} onClick={() => setExpanded(false)}>×</button>}</div>
+        <div className="admin-direct-squad__dialog-head"><div><div className="dashboard-eyebrow">// SQUAD REGISTRATION</div><h2>Register a squad</h2><p>Only authorized desk staff can register a squad on behalf of its captain.</p></div>{!inline && <button ref={closeButton} type="button" aria-label="Close dialog" disabled={saving} onClick={() => setExpanded(false)}>×</button>}</div>
         {!inline && expanded && feedback}
         {loading && <DashboardLoader compact>Loading squad registration settings…</DashboardLoader>}
         <ol className="admin-direct-squad__steps" aria-label="Squad registration steps">
-          {['Squad details', 'Builders', 'Payment & consent', 'Review'].map((label, index) => <li key={label} className={step === index + 1 ? 'is-current' : step > index + 1 ? 'is-complete' : ''}><span>{step > index + 1 ? '✓' : index + 1}</span><strong>{label}</strong></li>)}
+          {['Squad details', 'Builders', 'Payment & consent', 'Review'].map((label, index) => <li key={label} aria-current={step === index + 1 ? 'step' : undefined} className={step === index + 1 ? 'is-current' : step > index + 1 ? 'is-complete' : ''}><span>{step > index + 1 ? '✓' : index + 1}</span><strong>{label}</strong></li>)}
         </ol>
         <form onSubmit={submit} className="admin-direct-squad__form">
+      <div className="admin-direct-squad__step-body" ref={stepBody}>
       <div hidden={step !== 1}>
       <div className="admin-direct-squad__fields">
         <label className="form-label">Squad name<input style={inputStyle} required minLength={3} maxLength={60} value={teamName} onChange={(event) => setTeamName(event.target.value)} /></label>
@@ -211,14 +217,15 @@ export default function AdminDirectSquadPanel({ apiBase, token, onCreated, inlin
       <label className="admin-direct-squad__attestation"><input type="checkbox" checked={attested} onChange={(event) => setAttested(event.target.checked)} /><span><strong>Captain consent confirmed in person</strong><small>I have the captain’s explicit confirmation that the roster is accurate and the required event participation, college sharing, event media, and age declaration consents were given.</small></span></label>
       </div>
       <div hidden={step !== 4} className="admin-direct-squad__review"><h3>Review registration</h3><p><strong>Squad:</strong> {teamName || '—'}</p><p><strong>Project:</strong> {problem || '—'}</p><p><strong>Registration:</strong> {registrationMode === 'spot' ? 'On-site spot' : 'Regular'}</p><p><strong>Plan:</strong> {activePlans.find((item) => item.id === plan)?.name || '—'}</p><p><strong>Builders:</strong> {members.length} · Captain: {members.find((member) => member.isCaptain)?.name || 'Not selected'}</p><p><strong>Payment:</strong> {deferPayment ? 'Pay later' : paymentChoice === 'cash_on_site' ? `Collected by ${collectionMethod.toUpperCase()}` : paymentChoice}</p></div>
+      </div>
       <div className="admin-direct-squad__form-footer">
         {step > 1 && <button type="button" className="btn-builder-white" disabled={saving} onClick={() => continueStep(step - 1)}>Back</button>}
-        {step < 4 ? <button type="button" className="btn-builder-orange" onClick={() => continueStep(step + 1)}>Continue →</button> : <button className="btn-builder-orange" type="submit" disabled={saving || !activePlans.length || !attested || ((activePlans.find((item) => item.id === plan)?.price || 0) > 0 && !deferPayment && !allowsCash && !allowsPortal)} style={{ justifySelf: 'start', border: 'none', cursor: saving ? 'wait' : 'pointer' }}>{saving ? deferPayment ? 'Registering squad…' : 'Registering and processing payment…' : deferPayment ? 'Register squad with pending payment →' : 'Register squad →'}</button>}
+        {step < 4 ? <button key="continue" type="button" className="btn-builder-orange" onClick={() => continueStep(step + 1)}>Continue →</button> : <button key="register" className="btn-builder-orange" type="submit" disabled={saving || !activePlans.length || !attested || ((activePlans.find((item) => item.id === plan)?.price || 0) > 0 && !deferPayment && !allowsCash && !allowsPortal)} style={{ justifySelf: 'start', border: 'none', cursor: saving ? 'wait' : 'pointer' }}>{saving ? deferPayment ? 'Registering squad…' : 'Registering and processing payment…' : deferPayment ? 'Register squad with pending payment →' : 'Register squad →'}</button>}
       </div>
         </form>
       </div>;
 
-  if (inline) return <section className="dashboard-panel">{feedback}{loading && <DashboardLoader compact>Loading squad registration settings…</DashboardLoader>}{formContent}</section>;
+  if (inline) return <section className="dashboard-panel">{feedback}{formContent}</section>;
   return <>
     <button type="button" className={triggerClassName || 'btn-builder-orange'} aria-haspopup="dialog" onClick={() => { onTrigger?.(); setExpanded(true); }}>{triggerIcon}<span>Register squad</span></button>
     {!expanded && feedback}

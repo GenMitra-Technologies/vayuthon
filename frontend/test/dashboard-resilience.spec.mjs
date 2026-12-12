@@ -915,6 +915,79 @@ test('admin registration modal keeps keyboard focus inside and restores the open
   await expect(actions).toBeFocused();
 });
 
+for (const { name, width, height, inline } of [
+  { name: 'admin desktop', width: 1440, height: 800, inline: false },
+  { name: 'admin short landscape', width: 720, height: 360, inline: false },
+  { name: 'helpdesk narrow mobile', width: 320, height: 570, inline: true },
+]) {
+  test(`staff squad registration keeps its actions compact and reachable on ${name}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    const staff = inline ? { ...user, role: 'helpdesk' } : user;
+    await mockDashboard(page, (route, url) => {
+      if (url.pathname === '/api/auth/me') return route.fulfill({ json: { success: true, user: staff } });
+      if (url.pathname === '/api/admin/registrations') return route.fulfill({ json: { success: true, teams: [], summary: {} } });
+      if (url.pathname === '/api/onboarder/config') return route.fulfill({ json: {
+        success: true,
+        spotRegistration: {
+          minTeamSize: 2, maxTeamSize: 5, currency: 'INR', gateways: [],
+          plans: [{ id: 'team_pass', name: 'Team Pass', price: 499 }],
+        },
+      } });
+      expect(url.pathname).not.toBe('/api/onboarder/squads/register');
+      return route.fulfill({ json: { success: true } });
+    }, staff);
+    await page.goto(`${origin}/dashboard/${inline ? '#helpdeskRegistration' : '#admin/squads'}`);
+    if (inline) {
+      await expect(page.getByText('Only authorized desk staff can register a squad on behalf of its captain.')).toBeVisible();
+    } else {
+      await page.getByRole('button', { name: 'Squad actions' }).click();
+      await page.getByRole('button', { name: 'Register squad', exact: true }).click();
+    }
+
+    const form = page.locator('.admin-direct-squad__form');
+    const stepBody = form.locator('.admin-direct-squad__step-body');
+    const next = form.getByRole('button', { name: 'Continue' });
+    await expect(form.getByRole('option', { name: 'Team Pass · ₹499' })).toBeAttached();
+    await expect(next).toBeVisible();
+    const button = await next.boundingBox();
+    expect(button.height).toBeGreaterThanOrEqual(44);
+    expect(button.height).toBeLessThan(65);
+    expect(button.x).toBeGreaterThanOrEqual(0);
+    expect(button.x + button.width).toBeLessThanOrEqual(width);
+    if (!inline) {
+      await expect(next).toBeInViewport({ ratio: 1 });
+      if (height === 800) {
+        const surface = await page.locator('.dashboard-modal__surface').boundingBox();
+        expect(surface.height).toBeLessThan(570);
+      }
+    }
+    await form.getByRole('textbox', { name: 'Squad name' }).fill('Layout Test Squad');
+    await form.getByRole('textbox', { name: 'Project / problem statement' }).fill('A test-only problem statement');
+    await next.click();
+    await expect(form.getByRole('group', { name: 'Captain' })).toBeVisible();
+    if (!inline && height === 360) {
+      expect(await stepBody.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeGreaterThan(0);
+      await stepBody.evaluate((el) => { el.scrollTop = el.scrollHeight; });
+      await expect(next).toBeInViewport({ ratio: 1 });
+    }
+    const builders = form.getByRole('group', { name: /Captain|Builder 2/ });
+    for (const [index, builder] of (await builders.all()).entries()) {
+      await builder.getByRole('combobox', { name: 'Builder type' }).selectOption('independent');
+      await builder.getByRole('textbox', { name: 'Full name' }).fill(`Test Builder ${index}`);
+      await builder.getByRole('textbox', { name: 'Email' }).fill(`builder${index}@example.test`);
+      await builder.getByRole('textbox', { name: 'Mobile number' }).fill(`999000001${index}`);
+    }
+    await next.click();
+    await form.getByRole('radio', { name: 'Pay in dashboard later' }).check();
+    await form.getByRole('checkbox', { name: /Captain consent confirmed/ }).check();
+    await next.click();
+    await expect(form.getByRole('heading', { name: 'Review registration' })).toBeVisible();
+    const submit = form.getByRole('button', { name: 'Register squad with pending payment' });
+    await expect(submit).toBeEnabled();
+    if (!inline) await expect(submit).toBeInViewport({ ratio: 1 });
+  });
+}
+
 test('judges land in the current round and see voting when deliberation is open', async ({ page }) => {
   const judge = { ...user, role: 'judge' };
   let session = null;
