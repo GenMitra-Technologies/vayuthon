@@ -1441,15 +1441,13 @@ squadRouter.on(['GET', 'POST'], '/accommodation', async (c) => {
     }
     const config = await db.getEventConfig(edition);
     const requestsOpen = isEditWindowOpen(config.accommodation_requests_enabled, config.accommodation_requests_close_at);
+    const legacyCaptainEmail = squad.captain_user_id == null && typeof squad.captain_email === 'string'
+      && user.email && squad.captain_email.trim().toLowerCase() === user.email.trim().toLowerCase()
+      ? squad.captain_email : undefined;
+    const applicantCaptain = !user.impersonation && (squad.captain_user_id === user.id || legacyCaptainEmail)
+      ? { id: user.id, legacyCaptainEmail } : undefined;
     if (c.req.method === 'GET') {
       c.header('Cache-Control', 'private, no-store');
-      // The remark also requires matching the original applicant on the
-      // request. A teammate, replacement captain or impersonation is not enough.
-      const legacyCaptainEmail = squad.captain_user_id == null && typeof squad.captain_email === 'string'
-        && user.email && squad.captain_email.trim().toLowerCase() === user.email.trim().toLowerCase()
-        ? squad.captain_email : undefined;
-      const applicantCaptain = !user.impersonation && (squad.captain_user_id === user.id || legacyCaptainEmail)
-        ? { id: user.id, legacyCaptainEmail } : undefined;
       const request = await db.accommodation.get(edition, squad.id, applicantCaptain);
       const eligible = isAccommodationEligible(squad);
       const roster = eligible ? squad.participants.map(({ id, name, is_captain }: { id: string; name: string; is_captain: boolean }) =>
@@ -1495,14 +1493,37 @@ squadRouter.on(['GET', 'POST'], '/accommodation', async (c) => {
     if ((body.needs != null && typeof body.needs !== 'string') || (needs && needs.length > 500)) {
       return invalid('Accessibility or rooming needs must be text of up to 500 characters.');
     }
-    const request = await db.accommodation.submit(edition, squad, origin, {
+    const selection = {
       memberIds, contactId, arrivalWindow, needs,
       consent: {
-        version: accommodationConsentVersion, outstation: true, college, boys, girls, hasMinors,
+        version: accommodationConsentVersion, outstation: true as const, college, boys, girls, hasMinors,
         guardianPermission: hasMinors && guardianPermission === true, acknowledgments,
         participantId: user.id, participantName: user.fullName,
       },
-    });
+    };
+    if (body.guestChange === true) {
+      if (!applicantCaptain) return c.json({ success: false, error: 'Only the captain who submitted the request can request guest changes.' }, 403);
+      const original = await db.accommodation.get(edition, squad.id, applicantCaptain);
+      const revision = body.expectedRevision;
+      if (!original || original.request_revision === undefined) {
+        return c.json({ success: false, error: 'Only the captain who submitted the request can request guest changes.' }, 403);
+      }
+      if (!Number.isSafeInteger(revision) || revision !== original.request_revision || original.guest_change_pending
+        || ['rejected', 'cancelled'].includes(original.status)) {
+        return c.json({ success: false, error: 'The request changed or is unavailable. Reload it before trying again.' }, 409);
+      }
+      const currentIds = new Set(original.details?.members.map((member: { id: string }) => member.id));
+      if (currentIds.size === memberIds.length && memberIds.every((id) => currentIds.has(id))) {
+        return invalid('Add or remove at least one guest before requesting a change.');
+      }
+      const result = await db.accommodation.updateRequest(edition, squad.id, revision, {
+        pending_guest_change: { ...selection, origin, proposedAt: new Date().toISOString(), legacyCaptainEmail,
+          memberNames: memberIds.map((id) => squad.participants.find((row: { id: string }) => row.id === id)?.name ?? 'Registered guest') },
+      });
+      if (!result) return c.json({ success: false, error: 'The request changed. Reload it before trying again.' }, 409);
+      return c.json({ success: true, request: await db.accommodation.get(edition, squad.id, applicantCaptain) });
+    }
+    const request = await db.accommodation.submit(edition, squad, origin, selection);
     return c.json({ success: true, request });
   } catch (error: any) {
     if (error.code === 'P0001' && error.message === 'Accommodation requests are closed.') {
