@@ -96,7 +96,7 @@ function isAccommodationRequest(value: unknown): value is AccommodationRequest {
       && (request.details.needs === null || typeof request.details.needs === 'string')
       && (request.details.arrivalWindow === null || isAccommodationArrivalWindow(request.details.arrivalWindow))))
     && (request.teams.public_id == null || typeof request.teams.public_id === 'string')))
-    && Object.hasOwn(statusLabels, request.status);
+    && typeof request.status === 'string' && Object.hasOwn(statusLabels, request.status);
 }
 
 class AccommodationApiError extends Error {
