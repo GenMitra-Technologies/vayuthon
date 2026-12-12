@@ -37,6 +37,8 @@ for (const pilot of projectReportPilots) {
 
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(`${origin}/dashboard/#squad`);
+    const menu = page.getByRole('button', { name: 'Open workspace menu' });
+    await menu.click();
     const report = page.locator('#project-report');
     const navigation = page.getByRole('navigation', { name: 'Workspace navigation' });
     await expect(navigation.getByRole('button', { name: 'Overview', exact: true })).toHaveAttribute('aria-current', 'page');
@@ -95,6 +97,7 @@ for (const pilot of projectReportPilots) {
     expect(pdf.toString('latin1').match(/\/Type \/Page\b/g)).toHaveLength(1);
     await testInfo.attach(pilot.title, { body: pdf, contentType: 'application/pdf' });
     await page.emulateMedia({ media: 'screen' });
+    await menu.click();
     await navigation.getByRole('button', { name: 'Overview', exact: true }).click();
     await expect(page).toHaveURL(/#squad$/);
     await expect(report).toHaveCount(0);

@@ -2381,8 +2381,7 @@ section[id], div[id] {
   .app-header-inner {
     position: relative;
   }
-  /* Dashboard navigation stays visible as the compact workspace strip below
-     the header, so a second hamburger menu would only duplicate controls. */
+  /* The authenticated workspace drawer supplies its own mobile trigger. */
   .app-header-actions {
     display: flex !important;
   }
@@ -2393,6 +2392,8 @@ section[id], div[id] {
   .app-header-dropdown {
     display: none !important;
   }
+  .app-header-hamburger.app-workspace-menu:not([hidden]) { display: inline-flex !important; }
+  .app-header-actions:has(.app-workspace-menu:not([hidden])) > .app-signout-btn { display: none; }
   .app-signout-btn { padding: 6px 10px; font-size: 11px; }
 }
 
