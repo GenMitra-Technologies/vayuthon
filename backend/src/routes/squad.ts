@@ -440,7 +440,7 @@ squadRouter.post('/payment/retry', async (c) => {
   const user = c.get('user');
   const db = new DatabaseService(c.env);
   const team = await getUserSquad(db, user,
-    'id, edition_slug, team_name, captain_name, captain_email, captain_phone, status, registration_plan, registration_plan_id, public_checkout_deferred, original_price, coupon_discount, amount_paid, payments(order_id, provider, amount, amount_subunits, currency, status, receipt, created_at, plan_change_retired_at)'
+    'id, edition_slug, team_name, captain_user_id, captain_name, captain_email, captain_phone, status, registration_plan, registration_plan_id, public_checkout_deferred, original_price, coupon_discount, amount_paid, payments(order_id, provider, amount, amount_subunits, currency, status, receipt, created_at, plan_change_retired_at)'
   );
 
   if (!team) return c.json({ success: false, error: 'No squad registration was found for this account.' }, 404);
@@ -461,6 +461,18 @@ squadRouter.post('/payment/retry', async (c) => {
   const closeAt = config.registration_close_at;
   const closed = () => c.json({ success: false, error: checkoutClosedMessage(closeAt) }, 410);
   if (registrationCutoffReached(closeAt)) return closed();
+  // At capacity only the signed-in captain of the exact squad created by
+  // the single-use grant may open or retry that squad's checkout.
+  if ((await db.getRegistrationCapacity(editionSlug, config)).full) {
+    let approved = false;
+    if (!user.impersonation && team.captain_user_id === user.id) {
+      try { approved = (await db.waitlistCaptainGrants(editionSlug, user.id, team.id)).length === 1; }
+      catch { return c.json({ success: false, error: 'Could not verify waitlist checkout access.' }, 503); }
+    }
+    if (!approved) return c.json({ success: false, error: CAPACITY_FULL_MESSAGE, full: true }, 409);
+    if (team.status !== 'pending_payment' || config.status !== 'REGISTRATION_OPEN'
+      || (config.registration_open_at && Date.now() < Date.parse(config.registration_open_at))) return closed();
+  }
   let requestedProvider: 'razorpay' | 'cashfree' | undefined;
   try {
     const body = await c.req.json<{ provider?: unknown }>();
@@ -471,9 +483,6 @@ squadRouter.post('/payment/retry', async (c) => {
   }
   if (!current) {
     if (!requestedProvider) return c.json({ success: false, error: 'Choose a payment gateway to continue.' }, 400);
-    if ((await db.getRegistrationCapacity(team.edition_slug || c.env.EDITION_SLUG || '2026', config)).full) {
-      return c.json({ success: false, error: CAPACITY_FULL_MESSAGE, full: true }, 409);
-    }
     const enabledGateways = Array.isArray(config.enabled_payment_gateways) ? config.enabled_payment_gateways : [];
     if (config.public_checkout_enabled !== true || !enabledGateways.includes(requestedProvider)) {
       return c.json({ success: false, error: `${requestedProvider === 'razorpay' ? 'Razorpay' : 'Cashfree'} checkout is not currently enabled by event administration.` }, 403);
@@ -523,9 +532,6 @@ squadRouter.post('/payment/retry', async (c) => {
     return c.json({ success: false, error: 'Online retry is available only for Razorpay or Cashfree payments.' }, 400);
   }
 
-  if ((await db.getRegistrationCapacity(team.edition_slug || c.env.EDITION_SLUG || '2026', config)).full) {
-    return c.json({ success: false, error: CAPACITY_FULL_MESSAGE, full: true }, 409);
-  }
   const enabledGateways = Array.isArray(config.enabled_payment_gateways) ? config.enabled_payment_gateways : [];
   if (config.public_checkout_enabled !== true || !enabledGateways.includes(targetProvider)) {
     return c.json({ success: false, error: `${targetProvider === 'razorpay' ? 'Razorpay' : 'Cashfree'} checkout is not currently enabled by event administration.` }, 403);

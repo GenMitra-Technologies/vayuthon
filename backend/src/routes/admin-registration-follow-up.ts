@@ -51,6 +51,13 @@ adminRegistrationFollowUpRouter.get('/unpaid-registrations', async (c) => {
     lastReminderSentAt: t.last_reminder_sent_at || null,
     unsubscribed: Boolean(t.unsubscribed_from_reminders),
   }));
+  c.header('Cache-Control', 'private, no-store');
+  const actor = c.get('user');
+  let grants: Awaited<ReturnType<DatabaseService['waitlistCaptainGrants']>> | null = null;
+  if (actor?.role === 'super_admin' && actor.id !== 'system_admin' && !actor.impersonation) {
+    grants = await db.waitlistCaptainGrants(editionSlug).catch(() => null);
+  }
+  const grantByWaitlist = new Map(grants?.map(g => [g.waitlist_id, g.consumed_team_id ? 'used' : 'granted']));
   const pendingSquadItems = pendingSquadAccounts.map((profile: any) => ({
     id: profile.id,
     fullName: profile.full_name,
@@ -74,6 +81,7 @@ adminRegistrationFollowUpRouter.get('/unpaid-registrations', async (c) => {
     },
     unpaid: unpaidItems,
     pendingSquads: pendingSquadItems,
+    waitlistGrantsAvailable: grants !== null,
     waitlist: waitlist.map((w: any) => ({
       id: w.id,
       name: w.name,
@@ -82,10 +90,31 @@ adminRegistrationFollowUpRouter.get('/unpaid-registrations', async (c) => {
       squadDetails: w.squad_details,
       status: w.status,
       notifiedAt: w.notified_at,
+      ...(grantByWaitlist.has(w.id) && { registrationGrant: grantByWaitlist.get(w.id) }),
       createdAt: w.created_at,
     })),
     feedbackSummary,
   });
+});
+
+adminRegistrationFollowUpRouter.post('/waitlist/:id/grant-registration', async (c) => {
+  c.header('Cache-Control', 'private, no-store');
+  const actor = c.get('user');
+  if (actor?.role !== 'super_admin' || actor.id === 'system_admin' || actor.impersonation) {
+    return c.json({ success: false, error: 'Only a signed-in Super Admin can grant registration.' }, 403);
+  }
+  const id = z.uuid().safeParse(c.req.param('id'));
+  if (!id.success) return c.json({ success: false, error: 'Invalid waitlist entry.' }, 400);
+  try {
+    await new DatabaseService(c.env).grantWaitlistCaptain(c.env.EDITION_SLUG || '2026', id.data, actor.id);
+    return c.json({ success: true });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : '';
+    if (/^(The waitlisted captain|This captain already|Registration is outside)/.test(message)) {
+      return c.json({ success: false, error: message }, 409);
+    }
+    return c.json({ success: false, error: 'Could not grant waitlist registration. Try again.' }, 503);
+  }
 });
 
 const bulkAudience = z.discriminatedUnion('scope', [
