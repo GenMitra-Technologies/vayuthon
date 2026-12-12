@@ -1164,7 +1164,7 @@ import { eventData } from '../data/event';
     } else if (state.mode === 'closing' || state.mode === 'open-no-deadline') {
       if (deadline) details.push(`Registration closes ${deadline}.`);
       if (nearCapacity && remaining != null && remaining > 0) {
-        details.push(`${remaining} squad ${remaining === 1 ? 'spot remains' : 'spots remain'}.`);
+        details.push('Only a few squad places remain.');
       }
     }
 

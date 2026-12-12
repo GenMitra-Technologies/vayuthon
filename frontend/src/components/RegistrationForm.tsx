@@ -1,6 +1,6 @@
 import { REGISTRATION_PLANS, type RegistrationPlan } from '../../../shared/registration-plans';
 import { resolveApiBase } from '../utils/api-base';
-import { capacityMessage, CAPACITY_FULL_MESSAGE, isRegistrationCapacityFailure, type RegistrationCapacity } from '../../../shared/registration-capacity';
+import { publicCapacityMessage, CAPACITY_FULL_MESSAGE, isRegistrationCapacityFailure, type RegistrationCapacity } from '../../../shared/registration-capacity';
 import { allChoices, type ConsentChoices } from '../../../shared/consent';
 import React, { useState, useEffect, useRef, useId } from 'react';
 import type {
@@ -747,7 +747,7 @@ export default function RegistrationForm({
       <div className="reg-card" role="status">
         <h2>Registration full. Join the waitlist</h2>
         <p style={{ color: '#9A3412', fontWeight: 700, margin: '8px 0 16px' }}>
-          {registrationCapacity ? capacityMessage(registrationCapacity) : 'The confirmed-squad limit has been reached.'}
+          {registrationCapacity ? publicCapacityMessage(registrationCapacity) : 'The confirmed-squad limit has been reached.'}
         </p>
         <p style={{ fontSize: '13.5px', color: '#475569', marginBottom: '20px', lineHeight: 1.5 }}>
           Your place is confirmed only after payment. Because all squad places are currently confirmed, you can join the priority waitlist below. If additional places open up, you will receive an immediate registration link by email.
@@ -825,7 +825,7 @@ export default function RegistrationForm({
         </p>
       )}
 
-      {registrationCapacity?.limit != null && <p role="status" style={{ padding: '12px 14px', background: '#FFF7ED', color: '#9A3412', borderRadius: '8px', fontSize: '13px', fontWeight: 700, margin: '0 0 10px' }}>{capacityMessage(registrationCapacity)}</p>}
+      {registrationCapacity?.limit != null && <p role="status" style={{ padding: '12px 14px', background: '#FFF7ED', color: '#9A3412', borderRadius: '8px', fontSize: '13px', fontWeight: 700, margin: '0 0 10px' }}>{publicCapacityMessage(registrationCapacity)}</p>}
 
       <p style={{ padding: '8px 12px', background: '#F8FAFC', border: '1px solid #E2E8F0', color: '#475569', borderRadius: '6px', fontSize: '12px', fontWeight: 600, margin: '0 0 14px' }}>
         ⚠️ Your place is confirmed only after payment.

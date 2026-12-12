@@ -25,6 +25,12 @@ export function capacityMessage(capacity: RegistrationCapacity): string {
   return capacity.full ? `Registration full · ${capacity.limit} confirmed squads reached`
     : `Registration closes at ${capacity.limit} confirmed squads · ${capacity.remaining} places remaining`;
 }
+// Public-facing copy must not disclose the confirmed count, cap, or remaining places.
+export function publicCapacityMessage(capacity: RegistrationCapacity): string {
+  if (capacity.limit === null) return '';
+  return capacity.full ? 'Registration full' : 'Squad places are limited.';
+}
+
 export const CAPACITY_FULL_MESSAGE = 'Squad registration is full. The confirmed-squad limit has been reached.';
 export const CAPACITY_FULL_WAITLIST_MESSAGE = 'Registration full. Join the waitlist';
 export const CONFIRMATION_PAYMENT_NOTICE = 'Your place is confirmed only after payment.';

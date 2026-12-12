@@ -1,5 +1,5 @@
 import { REGISTRATION_PLANS } from '../../../shared/registration-plans.ts';
-import { capacityMessage, type RegistrationCapacity } from '../../../shared/registration-capacity.ts';
+import { publicCapacityMessage, type RegistrationCapacity } from '../../../shared/registration-capacity.ts';
 /**
  * VAYUTHON Runtime Database-Driven Configuration
  * 
@@ -489,7 +489,7 @@ export function applyConfigToDOM(
     setText('[data-guide-registration-status]', planStatus);
   }
 
-  const capacityText = cfg.registrationCapacity ? capacityMessage(cfg.registrationCapacity) : '';
+  const capacityText = cfg.registrationCapacity ? publicCapacityMessage(cfg.registrationCapacity) : '';
   targetDoc.querySelectorAll('[data-registration-capacity]').forEach(el => {
     el.textContent = capacityText;
     if (capacityText) el.removeAttribute('hidden');
