@@ -26,6 +26,7 @@ import type {
   VolunteerParticipant,
 } from './dashboard/types';
 import DashboardSidebar from './dashboard/DashboardSidebar';
+import DashboardResponsiveNavigation from './dashboard/DashboardResponsiveNavigation';
 import WorkspaceBoundary from './dashboard/WorkspaceBoundary';
 import './dashboard/dashboard.css';
 
@@ -1312,30 +1313,31 @@ export default function DashboardApp() {
 
       {/* Main Container Layout */}
       <div className="dash-container">
-        {/* Modular Left Sticky Sidebar */}
-        <DashboardSidebar
-          user={user}
-          workspaceRole={workspaceRole}
-          onWorkspaceChange={(role) => {
-            const params = new URLSearchParams(window.location.search);
-            params.set('workspace', role);
-            window.location.assign(`/dashboard?${params.toString()}`);
-          }}
-          team={team}
-          activeTab={effectiveTab}
-          setActiveTab={setActiveTab}
-          deliberationActive={deliberationActive}
-          projectReportNavigation={['RESULTS_PUBLISHED', 'ARCHIVED'].includes(eventStatus)}
-          mentorCount={mentorAssignmentCount}
-          volunteerCount={volunteerSummary?.totalParticipants}
-          coordinatorCapabilities={coordinatorCapabilities}
-          onLogout={handleLogout}
-          adminSubView={adminSubView}
-          canManageShowcase={canManageShowcase}
-          setAdminSubView={setAdminSubView}
-          adminRegistrationCount={adminOverview?.summary?.totalSquads ?? adminRegistrations.length}
-          adminUserCount={adminOverview?.totalUsers ?? adminUsers.length}
-        />
+        <DashboardResponsiveNavigation>
+          <DashboardSidebar
+            user={user}
+            workspaceRole={workspaceRole}
+            onWorkspaceChange={(role) => {
+              const params = new URLSearchParams(window.location.search);
+              params.set('workspace', role);
+              window.location.assign(`/dashboard?${params.toString()}`);
+            }}
+            team={team}
+            activeTab={effectiveTab}
+            setActiveTab={setActiveTab}
+            deliberationActive={deliberationActive}
+            projectReportNavigation={['RESULTS_PUBLISHED', 'ARCHIVED'].includes(eventStatus)}
+            mentorCount={mentorAssignmentCount}
+            volunteerCount={volunteerSummary?.totalParticipants}
+            coordinatorCapabilities={coordinatorCapabilities}
+            onLogout={handleLogout}
+            adminSubView={adminSubView}
+            canManageShowcase={canManageShowcase}
+            setAdminSubView={setAdminSubView}
+            adminRegistrationCount={adminOverview?.summary?.totalSquads ?? adminRegistrations.length}
+            adminUserCount={adminOverview?.totalUsers ?? adminUsers.length}
+          />
+        </DashboardResponsiveNavigation>
 
         {/* Right Main Area */}
         <main className="dash-main-area">

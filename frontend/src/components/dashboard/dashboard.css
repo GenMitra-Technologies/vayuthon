@@ -101,11 +101,6 @@
   font-family: 'JetBrains Mono', monospace;
 }
 
-/* Mobile Logout Button (Hidden on Desktop) */
-.dash-mobile-logout-btn {
-  display: none;
-}
-
 /* Navigation List (Desktop: Vertical Stack) */
 .dash-nav-list {
   display: flex;
@@ -810,8 +805,8 @@
 }
 
 
-/* Desktop Sign Out */
-.dash-desktop-logout {
+/* Sidebar Sign Out */
+.dash-sidebar-logout {
   border-top: 1px solid #F1F5F9;
   padding-top: 12px;
   margin-top: 14px;
@@ -1429,7 +1424,7 @@
 
 /* ==========================================================================
    RESPONSIVE LAYOUT FOR TABLETS & SMALL SCREENS (<= 960px)
-   Keep the desktop sidebar in normal page flow as a scrollable nav strip.
+   The authenticated sidebar becomes the header drawer.
    ========================================================================== */
 
 @media (max-width: 960px) {
@@ -1440,67 +1435,82 @@
     gap: 14px;
   }
 
-  /* Keep the complete role navigation reachable in the familiar scroll strip. */
-  .dash-sidebar {
-    display: block !important;
-    position: static !important;
-    top: auto !important;
-    width: 100%;
+  .dashboard-mobile-drawer {
+    position: fixed;
+    inset: 0 0 0 auto;
+    box-sizing: border-box;
+    width: min(320px, 88vw);
+    max-width: none;
+    height: 100vh;
+    height: 100dvh;
     max-height: none;
+    margin: 0;
+    padding: 0;
     overflow: hidden;
-    padding: 8px;
-    border-radius: 10px;
-    box-shadow: 2px 2px 0 #0B0F19;
-    overscroll-behavior: auto;
+    border: 0;
+    border-left: 2px solid #0B0F19;
+    background: #FFFFFF;
+    color: #0B0F19;
+    box-shadow: -8px 0 24px rgb(0 0 0 / 15%);
   }
 
-  .dash-desktop-logout,
-  .dash-nav-group-label { display: none; }
-
-  .dash-sidebar-header { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px 12px; margin: 0 0 8px; }
-  .dash-user-card { grid-column: 1; min-width: 0; padding: 0; margin: 0; border: 0; }
-  .dash-role-switcher { grid-column: 1 / -1; justify-self: center; width: min(100%, 360px); min-width: 0; margin: 2px auto 4px; padding: 10px 12px; border: 1px solid #E2E8F0; border-radius: 10px; background: #F8FAFC; }
-  .dash-role-switcher > span { display: block; color: #64748B; font-size: 10px; font-weight: 800; letter-spacing: .06em; text-align: center; text-transform: uppercase; }
-  .dash-role-switcher select { min-height: 40px; border-color: #CBD5E1; border-radius: 8px; background-color: #FFFFFF; text-align: center; }
-  .dash-mobile-logout-btn { flex: 0 0 auto; }
-
-  .dash-nav-list {
+  .dashboard-mobile-drawer[open] { display: grid; grid-template-rows: auto minmax(0, 1fr); }
+  .dashboard-mobile-drawer::backdrop { background: rgb(11 15 25 / 62%); }
+  body:has(.dashboard-mobile-drawer[open]) { overflow: hidden; }
+  .dashboard-mobile-drawer-top {
     display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding: calc(8px + env(safe-area-inset-top, 0px)) 14px 8px;
+    border-bottom: 1px solid #CBD5E1;
+  }
+  .dashboard-mobile-drawer-top h2 { margin: 0; font: 800 16px/1.25 'Space Grotesk', sans-serif; }
+  .dashboard-mobile-drawer-top .mobile-drawer-close { width: 44px; height: 44px; flex: 0 0 auto; color: #0B0F19; }
+
+  .dashboard-mobile-drawer .dash-sidebar {
+    position: static;
     width: 100%;
-    min-width: 0;
-    max-width: 100%;
-    flex: 0 0 100%;
-    box-sizing: border-box;
-    flex-direction: row;
-    flex-wrap: nowrap;
-    gap: 6px;
-    overflow-x: auto;
-    overflow-y: hidden;
-    -webkit-overflow-scrolling: touch;
-    overscroll-behavior-x: contain;
-    scroll-snap-type: x proximity;
-    padding: 1px 1px 5px;
+    height: 100%;
+    max-height: none;
+    min-height: 0;
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    overflow: hidden;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    scrollbar-gutter: auto;
+  }
+  .dashboard-mobile-drawer .dash-sidebar-header { margin: 0; padding: 12px 14px; border-bottom: 1px solid #E2E8F0; }
+  .dashboard-mobile-drawer .dash-user-card { margin: 0; padding: 0; border: 0; }
+  .dashboard-mobile-drawer .dash-role-switcher { margin: 8px 0 0; }
+  .dashboard-mobile-drawer .dash-nav-list {
+    min-height: 0;
+    padding: 8px 14px 12px;
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+    touch-action: pan-y;
     scrollbar-width: thin;
     scrollbar-color: #FF5500 transparent;
   }
-
-  .dash-nav-list::-webkit-scrollbar { height: 4px; }
-  .dash-nav-list::-webkit-scrollbar-track { background: transparent; }
-  .dash-nav-list::-webkit-scrollbar-thumb { border-radius: 999px; background: #FF5500; }
-
-  .dashboard-nav-btn {
-    flex: 0 0 auto;
-    width: auto;
-    min-height: 40px;
-    padding: 7px 9px;
-    white-space: nowrap;
-    scroll-snap-align: start;
+  .dashboard-mobile-drawer .dash-nav-list > * { flex-shrink: 0; }
+  .dashboard-mobile-drawer .dashboard-nav-btn { min-height: 44px; }
+  .dashboard-mobile-drawer .dash-sidebar-logout {
+    margin: 0;
+    padding: 10px 14px calc(10px + env(safe-area-inset-bottom, 0px));
+    border-top: 1px solid #CBD5E1;
+    background: #FFFFFF;
   }
-
-  .nav-btn-content { flex: 0 0 auto; }
-
-  .dashboard-nav-btn.active { box-shadow: 1px 1px 0 #FF5500 !important; }
-  .nav-status-badge { display: none; }
+  .dashboard-mobile-drawer .dash-logout-btn {
+    min-height: 44px;
+    justify-content: center;
+    color: #B91C1C;
+    border-color: #FCA5A5;
+    background: #FEF2F2;
+  }
+  .dashboard-mobile-drawer .dash-logout-btn:hover { color: #991B1B; background: #FEE2E2; }
 
   .dash-main-area {
     width: 100%;
@@ -1546,8 +1556,6 @@
 }
 
 @media (max-width: 640px) {
-  .dash-sidebar { padding: 8px; border-radius: 10px; }
-
   .squad-status-info { flex: 1 1 100% !important; }
   .squad-status-meta { width: 100%; align-items: flex-start !important; }
 
