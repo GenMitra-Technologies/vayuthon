@@ -49,3 +49,14 @@ export function buildWaitlistQueue(rows: WaitlistRow[], registeredEmails: Readon
     };
   });
 }
+
+export function ownWaitlistStatus(queue: ReturnType<typeof buildWaitlistQueue>, email: string) {
+  const normalized = email.trim().toLowerCase();
+  if (!normalized) return null;
+  const match = queue.find(row => row.email.trim().toLowerCase() === normalized);
+  if (!match) return null;
+  if (match.status === 'registered') return { status: 'registered' as const };
+  if (match.queue !== 'active') return { status: 'closed' as const };
+  const position = queue.filter(row => row.queue === 'active').indexOf(match) + 1;
+  return { status: 'waiting' as const, position };
+}

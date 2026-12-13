@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { RegistrationRemindersService } from '../src/services/database/registration-reminders.ts';
 import { mockStorage } from '../src/services/database/mock-storage.ts';
-import { buildWaitlistQueue } from '../src/services/admin-waitlist-queue.ts';
+import { buildWaitlistQueue, ownWaitlistStatus } from '../src/services/admin-waitlist-queue.ts';
 
 const row = (id, email, status, day, extras = {}) => ({
   id, email, status, name: id, created_at: `2026-12-${day}T00:00:00Z`, ...extras,
@@ -70,4 +70,19 @@ test('registration snapshot matches captain and roster email without treating ca
     mockStorage.participants.pop();
     mockStorage.profiles.pop();
   }
+});
+
+test('participant result returns only own position in the same deduplicated active queue', () => {
+  const rows = [
+    row('registered', 'registered@example.test', 'waiting', 11),
+    row('first', 'first@example.test', 'waiting', 12),
+    row('first-again', 'FIRST@example.test', 'notified', 13),
+    row('granted', 'granted@example.test', 'waiting', 14),
+    row('own', 'my-email@example.test', 'waiting', 15),
+  ];
+  const queue = buildWaitlistQueue(rows, new Set(['registered@example.test']), [{ waitlist_id: 'granted', consumed_team_id: null }]);
+  assert.deepEqual(ownWaitlistStatus(queue, ' MY-EMAIL@example.test '), { status: 'waiting', position: 2 });
+  assert.deepEqual(ownWaitlistStatus(queue, 'registered@example.test'), { status: 'registered' });
+  assert.deepEqual(ownWaitlistStatus(queue, 'granted@example.test'), { status: 'closed' });
+  assert.equal(ownWaitlistStatus(queue, 'not-in-queue@example.test'), null);
 });
