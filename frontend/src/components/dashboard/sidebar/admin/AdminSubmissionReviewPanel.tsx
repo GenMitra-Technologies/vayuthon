@@ -1,3 +1,4 @@
+import { getSubmissionWindow } from '../../submission-window';
 import ListPagination, { useListPagination } from '../../../ListPagination';
 import DashboardLoader from '../../DashboardLoader';
 import AdminProjectReports from './AdminProjectReports';
@@ -32,6 +33,33 @@ type SubmissionRow = {
   } | null;
 };
 
+type WindowStatus = ReturnType<typeof getSubmissionWindow>;
+
+const outstandingLabel = (status: WindowStatus) =>
+  status === 'Closed' ? 'Missing' : status === 'Open' ? 'Awaiting submission' : status === 'Upcoming' ? 'Not open yet' : 'Not scheduled';
+
+function SubmissionBadge({ phase, submitted, status }: { phase: number; submitted: boolean; status: WindowStatus }) {
+  const overdue = !submitted && status === 'Closed';
+  return <span style={{
+    borderRadius: 999, padding: '3px 7px',
+    background: submitted ? '#ECFDF5' : overdue ? '#FFF7ED' : '#F1F5F9',
+    color: submitted ? '#047857' : overdue ? '#9A3412' : '#475569',
+    fontSize: 9, fontWeight: 800,
+  }}>PHASE {phase} {submitted ? 'SUBMITTED' : outstandingLabel(status).toUpperCase()}</span>;
+}
+
+function PhaseSummary({ label, start, deadline, status, submitted, total }: {
+  label: string; start: string | null; deadline: string | null; status: WindowStatus; submitted: number; total: number;
+}) {
+  const outstanding = total - submitted;
+  const waiting = status === 'Closed' ? 'missing' : status === 'Open' ? 'awaiting submission' : 'not submitted';
+  return <div style={{ flex: '1 1 240px', minWidth: 0, border: '1px solid #CBD5E1', borderRadius: 8, padding: '8px 10px', background: '#F8FAFC' }}>
+    <div><strong>{label}</strong> · {status}</div>
+    {start && deadline && <div>{formatIst(start)} → {formatIst(deadline)}</div>}
+    <div>{submitted} submitted · {outstanding} {waiting}</div>
+  </div>;
+}
+
 type SubmissionFilter = 'all' | 'submitted' | 'missing';
 
 const isSavedInstant = (value: unknown): value is string | null =>
@@ -63,6 +91,8 @@ export default function AdminSubmissionReviewPanel({ apiBase, token, selectedTab
   const [documentationDeadline, setDocumentationDeadline] = useState('');
   const [savedDocumentationStartAt, setSavedDocumentationStartAt] = useState<string | null>(null);
   const [savedDocumentationDeadline, setSavedDocumentationDeadline] = useState<string | null>(null);
+  const [eventStatus, setEventStatus] = useState('');
+  const [now, setNow] = useState(() => Date.now());
   const [filter, setFilter] = useState<SubmissionFilter>('all');
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
@@ -93,6 +123,8 @@ export default function AdminSubmissionReviewPanel({ apiBase, token, selectedTab
           data.documentationSubmissionDeadline].every(isSavedInstant)) throw new Error('Unavailable');
       if (read.current !== request) return;
       setSquads(data.squads);
+      setEventStatus(typeof data.eventStatus === 'string' ? data.eventStatus : '');
+      setNow(Date.now());
       setSavedStartAt(data.submissionStartAt);
       setSavedDeadline(data.submissionDeadline);
       setSavedDocumentationStartAt(data.documentationSubmissionStartAt);
@@ -133,6 +165,29 @@ export default function AdminSubmissionReviewPanel({ apiBase, token, selectedTab
   }, [apiBase, token]);
 
   useEffect(() => { if (activeView !== 'reports') void load(); }, [activeView, load]);
+  const submissionsEnded = ['RESULTS_PUBLISHED', 'ARCHIVED'].includes(eventStatus);
+  useEffect(() => {
+    if (activeView !== 'submissions' || !hasSnapshot || readError || submissionsEnded) return;
+    let timer: number | undefined;
+    const boundaries = [savedDocumentationStartAt, savedDocumentationDeadline, savedStartAt, savedDeadline]
+      .map(value => Date.parse(value || '')).filter(Number.isFinite).sort((a, b) => a - b);
+    const syncClock = () => {
+      window.clearTimeout(timer);
+      const current = Date.now();
+      setNow(current);
+      const next = boundaries.find(value => value > current);
+      if (next !== undefined) timer = window.setTimeout(syncClock, Math.min(next - current, 2_147_483_647));
+    };
+    syncClock();
+    document.addEventListener('visibilitychange', syncClock);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener('visibilitychange', syncClock);
+    };
+  }, [activeView, hasSnapshot, readError, submissionsEnded, savedDocumentationStartAt, savedDocumentationDeadline, savedStartAt, savedDeadline]);
+
+  const documentationStatus = getSubmissionWindow(savedDocumentationStartAt, savedDocumentationDeadline, now, submissionsEnded);
+  const projectStatus = getSubmissionWindow(savedStartAt, savedDeadline, now, submissionsEnded);
   const writesDisabled = !hasSnapshot || loading || readError || savingDeadline || savingDocumentationWindow;
 
   const submittedCount = squads.filter(squad => Boolean(squad.submission)).length;
@@ -305,13 +360,12 @@ export default function AdminSubmissionReviewPanel({ apiBase, token, selectedTab
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', marginBottom: 10 }}>
           {filterButton('all', 'All squads', squads.length)}
           {filterButton('submitted', 'Phase 2 links submitted', submittedCount)}
-          {filterButton('missing', 'Phase 2 links missing', Math.max(0, squads.length - submittedCount))}
+          {filterButton('missing', projectStatus === 'Closed' ? 'Phase 2 links missing' : 'Phase 2 links not submitted', squads.length - submittedCount)}
           <input aria-label="Search submissions" className="dashboard-control" value={search} onChange={event => setSearch(event.target.value)} placeholder="Search squad, builder, or project" style={{ flex: '1 1 220px', maxWidth: 360, minHeight: 34, padding: '6px 9px' }} />
         </div>
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 10, color: '#475569', fontSize: 11 }}>
-          <span><strong>Phase 1 documentation:</strong> {documentationSubmittedCount} submitted · {Math.max(0, squads.length - documentationSubmittedCount)} missing</span>
-          <span aria-hidden="true">•</span>
-          <span><strong>Phase 2 project links:</strong> {submittedCount} submitted · {Math.max(0, squads.length - submittedCount)} missing</span>
+        <div aria-label="Submission schedule" role="group" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 10, color: '#475569', fontSize: 11 }}>
+          <PhaseSummary label="Phase 1 documentation" start={savedDocumentationStartAt} deadline={savedDocumentationDeadline} status={documentationStatus} submitted={documentationSubmittedCount} total={squads.length} />
+          <PhaseSummary label="Phase 2 project links" start={savedStartAt} deadline={savedDeadline} status={projectStatus} submitted={submittedCount} total={squads.length} />
         </div>
         </>}
         {loading ? <DashboardLoader>Loading squad submissions…</DashboardLoader> : readError || !hasSnapshot ? null : visibleSquads.length === 0 ? <p className="dashboard-empty">No squads match this view.</p> : (
@@ -324,7 +378,10 @@ export default function AdminSubmissionReviewPanel({ apiBase, token, selectedTab
               return <article key={squad.id} style={{ border: '1px solid #CBD5E1', borderRadius: 8, padding: '9px 11px', background: '#FFFFFF' }}>
                 <header style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                   <div><strong style={{ fontSize: 13 }}>{squad.team_name}</strong><div style={{ color: '#64748B', fontSize: 10.5, marginTop: 2 }}>{squad.table_number ? `Table ${squad.table_number} · ` : ''}{squad.solution_medium || 'Open innovation'} · Captain: {squad.captain_name || '—'}{squad.captain_email ? ` (${squad.captain_email})` : ''}</div></div>
-                  <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}><span style={{ borderRadius: 999, padding: '3px 7px', background: squad.documentationSubmission ? '#ECFDF5' : '#FFF7ED', color: squad.documentationSubmission ? '#047857' : '#C2410C', fontSize: 9, fontWeight: 800 }}>PHASE 1 {squad.documentationSubmission ? 'SUBMITTED' : 'MISSING'}</span><span style={{ borderRadius: 999, padding: '3px 7px', background: submission ? '#ECFDF5' : '#FFF7ED', color: submission ? '#047857' : '#C2410C', fontSize: 9, fontWeight: 800 }}>PHASE 2 {submission ? 'SUBMITTED' : 'MISSING'}</span></div>
+                  <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
+                    <SubmissionBadge phase={1} submitted={Boolean(squad.documentationSubmission)} status={documentationStatus} />
+                    <SubmissionBadge phase={2} submitted={Boolean(submission)} status={projectStatus} />
+                  </div>
                 </header>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginTop: 7, fontSize: 10.5 }}><strong style={{ color: '#475569' }}>Project documentation:</strong>{documentationHref ? <><a href={documentationHref} target="_blank" rel="noopener noreferrer" className="btn-builder-white" style={{ fontSize: 10, padding: '4px 7px' }}>Open documentation ↗</a><span style={{ color: '#64748B' }}>Submitted {formatIst(squad.documentationSubmission?.submitted_at)}</span></> : <span style={{ color: '#C2410C' }}>Not submitted</span>}</div>
                 {submission ? <div style={{ marginTop: 7, borderTop: '1px solid #E2E8F0', paddingTop: 7 }}>

@@ -440,6 +440,7 @@ adminJudgingRouter.get('/submissions', async (c) => {
       success: true,
       squads,
       summary: { totalSquads: squads.length, submittedCount, missingCount: squads.length - submittedCount },
+      eventStatus: config.status,
       submissionStartAt: config.submission_open_at || null,
       submissionDeadline: config.submission_deadline || null,
       documentationSubmissionStartAt: config.documentation_submission_open_at || null,
