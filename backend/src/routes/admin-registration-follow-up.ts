@@ -1,4 +1,4 @@
-import { buildWaitlistQueue } from '../services/admin-waitlist-queue.ts';
+import { buildWaitlistQueue, countActiveWaitlist } from '../services/admin-waitlist-queue.ts';
 import { squadFollowUpStage } from '../services/registration-follow-up-stage.ts';
 import { Hono } from 'hono';
 import { z } from 'zod';
@@ -65,7 +65,7 @@ adminRegistrationFollowUpRouter.get('/unpaid-registrations', async (c) => {
     role: profile.role,
     createdAt: profile.created_at,
   }));
-  const waitingCount = queue.filter(entry => entry.queue === 'active').length;
+  const waitingCount = countActiveWaitlist(queue);
 
   return c.json({
     success: true,
