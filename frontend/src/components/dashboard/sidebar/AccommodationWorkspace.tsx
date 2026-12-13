@@ -43,6 +43,9 @@ interface AccommodationRequest {
   consent?: { participantName: string; acceptedAt: string } | null;
   teams?: { team_name: string; public_id: string };
 }
+const hasPendingGuestChange = (request: AccommodationRequest) =>
+  !isClosedRequest(request.status) && request.pending_guest_change != null;
+
 interface RequestState {
   requestsOpen?: boolean;
   eligible: boolean;
@@ -659,7 +662,7 @@ export function AdminAccommodation({ apiBase, token }: Props) {
   const pageSize = 10;
   const query = search.trim().toLowerCase();
   const matches = (requests ?? []).filter((request) =>
-    (statusFilter === 'all' || request.status === statusFilter)
+    (statusFilter === 'all' || (statusFilter === 'guest_changes' ? hasPendingGuestChange(request) : request.status === statusFilter))
     && [request.teams?.team_name, request.teams?.public_id ?? request.team_id, request.origin, request.details?.college]
       .some((value) => value?.toLowerCase().includes(query)));
   const pageCount = Math.max(1, Math.ceil(matches.length / pageSize));
@@ -669,8 +672,9 @@ export function AdminAccommodation({ apiBase, token }: Props) {
   const selected = requests?.find((request) => request.team_id === selectedId);
   const counts = (requests ?? []).reduce((totals, request) => {
     totals[request.status] += 1;
+    if (hasPendingGuestChange(request)) totals.guestChanges += 1;
     return totals;
-  }, { pending: 0, approved: 0, on_hold: 0, rejected: 0, cancelled: 0 });
+  }, { pending: 0, approved: 0, on_hold: 0, rejected: 0, cancelled: 0, guestChanges: 0 });
 
   return (
     <section className="dashboard-panel" aria-label="Accommodation request queue">
@@ -696,6 +700,7 @@ export function AdminAccommodation({ apiBase, token }: Props) {
               <select className="dashboard-control" value={statusFilter} onChange={(event) => { setStatusFilter(event.target.value); setPage(1); }}>
                 <option value="all">All requests ({requests.length})</option>
                 <option value="pending">Awaiting review ({counts.pending})</option>
+                <option value="guest_changes">Guest changes ({counts.guestChanges})</option>
                 <option value="approved">Approved ({counts.approved})</option>
                 <option value="on_hold">On hold ({counts.on_hold})</option>
                 <option value="rejected">Rejected ({counts.rejected})</option>
@@ -727,7 +732,14 @@ export function AdminAccommodation({ apiBase, token }: Props) {
                               ? `${split.boys} ${split.boys === 1 ? 'boy' : 'boys'} · ${split.girls} ${split.girls === 1 ? 'girl' : 'girls'}`
                               : 'Breakdown not recorded'}</small>
                           </td>
-                          <td><RequestStatus status={request.status} /></td>
+                          <td>
+                            <div className="accommodation-queue-status">
+                              <RequestStatus status={request.status} />
+                              {hasPendingGuestChange(request) && (
+                                <span className="dashboard-status-pill accommodation-on-hold">Guest change pending</span>
+                              )}
+                            </div>
+                          </td>
                           <td><button type="button" className="btn-builder-white" aria-label={`Review ${request.teams?.team_name || request.team_id}`}
                             onClick={() => {
                               setError(''); setRemarkDraft(null); setRemarkConflict(false); setRemarkNotice(''); setSelectedId(request.team_id);

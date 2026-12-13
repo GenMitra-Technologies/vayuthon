@@ -285,6 +285,7 @@ test('staff review a guest change without changing the current booking until con
   const user = { id: 'stay-ops', email: 'ops@example.test', fullName: 'Stay Ops', role: 'super_admin', isSystemToken: true, profileComplete: true };
   const guest = { id: 'original-guest', name: 'Original guest' };
   let updates = 0;
+  let reads = 0;
   let request = {
     team_id: 'change-team', origin: 'Hyderabad', places: 1, status: 'approved', request_revision: 2,
     teams: { team_name: 'Guest Change Squad' },
@@ -299,7 +300,12 @@ test('staff review a guest change without changing the current booking until con
     const url = new URL(route.request().url());
     const reply = data => route.fulfill({ json: { success: true, ...data } });
     if (url.pathname === '/api/auth/me') return reply({ user });
-    if (url.pathname === '/api/admin/accommodation') return reply({ requests: [request] });
+    if (url.pathname === '/api/admin/accommodation') {
+      reads++;
+      return reply({ requests: [request, {
+        ...request, team_id: 'another-team', teams: { team_name: 'Other Approved Squad' }, pending_guest_change: null,
+      }] });
+    }
     if (url.pathname === '/api/admin/accommodation/change-team/manage') {
       updates++;
       expect(route.request().postDataJSON()).toEqual({ action: 'accept_guests', roomAvailabilityConfirmed: true, revision: 2 });
@@ -311,7 +317,21 @@ test('staff review a guest change without changing the current booking until con
     return url.origin === origin ? route.continue() : route.abort();
   });
   await page.goto(origin + '/dashboard/#admin/accommodation');
-  await page.getByRole('button', { name: 'Review Guest Change Squad' }).click();
+  const queue = page.getByRole('region', { name: 'Accommodation requests', exact: true });
+  const row = queue.getByRole('row', { name: /Guest Change Squad/ });
+  await expect(row.getByText('Approved', { exact: true })).toBeVisible();
+  await expect(row.getByText('Guest change pending', { exact: true })).toBeVisible();
+  await expect(queue.getByText('Other Approved Squad')).toBeVisible();
+  const filter = page.getByRole('region', { name: 'Accommodation request queue' })
+    .getByRole('combobox', { name: /^Status\b/ });
+  const beforeFilter = reads;
+  await expect(filter.locator('option[value="guest_changes"]')).toHaveText('Guest changes (1)');
+  await filter.selectOption('guest_changes');
+  await expect(row).toBeVisible();
+  await expect(queue.getByText('Other Approved Squad')).toHaveCount(0);
+  await expect(row.getByText('1 boy · 0 girls', { exact: true })).toBeVisible();
+  expect(reads).toBe(beforeFilter);
+  await row.getByRole('button', { name: 'Review Guest Change Squad' }).click();
   const dialog = page.getByRole('dialog', { name: 'Guest Change Squad' });
   await expect(dialog.getByText('1 place', { exact: true })).toBeVisible();
   await dialog.getByRole('button', { name: 'Approve guest change' }).click();
@@ -325,4 +345,10 @@ test('staff review a guest change without changing the current booking until con
   expect(updates).toBe(1);
   await dialog.getByRole('button', { name: 'Edit details' }).click();
   await expect(dialog.getByLabel('College', { exact: true })).toHaveValue('Fixture College');
+  await dialog.getByRole('button', { name: 'Close dialog' }).click();
+  await expect(filter.locator('option[value="guest_changes"]')).toHaveText('Guest changes (0)');
+  await expect(page.getByText('No requests match your filters.')).toBeVisible();
+  await filter.selectOption('all');
+  await expect(row.getByText('1 boy · 1 girl', { exact: true })).toBeVisible();
+  await expect(row.getByText('Guest change pending', { exact: true })).toHaveCount(0);
 });

@@ -20,3 +20,13 @@
   resize: vertical;
   font-size: 16px;
 }
+
+.accommodation-queue-status {
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+}
+
+.accommodation-queue-status .dashboard-status-pill {
+  white-space: normal;
+}
