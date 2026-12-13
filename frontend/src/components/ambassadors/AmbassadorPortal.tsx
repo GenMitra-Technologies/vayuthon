@@ -114,7 +114,7 @@ export default function AmbassadorPortal() {
             fontFamily: "'JetBrains Mono', monospace",
             fontSize: '12px',
             fontWeight: 800,
-            color: '#FF5500',
+            color: 'var(--brand-orange-text)',
             letterSpacing: '0.08em',
             textTransform: 'uppercase',
             display: 'inline-block',
@@ -148,7 +148,7 @@ export default function AmbassadorPortal() {
               alignItems: 'center',
               gap: '8px',
               padding: '12px 24px',
-              background: '#FF5500',
+              background: 'var(--brand-orange-text)',
               color: '#FFFFFF',
               borderRadius: '8px',
               fontWeight: 800,
@@ -213,9 +213,9 @@ export default function AmbassadorPortal() {
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px', marginBottom: '16px' }}>
           <div>
-            <h3 style={{ margin: 0, fontSize: '18px', fontWeight: 800, color: '#0B0F19', fontFamily: "'Space Grotesk', sans-serif" }}>
+            <h2 style={{ margin: 0, fontSize: '18px', fontWeight: 800, color: '#0B0F19', fontFamily: "'Space Grotesk', sans-serif" }}>
               Referral Milestones
-            </h3>
+            </h2>
             <p style={{ margin: '4px 0 0', fontSize: '13px', color: '#64748B' }}>
               Milestones track confirmed paid squad referrals. A reward is promised only when an organizer adds a reward label to that milestone.
             </p>
@@ -248,7 +248,7 @@ export default function AmbassadorPortal() {
                 padding: '16px',
               }}
             >
-              <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: '11px', fontWeight: 800, color: '#FF5500' }}>
+              <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: '11px', fontWeight: 800, color: 'var(--brand-orange-text)' }}>
                 TIER {idx + 1}
               </span>
               <div style={{ fontSize: '24px', fontWeight: 800, color: '#0B0F19', margin: '4px 0 2px' }}>
