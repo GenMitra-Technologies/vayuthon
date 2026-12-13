@@ -504,7 +504,7 @@ export function applyConfigToDOM(
       ? `Limited slots · ${capacity.remaining} left`
       : '';
   targetDoc.querySelectorAll('[data-registration-capacity]').forEach(el => {
-    const text = el.hasAttribute('data-home-remaining-slots') ? heroCapacityText : capacityText;
+    const text = el.getAttribute('data-home-remaining-slots') !== null ? heroCapacityText : capacityText;
     el.textContent = text;
     if (text) el.removeAttribute('hidden');
     else el.setAttribute('hidden', '');
