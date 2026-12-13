@@ -322,7 +322,8 @@ test('staff review a guest change without changing the current booking until con
   await expect(row.getByText('Approved', { exact: true })).toBeVisible();
   await expect(row.getByText('Guest change pending', { exact: true })).toBeVisible();
   await expect(queue.getByText('Other Approved Squad')).toBeVisible();
-  const filter = page.getByLabel('Status', { exact: true });
+  const filter = page.getByRole('region', { name: 'Accommodation request queue' })
+    .getByRole('combobox', { name: /^Status\b/ });
   const beforeFilter = reads;
   await expect(filter.locator('option[value="guest_changes"]')).toHaveText('Guest changes (1)');
   await filter.selectOption('guest_changes');
