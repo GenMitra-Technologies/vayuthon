@@ -495,10 +495,18 @@ export function applyConfigToDOM(
     setText('[data-guide-registration-status]', planStatus);
   }
 
-  const capacityText = registrationWindowOpen && cfg.registrationCapacity ? publicCapacityMessage(cfg.registrationCapacity) : '';
+  const capacity = registrationWindowOpen ? cfg.registrationCapacity : undefined;
+  const capacityText = capacity ? publicCapacityMessage(capacity) : '';
+  const heroCapacityText = capacity?.full ? capacityText
+    : capacity && capacity.limit !== null && capacity.limit > 0
+      && capacity.remaining !== null && Number.isSafeInteger(capacity.remaining) && capacity.remaining > 0
+      && capacity.confirmed * 5 >= capacity.limit * 4
+      ? `Limited slots · ${capacity.remaining} left`
+      : '';
   targetDoc.querySelectorAll('[data-registration-capacity]').forEach(el => {
-    el.textContent = capacityText;
-    if (capacityText) el.removeAttribute('hidden');
+    const text = el.getAttribute('data-home-remaining-slots') !== null ? heroCapacityText : capacityText;
+    el.textContent = text;
+    if (text) el.removeAttribute('hidden');
     else el.setAttribute('hidden', '');
   });
 
