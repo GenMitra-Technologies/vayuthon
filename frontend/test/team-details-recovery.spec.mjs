@@ -69,3 +69,36 @@ test('team roster recovery never enables edits from an incomplete read and prese
   await expect(dialog.getByLabel('Team name')).toHaveValue('My unsaved squad name');
   expect(writes).toEqual([]);
 });
+
+test('Squad Dashboard teammate badges show Confirmed until the configured start day in IST', async ({ page }) => {
+  await page.clock.install({ time: new Date('2026-12-21T18:28:50Z') });
+  const team = { id: 'fixture-team', teamName: 'Arrival Fixture Squad', status: 'confirmed', teamEditsEnabled: false,
+    captain: { isMe: true, email: 'staff@example.test' } };
+  const participants = [
+    { id: 'captain-fixture', name: 'Captain Fixture', email: 'staff@example.test', confirmationStatus: 'confirmed', isCaptain: true },
+    { id: 'pending-fixture', name: 'Consent Fixture', email: 'consent@example.test', confirmationStatus: 'pending' },
+    { id: 'scanned-fixture', name: 'Scanned Fixture', email: 'scanned@example.test', confirmationStatus: 'confirmed', checkedInAt: '2026-12-21T18:00:00Z' },
+  ];
+  let configReads = 0;
+  await dashboard(page, 'captain', 'team', (route, path) => {
+    if (path === '/api/config') {
+      configReads++;
+      return ok(route, { config: { status: 'REGISTRATION_OPEN', startAt: '2026-12-22T03:30:00Z' } });
+    }
+    if (path === '/api/squad/overview') return ok(route, { team });
+    if (path === '/api/squad/team') return ok(route, { team: { ...team, participants } });
+    if (path === '/api/team-join') return ok(route, { requests: [], notifications: [] });
+  });
+  await expect(page.getByRole('heading', { name: 'Your teammates' })).toBeVisible();
+  const teammate = name => page.locator('.team-details-member').filter({ hasText: name });
+  await expect(teammate('Captain Fixture').getByText('Confirmed', { exact: true })).toBeVisible();
+  await expect(teammate('Consent Fixture').getByText('Consent pending', { exact: true })).toBeVisible();
+  await expect(teammate('Scanned Fixture').getByText('✓ Checked In', { exact: true })).toBeVisible();
+  const loadedConfigReads = configReads;
+  expect(loadedConfigReads).toBeGreaterThan(0);
+  await page.clock.fastForward(71_000);
+  await expect(teammate('Captain Fixture').getByText('Pending Arrival', { exact: true })).toBeVisible();
+  await expect(teammate('Consent Fixture').getByText('Consent pending', { exact: true })).toBeVisible();
+  await expect(teammate('Scanned Fixture').getByText('✓ Checked In', { exact: true })).toBeVisible();
+  expect(configReads).toBe(loadedConfigReads);
+});
