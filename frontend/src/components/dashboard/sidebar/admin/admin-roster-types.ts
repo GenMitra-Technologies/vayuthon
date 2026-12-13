@@ -27,6 +27,7 @@ export interface SquadRegistration {
   };
   status: string;
   participantCount: number;
+  checkedInCount?: number;
   participants?: Participant[];
   payment?: {
     orderId?: string;

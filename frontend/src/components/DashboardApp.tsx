@@ -147,6 +147,7 @@ export default function DashboardApp() {
   const volunteerReads = useRef<Partial<Record<'summary' | 'roster', AbortController>>>({});
   const [adminUsers, setAdminUsers] = useState<any[]>([]);
   const [adminRegistrations, setAdminRegistrations] = useState<any[]>([]);
+  const [adminEventStartDay, setAdminEventStartDay] = useState<string | null>(null);
   const [adminOverview, setAdminOverview] = useState<{
     teams: typeof adminRegistrations;
     users: typeof adminUsers;
@@ -900,6 +901,7 @@ export default function DashboardApp() {
         }
         if (loadSquads) {
           setAdminRegistrations(registrations.teams);
+          setAdminEventStartDay(typeof registrations.eventStartDay === 'string' ? registrations.eventStartDay : null);
           stamp('squads');
         }
         if (loadAccounts) {
@@ -1846,6 +1848,7 @@ export default function DashboardApp() {
             <AdminPanel
               adminUsers={adminSubView === 'dashboard' ? adminOverview?.users ?? [] : adminUsers}
               adminRegistrations={adminSubView === 'dashboard' ? adminOverview?.teams ?? [] : adminRegistrations}
+              eventStartDay={adminEventStartDay}
               registrationSummary={adminSubView === 'dashboard' ? adminOverview?.summary : undefined}
               requestCounts={adminSubView === 'dashboard' ? adminOverview?.requestCounts : undefined}
               totalUserCount={adminOverview?.totalUsers}
