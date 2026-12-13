@@ -17,7 +17,10 @@ interface UnpaidSquad {
   unsubscribed: boolean;
 }
 
+type WaitlistView = 'active' | 'granted' | 'history';
+
 interface WaitlistEntry {
+  queue?: WaitlistView;
   id: string;
   name: string;
   email: string;
@@ -32,7 +35,7 @@ interface WaitlistEntry {
 const waitlistStatuses: Record<string, string> = {
   waiting: 'Waiting',
   notified: 'Notified',
-  registered: 'Registered',
+  registered: 'Squad exists',
   cancelled: 'Cancelled',
 };
 
@@ -50,6 +53,7 @@ interface FollowUpData {
   unpaid: UnpaidSquad[];
   waitlist?: WaitlistEntry[];
   waitlistGrantsAvailable?: boolean;
+  waitlistGrantStatusAvailable?: boolean;
   counts: { confirmed: number; unpaid: number; pendingSquad: number; waitlisted: number };
   feedbackSummary?: { total: number; price: number; teammates: number; dates: number; other: number } | null;
 }
@@ -77,6 +81,7 @@ export default function AdminRegistrationFollowUp({ apiBase, token, refreshVersi
   const [bulkUncertain, setBulkUncertain] = useState(false);
   const sending = Boolean(sendingId || sendingAccountId || bulkBusy);
   const [selectedQueue, setSelectedQueue] = useState<'pendingSquad' | 'squadCreated' | 'pendingPayment' | 'waitlist'>('pendingSquad');
+  const [waitlistView, setWaitlistView] = useState<WaitlistView>('active');
   const [notice, setNotice] = useState<{ error: boolean; text: string }>();
 
   const load = useCallback(async (signal?: AbortSignal) => {
@@ -124,6 +129,7 @@ export default function AdminRegistrationFollowUp({ apiBase, token, refreshVersi
       if (!response.ok || result.success !== true) throw new Error(result.error || 'Could not grant registration.');
       setGrantTarget(null);
       setNotice({ error: false, text: `Granted one squad registration to ${grantTarget.name}. No notification was sent.` });
+      setWaitlistView('granted');
       await load();
     } catch (error) {
       setGrantError(error instanceof Error ? error.message : 'Could not verify the grant. Retry or refresh the waitlist.');
@@ -238,7 +244,14 @@ export default function AdminRegistrationFollowUp({ apiBase, token, refreshVersi
   const accountsPage = useListPagination(data?.pendingSquads ?? []);
   const squadsPage = useListPagination(visibleSquads, selectedQueue);
   const waitlist = Array.isArray(data?.waitlist) ? data.waitlist : null;
-  const waitlistPage = useListPagination(waitlist ?? []);
+  const waitlistQueues: Record<WaitlistView, WaitlistEntry[]> = { active: [], granted: [], history: [] };
+  for (const entry of waitlist ?? []) {
+    const queue = entry.queue ?? (entry.registrationGrant === 'used' || !['waiting', 'notified'].includes(entry.status)
+      ? 'history' : entry.registrationGrant === 'granted' ? 'granted' : 'active');
+    waitlistQueues[queue].push(entry);
+  }
+  const visibleWaitlist = waitlistQueues[waitlistView];
+  const waitlistPage = useListPagination(visibleWaitlist, waitlistView);
 
   return (
     <div className="dashboard-workspace registration-follow-up">
@@ -267,7 +280,7 @@ export default function AdminRegistrationFollowUp({ apiBase, token, refreshVersi
                 <span className="registration-follow-up-summary-copy"><strong>Payment Pending</strong><small>Checkout started, not paid</small></span>
                 <b>{checkoutStarted.length}</b>
               </button>
-              <button type="button" className={`registration-follow-up-summary-card is-payment${selectedQueue === 'waitlist' ? ' is-selected' : ''}`} aria-pressed={selectedQueue === 'waitlist'} onClick={() => setSelectedQueue('waitlist')}>
+              <button type="button" className={`registration-follow-up-summary-card is-payment${selectedQueue === 'waitlist' ? ' is-selected' : ''}`} aria-pressed={selectedQueue === 'waitlist'} onClick={() => { setSelectedQueue('waitlist'); setWaitlistView('active'); }}>
                 <span className="registration-follow-up-summary-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2" /></svg></span>
                 <span className="registration-follow-up-summary-copy"><strong>Waitlist</strong><small>Currently waiting for a spot</small></span>
                 <b>{data.counts.waitlisted}</b>
@@ -275,10 +288,17 @@ export default function AdminRegistrationFollowUp({ apiBase, token, refreshVersi
             </div>
             {selectedQueue === 'waitlist' ? <>
               <div className="registration-follow-up-list-heading">
-                <div><h2>Waitlist</h2><p>People who joined the waitlist for this edition, oldest first. A waitlist signup does not confirm a squad.</p></div>
+                <div><h2>Waitlist</h2><p>People who still need a spot appear first, ordered by when they joined. Existing squads and used grants are in History.</p></div>
                 <button className="btn-builder-white" type="button" disabled={sending} onClick={() => void load()}>Refresh waitlist</button>
               </div>
               {waitlist === null ? <p className="dashboard-alert registration-follow-up-alert" role="alert">Waitlist entries weren’t included in the response. Refresh to try again.</p> : <>
+                {data.waitlistGrantStatusAvailable === false && <p className="dashboard-alert registration-follow-up-alert" role="status">Grant status is unavailable. Refresh before acting on the queue.</p>}
+                <div className="registration-bulk-toolbar-actions" role="group" aria-label="Waitlist views">
+                  {([['active', 'Active queue'], ['granted', 'Granted'], ['history', 'History']] as const).map(([view, label]) =>
+                    <button type="button" key={view} className={waitlistView === view ? 'btn-builder-orange' : 'btn-builder-white'}
+                      aria-pressed={waitlistView === view} onClick={() => setWaitlistView(view)}>{label} · {waitlistQueues[view].length}</button>
+                  )}
+                </div>
                 <ListPagination label="Waitlist" pagination={waitlistPage} />
                 <div className="dashboard-list">
                   {waitlistPage.items.map(entry => {
@@ -298,12 +318,12 @@ export default function AdminRegistrationFollowUp({ apiBase, token, refreshVersi
                           {entry.notifiedAt && <div><span>Notified on</span><strong>{formatWaitlistDate(entry.notifiedAt)}</strong></div>}
                         </div>
                       </div>
-                      {entry.registrationGrant ? <span className="registration-follow-up-status">{entry.registrationGrant === 'used' ? 'Grant used' : 'Registration granted'}</span>
-                        : data.waitlistGrantsAvailable && ['waiting', 'notified'].includes(entry.status)
+                      {entry.registrationGrant ? <span className="registration-follow-up-status">{entry.registrationGrant === 'used' ? 'Grant used' : waitlistView === 'history' ? 'Grant on file' : 'Registration granted'}</span>
+                        : waitlistView === 'active' && data.waitlistGrantsAvailable && ['waiting', 'notified'].includes(entry.status)
                           ? <button className="btn-builder-white" type="button" onClick={() => { setGrantError(''); setGrantTarget(entry); }}>Grant registration</button> : null}
                     </article>;
                   })}
-                  {waitlist.length === 0 && <div className="registration-follow-up-empty"><span aria-hidden="true">✓</span><strong>No waitlist signups yet</strong><p>New entries for this edition will appear here.</p></div>}
+                  {visibleWaitlist.length === 0 && <div className="registration-follow-up-empty"><span aria-hidden="true">✓</span><strong>{waitlist.length === 0 ? 'No waitlist signups yet' : waitlistView === 'active' ? 'No one is waiting for a spot' : waitlistView === 'granted' ? 'No unused grants' : 'No waitlist history yet'}</strong></div>}
                 </div>
               </>}
             </> : selectedQueue === 'pendingSquad' ? <>

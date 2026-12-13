@@ -70,3 +70,54 @@ for (const { limit, confirmed, remaining, message } of [
     else await expect(heroCapacity).toBeHidden();
   });
 }
+
+for (const existingEntry of [true, false]) {
+  test(`signed-in waitlist shows queue position and survives reload (already joined: ${existingEntry})`, async ({ page }) => {
+    const user = { id: 'fixture-waitlist', email: 'captain@example.test', phone: '9876543210', fullName: 'Fixture Captain', role: 'captain', isSystemToken: true };
+    let position = existingEntry ? 3 : null;
+    let posts = 0;
+    await page.setViewportSize({ width: existingEntry ? 1280 : 375, height: 667 });
+    await page.clock.setFixedTime(new Date('2026-12-13T12:00:00Z'));
+    await page.addInitScript(user => {
+      localStorage.setItem('vayuthon_token', 'test-session');
+      localStorage.setItem('vayuthon_user', JSON.stringify(user));
+      sessionStorage.setItem('vayuthon_conduct_pending:test', 'pending');
+    }, user);
+    await page.route('**/*', route => {
+      const req = route.request();
+      const url = new URL(req.url());
+      const reply = data => route.fulfill({ json: { success: true, ...data } });
+      if (url.pathname === '/api/config') return reply({ config: {
+        status: 'REGISTRATION_OPEN',
+        registrationCloseAt: '2026-12-15T18:29:00Z',
+        registrationCapacity: { full: true, confirmed: 63, limit: 63, remaining: 0 },
+      } });
+      if (url.pathname === '/api/registrations/waitlist-access') {
+        expect(req.headers().authorization).toBe('Bearer test-session');
+        return reply({ allowed: false, waitlist: position ? { status: 'waiting', position } : null });
+      }
+      if (url.pathname === '/api/registrations/waitlist') {
+        expect(req.method()).toBe('POST');
+        expect(req.postDataJSON().email).toBe(user.email);
+        posts++;
+        position = 3;
+        return reply({});
+      }
+      if (url.pathname.startsWith('/api/')) return reply({ user, team: null });
+      return url.origin === origin ? route.continue() : route.abort();
+    });
+    await page.goto(origin + '/dashboard/#register');
+    const join = page.getByRole('button', { name: /Join Priority Waitlist/ });
+    if (!existingEntry) await join.click();
+    await expect(page.getByText('Queue position: #3', { exact: true })).toBeVisible();
+    await expect(join).toHaveCount(0);
+    position = 2;
+    await page.getByRole('button', { name: 'Refresh waitlist status' }).click();
+    await expect(page.getByText('Queue position: #2', { exact: true })).toBeVisible();
+    await page.reload();
+    await expect(page.getByText('Queue position: #2', { exact: true })).toBeVisible();
+    await expect(join).toHaveCount(0);
+    expect(posts).toBe(existingEntry ? 0 : 1);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(existingEntry ? 1280 : 375);
+  });
+}

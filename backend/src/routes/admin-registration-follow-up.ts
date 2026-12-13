@@ -1,3 +1,4 @@
+import { buildWaitlistQueue } from '../services/admin-waitlist-queue.ts';
 import { squadFollowUpStage } from '../services/registration-follow-up-stage.ts';
 import { Hono } from 'hono';
 import { z } from 'zod';
@@ -29,12 +30,13 @@ adminRegistrationFollowUpRouter.get('/unpaid-registrations', async (c) => {
   const editionSlug = c.env.EDITION_SLUG || '2026';
   const db = new DatabaseService(c.env);
 
-  const [capacity, unpaid, pendingSquadAccounts, waitlist, feedbackSummary] = await Promise.all([
+  const [capacity, unpaid, { pendingSquadAccounts, registeredEmails }, waitlist, feedbackSummary, grants] = await Promise.all([
     db.getRegistrationCapacity(editionSlug),
     db.getUnpaidRegistrations(editionSlug),
-    db.getPendingSquadAccounts(editionSlug),
-    db.getWaitlist(editionSlug),
+    db.getRegistrationFollowUpAccounts(editionSlug),
+    db.getWaitlist(editionSlug, true),
     db.getAbandonmentFeedbackSummary(editionSlug),
+    db.waitlistCaptainGrants(editionSlug).catch(() => null),
   ]);
 
   const unpaidItems = unpaid.filter((team: any) => !(team.payments || []).some((payment: any) => payment.status === 'success' && !payment.upgrade_for_plan)).map((t: any) => ({
@@ -53,11 +55,8 @@ adminRegistrationFollowUpRouter.get('/unpaid-registrations', async (c) => {
   }));
   c.header('Cache-Control', 'private, no-store');
   const actor = c.get('user');
-  let grants: Awaited<ReturnType<DatabaseService['waitlistCaptainGrants']>> | null = null;
-  if (actor?.role === 'super_admin' && actor.id !== 'system_admin' && !actor.impersonation) {
-    grants = await db.waitlistCaptainGrants(editionSlug).catch(() => null);
-  }
-  const grantByWaitlist = new Map(grants?.map(g => [g.waitlist_id, g.consumed_team_id ? 'used' : 'granted']));
+  const grantsAvailable = grants !== null && actor?.role === 'super_admin' && actor.id !== 'system_admin' && !actor.impersonation;
+  const queue = buildWaitlistQueue(waitlist, registeredEmails, grants ?? []);
   const pendingSquadItems = pendingSquadAccounts.map((profile: any) => ({
     id: profile.id,
     fullName: profile.full_name,
@@ -66,7 +65,7 @@ adminRegistrationFollowUpRouter.get('/unpaid-registrations', async (c) => {
     role: profile.role,
     createdAt: profile.created_at,
   }));
-  const waitingCount = waitlist.filter((w: any) => w.status === 'waiting').length;
+  const waitingCount = queue.filter(entry => entry.queue === 'active').length;
 
   return c.json({
     success: true,
@@ -81,18 +80,9 @@ adminRegistrationFollowUpRouter.get('/unpaid-registrations', async (c) => {
     },
     unpaid: unpaidItems,
     pendingSquads: pendingSquadItems,
-    waitlistGrantsAvailable: grants !== null,
-    waitlist: waitlist.map((w: any) => ({
-      id: w.id,
-      name: w.name,
-      email: w.email,
-      phone: w.phone,
-      squadDetails: w.squad_details,
-      status: w.status,
-      notifiedAt: w.notified_at,
-      ...(grantByWaitlist.has(w.id) && { registrationGrant: grantByWaitlist.get(w.id) }),
-      createdAt: w.created_at,
-    })),
+    waitlistGrantsAvailable: grantsAvailable,
+    waitlistGrantStatusAvailable: grants !== null,
+    waitlist: queue,
     feedbackSummary,
   });
 });

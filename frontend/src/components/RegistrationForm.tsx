@@ -27,6 +27,8 @@ import './registration/registration.css';
 
 export type { RegistrationFormProps, Participant, SolutionMedium, PaymentProvider };
 
+type OwnWaitlist = { status: 'waiting'; position: number } | { status: 'registered' | 'closed' };
+
 type RegistrationDraft = {
   teamName: string;
   plan: 'team_pass' | 'team_pass_meals';
@@ -74,9 +76,12 @@ export default function RegistrationForm({
   const [completingPaymentCount, setCompletingPaymentCount] = useState<number | null>(null);
   const [blockedAtCheckout, setBlockedAtCheckout] = useState(false);
   const [waitlistSubmitted, setWaitlistSubmitted] = useState(false);
-  const [grantToken, setGrantToken] = useState<string | null>(null);
+  const [waitlistLookup, setWaitlistLookup] = useState<{ token: string; allowed: boolean; waitlist: OwnWaitlist | null; error?: boolean } | null>(null);
+  const [waitlistRefresh, setWaitlistRefresh] = useState(0);
   const canCheckGrant = Boolean(isInsideDashboard && authToken && deferCheckout);
-  const hasWaitlistGrant = canCheckGrant && grantToken === authToken;
+  const privateWaitlist = canCheckGrant && waitlistLookup?.token === authToken ? waitlistLookup : null;
+  const hasWaitlistGrant = privateWaitlist?.allowed === true;
+  const ownWaitlist = privateWaitlist?.waitlist;
   const [waitlistLoading, setWaitlistLoading] = useState(false);
   const [waitlistMsg, setWaitlistMsg] = useState<string | null>(null);
   const [waitlistName, setWaitlistName] = useState(initialCaptain?.name || '');
@@ -188,21 +193,26 @@ export default function RegistrationForm({
   }, [propGateways, spotPaymentMode]);
 
   useEffect(() => {
-    if (!canCheckGrant || !authToken || !registrationCapacity?.full) return;
+    if (!canCheckGrant || !authToken || (!registrationCapacity?.full && !blockedAtCheckout)) return;
     const controller = new AbortController();
+    setWaitlistLookup(null);
     void (async () => {
       try {
         const response = await fetch(`${apiBase}/api/registrations/waitlist-access`, {
-          headers: { Authorization: `Bearer ${authToken}` }, signal: controller.signal,
+          headers: { Authorization: `Bearer ${authToken}` }, signal: controller.signal, cache: 'no-store',
         });
         const result = await response.json();
-        if (!controller.signal.aborted) setGrantToken(response.ok && result.allowed === true ? authToken : null);
+        if (!response.ok || result.success !== true) throw new Error('Waitlist status unavailable');
+        const entry = result.waitlist;
+        const valid = entry?.status === 'registered' || entry?.status === 'closed'
+          || (entry?.status === 'waiting' && Number.isSafeInteger(entry.position) && entry.position > 0);
+        if (!controller.signal.aborted) setWaitlistLookup({ token: authToken, allowed: result.allowed === true, waitlist: valid ? entry : null });
       } catch {
-        if (!controller.signal.aborted) setGrantToken(null);
+        if (!controller.signal.aborted) setWaitlistLookup({ token: authToken, allowed: false, waitlist: null, error: true });
       }
     })();
     return () => controller.abort();
-  }, [canCheckGrant, authToken, apiBase, registrationCapacity?.full]);
+  }, [canCheckGrant, authToken, apiBase, registrationCapacity?.full, blockedAtCheckout, waitlistRefresh]);
 
   useEffect(() => {
     if (mealsSoldOut && plan === 'team_pass_meals') setPlan('team_pass');
@@ -716,6 +726,7 @@ export default function RegistrationForm({
 
   const handleJoinWaitlist = async (e: React.SubmitEvent) => {
     e.preventDefault();
+    if (waitlistLoading || waitlistSubmitted || (canCheckGrant && (!privateWaitlist || privateWaitlist.error || ownWaitlist))) return;
     setWaitlistLoading(true);
     setWaitlistMsg(null);
     try {
@@ -724,7 +735,7 @@ export default function RegistrationForm({
         headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
         body: JSON.stringify({
           name: waitlistName || participants[0]?.name || 'Builder',
-          email: waitlistEmail || participants[0]?.email,
+          email: canCheckGrant ? initialCaptain?.email : (waitlistEmail || participants[0]?.email),
           phone: waitlistPhone || participants[0]?.phone,
           squadDetails: {
             teamName: teamName || undefined,
@@ -735,6 +746,7 @@ export default function RegistrationForm({
       const data = await res.json();
       if (res.ok && data.success) {
         setWaitlistSubmitted(true);
+        if (canCheckGrant) setWaitlistRefresh(value => value + 1);
       } else {
         setWaitlistMsg(data.error || 'Failed to join waitlist. Please try again.');
       }
@@ -765,15 +777,33 @@ export default function RegistrationForm({
   if ((registrationCapacity?.full && !hasWaitlistGrant) || blockedAtCheckout) {
     return (
       <div className="reg-card" role="status">
-        <h2>Registration full. Join the waitlist</h2>
+        <h2>{ownWaitlist || waitlistSubmitted ? 'Your waitlist status' : 'Registration full. Join the waitlist'}</h2>
         <p style={{ color: '#9A3412', fontWeight: 700, margin: '8px 0 16px' }}>
           {registrationCapacity ? publicCapacityMessage(registrationCapacity) : 'The confirmed-squad limit has been reached.'}
         </p>
         <p style={{ fontSize: '13.5px', color: '#475569', marginBottom: '20px', lineHeight: 1.5 }}>
-          Your place is confirmed only after payment. Because all squad places are currently confirmed, you can join the priority waitlist below. If additional places open up, you will receive an immediate registration link by email.
+          {ownWaitlist || waitlistSubmitted
+            ? 'A waitlist entry does not reserve a squad spot. A spot is confirmed only after payment.'
+            : 'All squad spots are currently taken. Join the waitlist to be notified if registration opens again.'}
         </p>
 
-        {waitlistSubmitted ? (
+        {canCheckGrant && !privateWaitlist ? (
+          <p>Checking your waitlist status…</p>
+        ) : privateWaitlist?.error ? (
+          <div role="alert"><p>Couldn’t check your waitlist status.</p><button type="button" className="btn-builder-white" onClick={() => setWaitlistRefresh(value => value + 1)}>Retry waitlist status</button></div>
+        ) : ownWaitlist ? (
+          <div style={{ background: '#F8FAFC', border: '1px solid #CBD5E1', borderRadius: 12, padding: 20, textAlign: 'left' }}>
+            {ownWaitlist.status === 'waiting' ? <>
+              <h3>You’re on the waitlist</h3>
+              <p><strong>Queue position: #{ownWaitlist.position}</strong></p>
+              <p>Your position can change as squads register or receive access.</p>
+            </> : ownWaitlist.status === 'registered' ? <>
+              <h3>You already belong to a squad</h3>
+              <p>Go to your squad dashboard to check registration or payment.</p>
+            </> : <p>This waitlist entry is no longer active. Contact Helpdesk if you need help.</p>}
+            <button type="button" className="btn-builder-white" onClick={() => setWaitlistRefresh(value => value + 1)}>Refresh waitlist status</button>
+          </div>
+        ) : waitlistSubmitted ? (
           <div style={{ background: '#ECFDF5', border: '1px solid #A7F3D0', color: '#065F46', padding: '16px', borderRadius: '8px', fontWeight: 700, textAlign: 'center' }}>
             ✓ You have been added to the waitlist! We will email you immediately if registration places open up.
           </div>
@@ -786,7 +816,7 @@ export default function RegistrationForm({
             </div>
             <div>
               <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, marginBottom: '4px', color: '#475569' }}>Email Address *</label>
-              <input type="email" required value={waitlistEmail || participants[0]?.email || ''} onChange={e => setWaitlistEmail(e.target.value)} placeholder="name@domain.com" style={{ width: '100%', padding: '8px 12px', borderRadius: '6px', border: '1px solid #CBD5E1', boxSizing: 'border-box' }} />
+              <input type="email" required readOnly={canCheckGrant} value={canCheckGrant ? (initialCaptain?.email || '') : (waitlistEmail || participants[0]?.email || '')} onChange={e => setWaitlistEmail(e.target.value)} placeholder="name@domain.com" style={{ width: '100%', padding: '8px 12px', borderRadius: '6px', border: '1px solid #CBD5E1', boxSizing: 'border-box' }} />
             </div>
             <div>
               <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, marginBottom: '4px', color: '#475569' }}>Phone Number *</label>

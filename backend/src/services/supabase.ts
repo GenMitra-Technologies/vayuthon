@@ -260,6 +260,10 @@ export class DatabaseService {
     return this.registrationRemindersService.getPendingSquadAccounts(editionSlug);
   }
 
+  async getRegistrationFollowUpAccounts(editionSlug: string) {
+    return this.registrationRemindersService.getRegistrationFollowUpAccounts(editionSlug);
+  }
+
   async updateTeamReminder(teamId: string, updates: {
     reminders_sent_count?: number;
     last_reminder_sent_at?: string;
@@ -291,8 +295,8 @@ export class DatabaseService {
     return this.registrationService.joinWaitlist(entry);
   }
 
-  async getWaitlist(editionSlug: string) {
-    return this.registrationService.getWaitlist(editionSlug);
+  async getWaitlist(editionSlug: string, allPages = false) {
+    return this.registrationService.getWaitlist(editionSlug, allPages);
   }
 
   async getWaitlistCount(editionSlug: string): Promise<number> {

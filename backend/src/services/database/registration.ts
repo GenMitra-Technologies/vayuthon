@@ -1,3 +1,4 @@
+import { readAllPages } from '../paged-query.ts';
 import { listAdminRegistrations, type AdminRegistrationView } from '../admin-roster.ts';
 import { REGISTRATION_PLANS } from '../../../../shared/registration-plans.ts';
 import { csvCell } from '../../utils/csv.ts';
@@ -86,9 +87,17 @@ export class RegistrationService {
     return row;
   }
 
-  async getWaitlist(editionSlug: string) {
+  async getWaitlist(editionSlug: string, allPages = false) {
     this.connection.assertCanExecute();
     if (this.connection.isLive && this.connection.client) {
+      if (allPages) {
+        return readAllPages<any>((from, to) => this.connection.client!
+          .from('registration_waitlist')
+          .select('id, name, email, phone, squad_details, status, notified_at, created_at', from === 0 ? { count: 'exact' } : undefined)
+          .eq('edition_slug', editionSlug)
+          .order('created_at', { ascending: true }).order('id', { ascending: true })
+          .range(from, to), 'admin waitlist');
+      }
       const { data, error } = await this.connection.client
         .from('registration_waitlist')
         .select('*')

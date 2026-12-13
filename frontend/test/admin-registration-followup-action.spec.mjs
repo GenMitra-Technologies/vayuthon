@@ -158,7 +158,7 @@ test('admin can read and refresh the paginated waitlist without sending notifica
       reads++;
       if (reads === 2) return route.fulfill({ status: 503, json: { success: false, error: 'Waitlist temporarily unavailable.' } });
       return route.fulfill({ json: {
-        success: true, counts: { confirmed: 0, unpaid: 0, pendingSquad: 0, waitlisted: reads === 1 ? 20 : 0 },
+        success: true, counts: { confirmed: 0, unpaid: 0, pendingSquad: 0, waitlisted: reads === 1 ? 21 : 0 },
         pendingSquads: [], unpaid: [], waitlist: reads === 1 ? waitlist : [],
       } });
     }
@@ -166,7 +166,7 @@ test('admin can read and refresh the paginated waitlist without sending notifica
     return requestOrigin === origin ? route.continue() : route.abort();
   });
   await page.goto(`${origin}/dashboard/#admin/registrationFollowUp`);
-  const waitlistButton = page.getByRole('button', { name: /Waitlist Currently waiting for a spot 20/i });
+  const waitlistButton = page.getByRole('button', { name: /Waitlist Currently waiting for a spot 21/i });
   await waitlistButton.click();
   await expect(waitlistButton).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByRole('heading', { name: 'Waitlist', exact: true })).toBeVisible();
@@ -207,9 +207,9 @@ test('Waitlist registration grants require review and reflect the saved grant', 
   await page.route('**/*', route => {
     const url = new URL(route.request().url());
     if (url.pathname === '/api/admin/unpaid-registrations') return route.fulfill({ json: {
-      success: true, counts: { confirmed: 1, unpaid: 0, pendingSquad: 0, waitlisted: 1 },
+      success: true, counts: { confirmed: 1, unpaid: 0, pendingSquad: 0, waitlisted: grants > 0 ? 0 : 1 },
       pendingSquads: [], unpaid: [], waitlistGrantsAvailable: true,
-      waitlist: [{ ...entry, ...(grants > 0 ? { registrationGrant: 'granted' } : {}) }],
+      waitlist: [{ ...entry, ...(grants > 0 ? { registrationGrant: 'granted', queue: 'granted' } : { queue: 'active' }) }],
     } });
     if (url.pathname === `/api/admin/waitlist/${entry.id}/grant-registration`) {
       expect(route.request().method()).toBe('POST');
@@ -234,4 +234,41 @@ test('Waitlist registration grants require review and reflect the saved grant', 
   await expect(page.getByRole('button', { name: 'Grant registration', exact: true })).toHaveCount(0);
   expect(grants).toBe(1);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+});
+
+test('active waitlist excludes existing squads and keeps history read-only', async ({ page }) => {
+  const origin = 'http://127.0.0.1:4321';
+  const user = { id: 'ops', email: 'ops@example.test', fullName: 'Event Operations', role: 'super_admin', isSystemToken: true };
+  await page.addInitScript(user => {
+    localStorage.setItem('vayuthon_token', 'test-session');
+    localStorage.setItem('vayuthon_user', JSON.stringify(user));
+  }, user);
+  await page.route('**/*', route => {
+    const url = new URL(route.request().url());
+    if (url.pathname === '/api/admin/unpaid-registrations') return route.fulfill({ json: {
+      success: true, counts: { confirmed: 1, unpaid: 0, pendingSquad: 0, waitlisted: 1 },
+      pendingSquads: [], unpaid: [], waitlistGrantsAvailable: true,
+      waitlist: [
+        { id: 'old', name: 'Existing squad captain', email: 'existing@example.test', status: 'registered', queue: 'history' },
+        { id: 'grant', name: 'Granted captain', email: 'granted@example.test', status: 'notified', queue: 'granted', registrationGrant: 'granted' },
+        { id: 'pending', name: 'Waiting captain', email: 'waiting@example.test', status: 'waiting', queue: 'active' },
+      ],
+    } });
+    if (url.pathname.startsWith('/api/')) return route.fulfill({ json: { success: true, user } });
+    return url.origin === origin ? route.continue() : route.abort();
+  });
+  await page.goto(origin + '/dashboard/#admin/registrationFollowUp');
+  await page.getByRole('button', { name: /Waitlist Currently waiting for a spot 1/i }).click();
+  const filters = page.getByRole('group', { name: 'Waitlist views' });
+  await expect(filters.getByRole('button', { name: /Active queue.*1/ })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByText('Waiting captain', { exact: true })).toBeVisible();
+  await expect(page.getByText('Existing squad captain')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Grant registration', exact: true })).toHaveCount(1);
+  await filters.getByRole('button', { name: /History.*1/ }).click();
+  await expect(page.getByText('Existing squad captain')).toBeVisible();
+  await expect(page.getByText('Squad exists')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Grant registration', exact: true })).toHaveCount(0);
+  await filters.getByRole('button', { name: /Granted.*1/ }).click();
+  await expect(page.getByText('Granted captain')).toBeVisible();
+  await expect(page.getByText('Registration granted', { exact: true })).toBeVisible();
 });

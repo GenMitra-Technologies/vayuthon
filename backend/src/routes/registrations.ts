@@ -1,3 +1,4 @@
+import { buildWaitlistQueue, ownWaitlistStatus } from '../services/admin-waitlist-queue.ts';
 import { registrationCutoffReached } from '../utils/registration-cutoff.ts';
 import { CAPACITY_FULL_MESSAGE } from '../../../shared/registration-capacity.ts';
 import { consentEvidence, modalConsentEvents } from '../services/consent.ts';
@@ -21,13 +22,25 @@ registrationsRouter.get('/waitlist-access', requireWaitlistCaptain, async (c) =>
   const edition = c.env.EDITION_SLUG || '2026';
   const db = new DatabaseService(c.env);
   try {
-    const config = await db.getEventConfig(edition);
-    if (config.status !== 'REGISTRATION_OPEN' || registrationCutoffReached(config.registration_close_at)
-      || (config.registration_open_at && Date.now() < Date.parse(config.registration_open_at))) {
-      return c.json({ success: true, allowed: false });
+    const [config, entries] = await Promise.all([db.getEventConfig(edition), db.getWaitlist(edition, true)]);
+    const email = String(user.email || '').trim().toLowerCase();
+    const registrationOpen = config.status === 'REGISTRATION_OPEN' && !registrationCutoffReached(config.registration_close_at)
+      && (!config.registration_open_at || Date.now() >= Date.parse(config.registration_open_at));
+    const ownEntries = email ? entries.filter(entry => entry.email.trim().toLowerCase() === email) : [];
+    if (!ownEntries.length) {
+      // Keep account-bound grant access even if the captain has changed their login email.
+      const [grant] = registrationOpen ? await db.waitlistCaptainGrants(edition, user.id) : [];
+      return c.json({ success: true, allowed: Boolean(grant && !grant.consumed_team_id), waitlist: null });
     }
-    const [grant] = await db.waitlistCaptainGrants(edition, user.id);
-    return c.json({ success: true, allowed: Boolean(grant && !grant.consumed_team_id) });
+    const [accountGrants, grants, { registeredEmails }] = await Promise.all([
+      registrationOpen ? db.waitlistCaptainGrants(edition, user.id) : Promise.resolve([]),
+      db.waitlistCaptainGrants(edition),
+      db.getRegistrationFollowUpAccounts(edition),
+    ]);
+    const [grant] = accountGrants;
+    // Return only the signed-in account's status and position, never queue rows or contact details.
+    const waitlist = ownWaitlistStatus(buildWaitlistQueue(entries, registeredEmails, grants), email);
+    return c.json({ success: true, allowed: Boolean(grant && !grant.consumed_team_id), waitlist });
   } catch {
     return c.json({ success: false, error: 'Could not check waitlist access.' }, 503);
   }
