@@ -63,6 +63,7 @@ function SquadActionIcon({ name }: { name: 'register' | 'followup' | 'capacity' 
 interface AdminPanelProps {
   adminUsers: any[];
   adminRegistrations?: SquadRegistration[];
+  eventStartDay?: string | null;
   registrationSummary?: AdminRegistrationSummary;
   requestCounts?: { accommodationPending: number | null; ambassadorPending: number | null };
   totalUserCount?: number;
@@ -89,6 +90,7 @@ interface AdminPanelProps {
 export default function AdminPanel({
   adminUsers,
   adminRegistrations = [],
+  eventStartDay,
   registrationSummary,
   requestCounts,
   totalUserCount = adminUsers.length,
@@ -646,6 +648,7 @@ export default function AdminPanel({
         <AdminSquadRoster
           key={rosterView}
           adminRegistrations={displayedSquads}
+          eventStartDay={eventStartDay}
           readOnly={Boolean(demo)}
           activeSubView={rosterView}
           linkedSquadId={linkedSquadId?.startsWith('SHOWCASE-') && !displayedSquads.some(squad => squad.id === linkedSquadId) ? null : linkedSquadId}

@@ -1,3 +1,4 @@
+import { APP_TIMEZONE } from '../utils/timezone.ts';
 import { Hono } from 'hono';
 import { UpdateSquadTableSchema } from '../types/index.ts';
 import { DatabaseService } from '../services/supabase.ts';
@@ -96,10 +97,20 @@ adminRosterRouter.get('/registrations', async (c) => {
       requestCounts: { accommodationPending, ambassadorPending },
     });
   }
-  const teams = await db.listRegistrations(edition);
+  const [teams, config] = await Promise.all([
+    db.listRegistrations(edition),
+    db.getEventConfig(edition).catch(() => null),
+  ]);
+  const start = typeof config?.start_at === 'string' ? Date.parse(config.start_at) : NaN;
+  const eventStartDay = Number.isFinite(start)
+    ? new Intl.DateTimeFormat('en-CA', {
+      timeZone: APP_TIMEZONE, year: 'numeric', month: '2-digit', day: '2-digit',
+    }).format(start)
+    : typeof config?.event_date === 'string' ? config.event_date : null;
 
   return c.json({
     success: true,
+    eventStartDay,
     totalTeams: teams.length,
     teams: teams.map((t: any) => ({
       id: t.id,
@@ -135,6 +146,7 @@ adminRosterRouter.get('/registrations', async (c) => {
       couponDiscount: t.coupon_discount ?? 0,
       pendingUpgrade: getPendingUpgrade(t.payments),
       participantCount: t.participants?.length || 0,
+      checkedInCount: t.participants?.filter((p: { checked_in_at?: string | null }) => Boolean(p.checked_in_at)).length ?? 0,
       participants: t.participants?.map((p: any) => ({
         userId: p.user_id || null,
         name: p.name,

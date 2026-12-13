@@ -111,3 +111,31 @@ test('squad details keep long roster text inside narrow phone cards', async ({ p
   await details.getByRole('button', { name: 'Assign', exact: true }).scrollIntoViewIfNeeded();
   await expect(details.getByRole('button', { name: 'Assign', exact: true })).toBeInViewport();
 });
+
+test('Squads switches from Confirmed to arrival status at midnight IST on the configured start date', async ({ page }) => {
+  await page.clock.install({ time: new Date('2026-12-21T18:28:50Z') });
+  const teams = [
+    { id: 'not-arrived', teamName: 'Not Arrived Squad', status: 'confirmed', participantCount: 2, checkedInCount: 0 },
+    { id: 'one-arrived', teamName: 'Partial Arrival Squad', status: 'confirmed', participantCount: 2, checkedInCount: 1 },
+    { id: 'all-arrived', teamName: 'All Arrived Squad', status: 'confirmed', participantCount: 2, checkedInCount: 2 },
+    { id: 'unpaid', teamName: 'Unpaid Squad', status: 'pending_payment', participantCount: 1, checkedInCount: 0 },
+    { id: 'cancelled', teamName: 'Cancelled Squad', status: 'cancelled', payment: { status: 'captured' }, checkedInCount: 0 },
+  ];
+  await mockDashboard(page, (route, url) => {
+    if (url.pathname === '/api/auth/me') return route.fulfill({ json: { success: true, user } });
+    if (url.pathname === '/api/admin/registrations') return route.fulfill({
+      json: { success: true, teams, eventStartDay: '2026-12-22' },
+    });
+    return route.fulfill({ json: { success: true } });
+  });
+  await page.goto(origin + '/dashboard/#admin/squads');
+  const status = (name) => page.getByRole('row', { name: new RegExp(name) }).locator('td').nth(5);
+  await expect(status('Not Arrived Squad')).toHaveText('Confirmed');
+  await expect(status('Partial Arrival Squad')).toHaveText('Confirmed');
+  await page.clock.fastForward(71_000);
+  await expect(status('Not Arrived Squad')).toHaveText('Pending arrival');
+  await expect(status('Partial Arrival Squad')).toHaveText('Partially checked in');
+  await expect(status('All Arrived Squad')).toHaveText('Checked in');
+  await expect(status('Unpaid Squad')).toHaveText('pending_payment');
+  await expect(status('Cancelled Squad')).toHaveText('cancelled');
+});

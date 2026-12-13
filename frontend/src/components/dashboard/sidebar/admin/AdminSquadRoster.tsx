@@ -1,6 +1,6 @@
 import { REGISTRATION_PLANS } from '../../../../../../shared/registration-plans';
 import ListPagination, { useListPagination } from '../../../ListPagination';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { mediumColors } from './admin-record-colors';
 import type { SquadRegistration } from './admin-roster-types';
 
@@ -16,6 +16,43 @@ function recordedPlan(squad: SquadRegistration): string | undefined {
 function isConfirmed(squad: SquadRegistration) {
   return ['confirmed', 'checked_in'].includes(squad.status)
     || ['success', 'paid', 'captured'].includes(squad.payment?.status || '');
+}
+
+function useArrivalDay(eventStartDay?: string | null) {
+  const [now, setNow] = useState(Date.now);
+  const midnight = eventStartDay && /^\d{4}-\d{2}-\d{2}$/.test(eventStartDay)
+    ? Date.parse(`${eventStartDay}T00:00:00+05:30`)
+    : NaN;
+
+  useEffect(() => {
+    if (!Number.isFinite(midnight)) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const update = () => {
+      const current = Date.now();
+      setNow(current);
+      if (current < midnight) timer = setTimeout(update, Math.min(midnight - current, 86_400_000));
+    };
+    update();
+    return () => clearTimeout(timer);
+  }, [midnight]);
+
+  return now >= midnight;
+}
+
+function squadBadge(squad: SquadRegistration, showArrival: boolean) {
+  if (['cancelled', 'canceled', 'withdrawn', 'refunded'].includes(squad.status)) {
+    return { label: squad.status, positive: false };
+  }
+  if (!isConfirmed(squad)) return { label: squad.status || 'Pending', positive: false };
+  if (!showArrival) return { label: 'Confirmed', positive: true };
+  const count = squad.checkedInCount;
+  if (squad.status === 'checked_in' || (count && count >= squad.participantCount && squad.participantCount > 0)) {
+    return { label: 'Checked in', positive: true };
+  }
+  if (count) return { label: 'Partially checked in', positive: false };
+  return count === 0
+    ? { label: 'Pending arrival', positive: false }
+    : { label: 'Confirmed', positive: true };
 }
 
 function RegistrationPlanCounts({ squads }: { squads: SquadRegistration[] }) {
@@ -50,6 +87,7 @@ function RegistrationPlanCounts({ squads }: { squads: SquadRegistration[] }) {
 interface AdminSquadRosterProps {
   adminRegistrations: SquadRegistration[];
   readOnly?: boolean;
+  eventStartDay?: string | null;
   activeSubView: 'squads' | 'seating';
   linkedSquadId: string | null;
   apiBase: string;
@@ -61,10 +99,11 @@ interface AdminSquadRosterProps {
 }
 
 export default function AdminSquadRoster({
-  adminRegistrations, readOnly = false, activeSubView, linkedSquadId, apiBase, token,
+  adminRegistrations, readOnly = false, eventStartDay, activeSubView, linkedSquadId, apiBase, token,
   onRefresh, onTableSaved, statusFilter, setStatusFilter,
 }: AdminSquadRosterProps) {
   const isSeating = activeSubView === 'seating';
+  const showArrival = useArrivalDay(isSeating || readOnly ? null : eventStartDay);
   const [searchSquad, setSearchSquad] = useState('');
   const [mediumFilter, setMediumFilter] = useState<string>('all');
   const [unassignedOnly, setUnassignedOnly] = useState(false);
@@ -319,6 +358,7 @@ export default function AdminSquadRoster({
                   const med = (team.medium || 'software').toLowerCase();
                   const medStyle = mediumColors[med] || mediumColors.software;
                   const plan = recordedPlan(team);
+                  const badge = squadBadge(team, showArrival);
                   const includesMeals = plan === 'team_pass_meals';
                   const isExpanded = linkedSquadId === team.id;
                   const participants = team.participants || [];
@@ -398,11 +438,11 @@ export default function AdminSquadRoster({
                             padding: '2px 6px',
                             borderRadius: '4px',
                             textTransform: 'uppercase',
-                            background: team.status === 'confirmed' || team.payment?.status === 'captured' ? '#ECFDF5' : '#FEF3C7',
-                            color: team.status === 'confirmed' || team.payment?.status === 'captured' ? '#059669' : '#D97706',
-                            border: team.status === 'confirmed' || team.payment?.status === 'captured' ? '1px solid #A7F3D0' : '1px solid #FDE68A',
+                            background: badge.positive ? '#ECFDF5' : '#FEF3C7',
+                            color: badge.positive ? '#059669' : '#D97706',
+                            border: badge.positive ? '1px solid #A7F3D0' : '1px solid #FDE68A',
                           }}>
-                            {team.status === 'confirmed' || team.payment?.status === 'captured' ? 'CONFIRMED' : team.status || 'PENDING'}
+                            {badge.label}
                           </span>
                         </td>
 
