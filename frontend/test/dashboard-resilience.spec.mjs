@@ -247,6 +247,35 @@ test('college administration and rankings have separate admin destinations', asy
   await expect(rankings.getByRole('tab', { name: 'Internal Rankings', selected: true })).toBeVisible();
 });
 
+test('mobile workspace menu and notification buttons match without shrinking their tap targets', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 667 });
+  await mockDashboard(page, (route, url) => {
+    if (url.pathname === '/api/auth/me') return route.fulfill({ json: { success: true, user } });
+    return route.fulfill({ json: { success: true, teams: [], summary: {} } });
+  });
+  await page.goto(`${origin}/dashboard/#admin`);
+  const menu = page.getByRole('button', { name: 'Open workspace menu' });
+  const bell = page.locator('#appHeaderNotifBtn');
+
+  for (const viewport of [{ width: 375, height: 667 }, { width: 667, height: 320 }]) {
+    await page.setViewportSize(viewport);
+    await expect(menu).toBeVisible();
+    await expect(bell).toBeVisible();
+    await expect.poll(() => page.locator('.app-header-actions').evaluate((header) =>
+      ['#appHeaderNotifBtn', '#dashboardWorkspaceMenuButton'].map((selector) => {
+        const control = header.querySelector(selector);
+        const { width, height, y } = control.getBoundingClientRect();
+        return { width, height, y, radius: getComputedStyle(control).borderRadius };
+      }),
+    )).toEqual([expect.objectContaining({ width: 40, height: 40, radius: '8px' }), expect.objectContaining({ width: 40, height: 40, radius: '8px' })]);
+    const [bellBox, menuBox] = await Promise.all([bell.boundingBox(), menu.boundingBox()]);
+    expect(menuBox.y).toBeCloseTo(bellBox.y, 0);
+  }
+  await page.setViewportSize({ width: 1440, height: 800 });
+  await expect(menu).toBeHidden();
+  await expect(bell).toHaveCSS('width', '34px');
+});
+
 test('visitor and presentation tables retain their records on mobile', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await mockDashboard(page, (route, url) => {

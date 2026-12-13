@@ -2393,6 +2393,15 @@ section[id], div[id] {
     display: none !important;
   }
   .app-header-hamburger.app-workspace-menu:not([hidden]) { display: inline-flex !important; }
+  /* Match the adjacent notification and workspace controls, without changing desktop. */
+  .app-header-actions:has(.app-workspace-menu:not([hidden])) .app-notif-btn,
+  .app-header-hamburger.app-workspace-menu {
+    width: 40px;
+    height: 40px;
+    flex-shrink: 0;
+    border-radius: 8px;
+  }
+  .app-workspace-menu .hamburger-bar { width: 17px; }
   .app-header-actions:has(.app-workspace-menu:not([hidden])) > .app-signout-btn { display: none; }
   .app-signout-btn { padding: 6px 10px; font-size: 11px; }
 }
