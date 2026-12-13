@@ -79,3 +79,35 @@ test('Squads shows whole-roster registration counts by plan, not just the curren
   await expect(page.getByRole('textbox', { name: 'Search squads' })).toBeVisible();
   await expect(summary).toHaveCount(0);
 });
+
+
+test('squad details keep long roster text inside narrow phone cards', async ({ page }) => {
+  const name = 'Builder' + 'X'.repeat(42);
+  const email = 'a-long-student-address-for-the-roster@example.test';
+  const team = { id: 'long-roster', publicId: 'VAYU-220', teamName: 'Long Roster Squad',
+    status: 'confirmed', plan: 'team_pass', problemStatement: 'Fixture project description',
+    participants: [{ name, email, phone: '9876500000', isCaptain: true }] };
+  await mockDashboard(page, (route, url) => {
+    if (url.pathname === '/api/auth/me') return route.fulfill({ json: { success: true, user } });
+    if (url.pathname === '/api/admin/registrations') return route.fulfill({ json: { success: true, teams: [team] } });
+    return route.fulfill({ json: { success: true } });
+  });
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto(origin + '/dashboard/#admin/squads');
+  await page.getByRole('button', { name: 'View details for Long Roster Squad' }).click();
+  const details = page.locator('.admin-squad-table-card.is-detail-view');
+  await expect(details.getByText(name, { exact: true })).toBeVisible();
+
+  for (const width of [320, 280]) {
+    await page.setViewportSize({ width, height: 568 });
+    await expect.poll(() => details.evaluate(card => card.scrollWidth - card.clientWidth)).toBeLessThanOrEqual(1);
+    const card = await details.boundingBox();
+    for (const text of [details.getByText(name, { exact: true }), details.getByText(email, { exact: false })]) {
+      const box = await text.boundingBox();
+      expect(box.x).toBeGreaterThanOrEqual(card.x);
+      expect(box.x + box.width).toBeLessThanOrEqual(card.x + card.width);
+    }
+  }
+  await details.getByRole('button', { name: 'Assign', exact: true }).scrollIntoViewIfNeeded();
+  await expect(details.getByRole('button', { name: 'Assign', exact: true })).toBeInViewport();
+});

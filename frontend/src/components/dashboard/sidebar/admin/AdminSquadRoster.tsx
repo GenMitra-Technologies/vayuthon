@@ -520,7 +520,7 @@ export default function AdminSquadRoster({
                               {' '}
                               {!readOnly && <a href={`/desk/consent?squad=${encodeURIComponent(team.id)}`}>Open squad in Desk Consent</a>}
                             </div>
-                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '8px' }}>
+                            <div className="admin-squad-roster-grid">
                               {participants.map((p, pIdx) => (
                                 <div
                                   key={pIdx}
@@ -532,7 +532,7 @@ export default function AdminSquadRoster({
                                     fontSize: '11px',
                                   }}
                                 >
-                                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                  <div className="admin-squad-member-heading">
                                     <span style={{ fontWeight: 700, color: '#0B0F19' }}>{p.name}</span>
                                     {p.isCaptain && (
                                       <span style={{ fontSize: '9px', fontWeight: 800, color: '#FF5500', background: '#FFF1EB', padding: '1px 5px', borderRadius: '3px' }}>
@@ -551,7 +551,7 @@ export default function AdminSquadRoster({
                                 </div>
                               ))}
                             </div>
-                            <div style={{ marginTop: '14px', paddingTop: '12px', borderTop: '1px solid #E2E8F0', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '12px' }}>
+                            <div className="admin-squad-assignments-grid">
                               <div>
                                 <div style={{ fontSize: '10px', fontWeight: 800, color: '#B45309', fontFamily: "'JetBrains Mono', monospace", marginBottom: '6px' }}>ASSIGNED MENTORS ({mentorAssignments.length})</div>
                                 {mentorAssignments.length === 0 ? <div style={{ fontSize: '11px', color: '#64748B' }}>No mentor assigned.</div> : mentorAssignments.map((assignment) => (

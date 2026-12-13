@@ -50,6 +50,7 @@ export default function AdminProjectReports({ apiBase, token }: { apiBase: strin
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const reviewOpener = useRef<HTMLButtonElement>(null);
   const reviewBody = useRef<HTMLDivElement>(null);
+  const reviewPanel = useRef<HTMLElement>(null);
   const [batch, setBatch] = useState<Set<string>>(new Set());
 
   const request = useCallback(async <T,>(body?: Record<string, unknown>): Promise<T> => {
@@ -107,6 +108,7 @@ export default function AdminProjectReports({ apiBase, token }: { apiBase: strin
   function showReviewTab(tab: typeof reviewTab) {
     setReviewTab(tab);
     if (reviewBody.current) reviewBody.current.scrollTop = 0;
+    if (reviewPanel.current) reviewPanel.current.scrollTop = 0;
   }
 
   function closeReview(discard = false) {
@@ -299,7 +301,7 @@ export default function AdminProjectReports({ apiBase, token }: { apiBase: strin
       </section>
     )}
     {selected && detail && <ModalPortal isOpen onClose={() => closeReview()} maxWidth="900px" labelledBy="project-report-review-title">
-      <section className="admin-project-reports-editor" aria-busy={busy}>
+      <section className="admin-project-reports-editor" ref={reviewPanel} aria-busy={busy}>
         <header className="admin-project-reports-header">
           <div>
             <h3 id="project-report-review-title" data-dialog-initial-focus tabIndex={-1}>{selected.name} report</h3>

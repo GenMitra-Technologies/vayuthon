@@ -1200,7 +1200,28 @@
 }
 .admin-squad-id-card .btn-builder-white { flex: 0 0 auto; padding: 6px 10px; font-size: 11px; }
 .admin-squad-table-card.is-detail-view .admin-squad-table-wrap { overflow-x: visible !important; }
-.admin-squad-table-card.is-detail-view table { width: 100%; min-width: 0; }
+.admin-squad-table-card.is-detail-view table { width: 100%; min-width: 0; table-layout: fixed; }
+.admin-squad-roster-grid,
+.admin-squad-assignments-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  overflow-wrap: anywhere;
+}
+.admin-squad-roster-grid { gap: 8px; }
+.admin-squad-assignments-grid {
+  gap: 12px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid #E2E8F0;
+}
+.admin-squad-member-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 6px;
+}
+.admin-squad-member-heading > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.admin-squad-member-heading > span:nth-child(2) { flex: 0 0 auto; }
 .admin-squad-table-card.is-detail-view thead,
 .admin-squad-table-card.is-detail-view .admin-squad-summary-row { display: none; }
 .admin-squad-table-card.is-detail-view .admin-squad-expanded-problem {
