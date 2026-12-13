@@ -140,6 +140,32 @@ test('accommodation SQL enforces payment, roster size, privacy, and one request 
       SELECT event_type, recipient, team_id IS NULL
       FROM claim_workflow_emails('2026');`), 'waitlist_signup|waitlist@example.test|t');
     assert.equal(sql("SET ROLE service_role; SELECT count(*) FROM claim_workflow_emails('2026');"), '0');
+
+    // Guest proposals are private and do not change an approved booking until accepted.
+    const extraId = crypto.randomUUID();
+    const proposed = {
+      memberIds: [memberId, extraId], contactId: memberId, origin: 'Hyderabad', arrivalWindow: 'after_18',
+      needs: null, proposedAt: '2026-12-12T12:00:00Z', consent: { ...consent, boys: 1, girls: 1 },
+    };
+    sql(`UPDATE teams SET captain_user_id = '${submitter}' WHERE id = '${id}';
+      INSERT INTO participants(id, team_id, edition_slug, name, email, phone, college, degree, graduation_year, is_captain)
+      VALUES ('${extraId}', '${id}', '2026', 'Extra Guest', 'guest@example.test', '9876543211', 'College', 'BTech', 2027, false);
+      UPDATE accommodation_requests SET status = 'approved', silent_review_revision = request_revision + 1 WHERE team_id = '${id}';
+      SET ROLE service_role;
+      UPDATE accommodation_requests SET pending_guest_change = '${JSON.stringify(proposed)}' WHERE team_id = '${id}';`);
+    const revision = Number(sql(`SELECT request_revision FROM accommodation_requests WHERE team_id = '${id}';`));
+    const approval = (rev) => `SET ROLE service_role; SELECT apply_accommodation_guest_change('2026','${id}', ${rev}, 'test-reviewer');`;
+    assert.equal(sql(`SELECT places, status FROM accommodation_requests WHERE team_id = '${id}';`), '1|approved');
+    rejects(approval(revision).replace('service_role','authenticated'), /permission denied/);
+    assert.equal(sql(approval(revision - 1)), 'f');
+    const before = sql('SELECT count(*) FROM workflow_email_queue;');
+    assert.equal(sql(approval(revision)), 't');
+    assert.equal(sql(approval(revision)), 'f');
+    assert.equal(sql(`SELECT places, status, details->>'girls', pending_guest_change IS NULL,
+      guest_change_outcome->>'status', consent->>'participantId' FROM accommodation_requests WHERE team_id = '${id}';`),
+      `2|approved|1|t|accepted|${submitter}`);
+    sql(`SET ROLE service_role; UPDATE accommodation_requests SET status='rejected', decision_reason='No space' WHERE team_id='${id}';`);
+    assert.equal(sql('SELECT count(*) FROM workflow_email_queue;'), before);
   } finally {
     pg('dropdb', [db]);
   }

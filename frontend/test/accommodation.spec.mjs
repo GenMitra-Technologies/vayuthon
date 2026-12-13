@@ -169,7 +169,7 @@ test('squad accommodation form and admin review show the same request status', a
   await expect(squad.getByRole('list', { name: 'Members needing accommodation' })).toContainText('Travelling teammate');
   expect((await places.boundingBox()).y).toBeGreaterThan((await stay.boundingBox()).y);
   await page.setViewportSize({ width: 1440, height: 900 });
-  expect((await places.boundingBox()).x).toBeGreaterThan((await stay.boundingBox()).x);
+  await expect.poll(async () => (await places.boundingBox()).x - (await stay.boundingBox()).x).toBeGreaterThan(0);
 
   expect(submissions).toBe(1);
 
@@ -277,4 +277,52 @@ test('squad accommodation form and admin review show the same request status', a
   await expect(squad).toContainText('Approved');
   await expect(squad.getByRole('region', { name: 'Remark from organizers' })).toContainText('Please use the west entrance after 6 PM.');
   await expect(squad.getByText('9 AM to noon IST', { exact: true })).toBeVisible();
+});
+
+
+test('staff review a guest change without changing the current booking until confirmation', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 667 });
+  const user = { id: 'stay-ops', email: 'ops@example.test', fullName: 'Stay Ops', role: 'super_admin', isSystemToken: true, profileComplete: true };
+  const guest = { id: 'original-guest', name: 'Original guest' };
+  let updates = 0;
+  let request = {
+    team_id: 'change-team', origin: 'Hyderabad', places: 1, status: 'approved', request_revision: 2,
+    teams: { team_name: 'Guest Change Squad' },
+    details: { members: [guest], contactName: guest.name, college: 'Fixture College', boys: 1, girls: 0, arrivalWindow: 'after_18', needs: null },
+    pending_guest_change: { memberNames: [guest.name, 'New guest'], consent: { boys: 1, girls: 1 } },
+  };
+  await page.addInitScript((user) => {
+    localStorage.setItem('vayuthon_token', 'stay-test-token');
+    localStorage.setItem('vayuthon_user', JSON.stringify(user));
+  }, user);
+  await page.route('**/*', route => {
+    const url = new URL(route.request().url());
+    const reply = data => route.fulfill({ json: { success: true, ...data } });
+    if (url.pathname === '/api/auth/me') return reply({ user });
+    if (url.pathname === '/api/admin/accommodation') return reply({ requests: [request] });
+    if (url.pathname === '/api/admin/accommodation/change-team/manage') {
+      updates++;
+      expect(route.request().postDataJSON()).toEqual({ action: 'accept_guests', roomAvailabilityConfirmed: true, revision: 2 });
+      request = { ...request, places: 2, request_revision: 3, pending_guest_change: null,
+        details: { ...request.details, girls: 1, members: [guest, { id: 'new-guest', name: 'New guest' }] } };
+      return reply({ request });
+    }
+    if (url.pathname.startsWith('/api/')) return reply({});
+    return url.origin === origin ? route.continue() : route.abort();
+  });
+  await page.goto(origin + '/dashboard/#admin/accommodation');
+  await page.getByRole('button', { name: 'Review Guest Change Squad' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Guest Change Squad' });
+  await expect(dialog.getByText('1 place', { exact: true })).toBeVisible();
+  await dialog.getByRole('button', { name: 'Approve guest change' }).click();
+  const confirm = dialog.getByRole('button', { name: 'Approve guest change' });
+  await expect(confirm).toBeDisabled();
+  expect(updates).toBe(0);
+  await dialog.getByRole('checkbox', { name: /I checked that rooms are available/ }).check();
+  await confirm.click();
+  await expect(dialog.getByText('2 places', { exact: true })).toBeVisible();
+  await expect(dialog.getByText('Accommodation request updated.')).toBeVisible();
+  expect(updates).toBe(1);
+  await dialog.getByRole('button', { name: 'Edit details' }).click();
+  await expect(dialog.getByLabel('College', { exact: true })).toHaveValue('Fixture College');
 });

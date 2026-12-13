@@ -1,6 +1,7 @@
 import type { DatabaseConnection } from './connection.ts';
 
-type Status = 'pending' | 'approved' | 'on_hold';
+export type AccommodationStatus = 'pending' | 'approved' | 'on_hold' | 'rejected' | 'cancelled';
+type Status = AccommodationStatus;
 interface AccommodationRequest {
   team_id: string;
   edition_slug: string;
@@ -8,7 +9,11 @@ interface AccommodationRequest {
   places: number;
   status: Status;
   created_at: string;
-  captain_remark?: string;
+  request_revision?: number;
+  decision_reason?: string | null;
+  pending_guest_change?: GuestChange | null;
+  guest_change_outcome?: { status: 'accepted' | 'declined'; reason?: string; consent?: Consent } | null;
+  captain_remark?: string | null;
   captain_remark_revision?: number;
   details?: {
     members: { id: string; name: string }[];
@@ -20,6 +25,12 @@ interface AccommodationRequest {
     girls?: number;
   };
 }
+type CaptainRequest = Pick<AccommodationRequest, 'team_id' | 'origin' | 'places' | 'status' | 'created_at'
+  | 'details' | 'captain_remark' | 'request_revision' | 'decision_reason'> & {
+    guest_change_pending?: boolean;
+    guest_change_outcome?: { status: 'accepted' | 'declined'; reason?: string } | null;
+  };
+
 interface Consent {
   version: string;
   outstation: true;
@@ -41,6 +52,13 @@ export interface AccommodationSelection {
   consent: Consent;
 }
 
+export interface GuestChange extends AccommodationSelection {
+  origin: string;
+  proposedAt: string;
+  memberNames: string[];
+  legacyCaptainEmail?: string;
+}
+
 interface Squad {
   id: string;
   status: string;
@@ -53,7 +71,8 @@ type ApplicantCaptain = { id: string; legacyCaptainEmail?: string };
 
 const mockRequests = new Map<string, AccommodationRequest>();
 const publicFields = 'team_id, origin, places, status, created_at, reviewed_at, details';
-const adminFields = `${publicFields}, contact_phone, consent, captain_remark, captain_remark_revision, teams(team_name, public_id, status, amount_paid)`;
+const adminRevisionFields = 'request_revision, decision_reason, pending_guest_change, guest_change_outcome';
+const adminFields = `${publicFields}, ${adminRevisionFields}, contact_phone, consent, captain_remark, captain_remark_revision, teams(team_name, public_id, status, amount_paid)`;
 const mockReviewDetails = new Map<string, {
   contact_phone?: string;
   consent: Consent & { teamName?: string; acceptedAt: string };
@@ -71,13 +90,13 @@ export class AccommodationService {
     this.connection = connection;
   }
 
-  async get(edition: string, teamId: string, applicantCaptain?: ApplicantCaptain) {
+  async get(edition: string, teamId: string, applicantCaptain?: ApplicantCaptain): Promise<CaptainRequest | null> {
     this.connection.assertCanExecute();
     const { client, isLive } = this.connection;
     if (isLive && client) {
       if (applicantCaptain) {
         const query = client.from('accommodation_requests')
-          .select(`${publicFields}, captain_remark, teams!inner(id)`)
+          .select(`${publicFields}, ${adminRevisionFields}, captain_remark, teams!inner(id)`)
           .eq('edition_slug', edition).eq('team_id', teamId)
           .eq('consent->>participantId', applicantCaptain.id)
           .eq('teams.edition_slug', edition).neq('teams.status', 'cancelled');
@@ -86,8 +105,9 @@ export class AccommodationService {
           : query.eq('teams.captain_user_id', applicantCaptain.id)).maybeSingle();
         if (error) throw error;
         if (data) {
-          const { teams: _, ...request } = data;
-          return request;
+          const { teams: _, pending_guest_change, guest_change_outcome, ...request } = data as unknown as AccommodationRequest & { teams: unknown };
+          return { ...request, guest_change_pending: Boolean(pending_guest_change),
+            guest_change_outcome: guest_change_outcome && { status: guest_change_outcome.status, reason: guest_change_outcome.reason } };
         }
       }
       const { data, error } = await client.from('accommodation_requests').select(publicFields)
@@ -98,10 +118,12 @@ export class AccommodationService {
     const key = `${edition}:${teamId}`;
     const request = mockRequests.get(key);
     if (!request) return null;
+    const { request_revision, decision_reason, pending_guest_change, guest_change_outcome, ...summary } = request;
     const remark = mockCaptainRemarks.get(key);
-    return remark && applicantCaptain && mockReviewDetails.get(key)?.consent.participantId === applicantCaptain.id
-      ? { ...request, captain_remark: remark.captain_remark }
-      : request;
+    return applicantCaptain && mockReviewDetails.get(key)?.consent.participantId === applicantCaptain.id
+      ? { ...summary, request_revision: request_revision ?? 0, decision_reason, guest_change_pending: Boolean(pending_guest_change),
+          guest_change_outcome: guest_change_outcome && { status: guest_change_outcome.status, reason: guest_change_outcome.reason }, captain_remark: remark?.captain_remark }
+      : summary;
   }
 
   async submit(edition: string, squad: Squad, origin: string, selection: AccommodationSelection) {
@@ -152,6 +174,58 @@ export class AccommodationService {
     }
     return [...mockRequests.values()].filter((request) => request.edition_slug === edition)
       .map((request) => this.mockAdminRequest(edition, request));
+  }
+
+  async getForReview(edition: string, teamId: string): Promise<AccommodationRequest | null> {
+    this.connection.assertCanExecute();
+    const { client, isLive } = this.connection;
+    if (isLive && client) {
+      const { data, error } = await client.from('accommodation_requests').select(adminFields)
+        .eq('edition_slug', edition).eq('team_id', teamId).maybeSingle();
+      if (error) throw error;
+      return data as AccommodationRequest | null;
+    }
+    const request = mockRequests.get(`${edition}:${teamId}`);
+    return request ? this.mockAdminRequest(edition, request) : null;
+  }
+
+  async updateRequest(edition: string, teamId: string, revision: number, update: Record<string, unknown>) {
+    this.connection.assertCanExecute();
+    const { client, isLive } = this.connection;
+    if (isLive && client) {
+      const { data, error } = await client.from('accommodation_requests').update(update)
+        .eq('edition_slug', edition).eq('team_id', teamId).eq('request_revision', revision)
+        .select(adminFields).maybeSingle();
+      if (error) throw error;
+      return data;
+    }
+    const request = mockRequests.get(`${edition}:${teamId}`);
+    if (!request || (request.request_revision ?? 0) !== revision) return null;
+    Object.assign(request, update, { request_revision: revision + 1 });
+    return this.mockAdminRequest(edition, request);
+  }
+
+  async acceptGuestChange(edition: string, teamId: string, revision: number, reviewer: string) {
+    this.connection.assertCanExecute();
+    const { client, isLive } = this.connection;
+    if (isLive && client) {
+      const { data, error } = await client.rpc('apply_accommodation_guest_change', {
+        p_edition: edition, p_team: teamId, p_revision: revision, p_reviewer: reviewer,
+      });
+      if (error) throw error;
+      return data ? this.getForReview(edition, teamId) : null;
+    }
+    const request = await this.getForReview(edition, teamId);
+    const change = request?.pending_guest_change;
+    if (!request || !change || ['rejected', 'cancelled'].includes(request.status)) return null;
+    const contactName = change.memberNames[change.memberIds.indexOf(change.contactId)] ?? request.details?.contactName;
+    return this.updateRequest(edition, teamId, revision, {
+      places: change.memberIds.length, origin: change.origin, details: {
+        members: change.memberIds.map((id, i) => ({ id, name: change.memberNames[i] })),
+        contactName, arrivalWindow: change.arrivalWindow, needs: change.needs,
+        college: change.consent.college, boys: change.consent.boys, girls: change.consent.girls,
+      }, pending_guest_change: null, guest_change_outcome: { status: 'accepted', consent: change.consent },
+    });
   }
 
   async countPending(edition: string) {
@@ -205,6 +279,6 @@ export class AccommodationService {
 
   private mockAdminRequest(edition: string, request: AccommodationRequest) {
     const key = `${edition}:${request.team_id}`;
-    return { ...request, ...mockReviewDetails.get(key), captain_remark: null, captain_remark_revision: 0, ...mockCaptainRemarks.get(key) };
+    return { request_revision: 0, ...request, ...mockReviewDetails.get(key), captain_remark: null, captain_remark_revision: 0, ...mockCaptainRemarks.get(key) };
   }
 }
