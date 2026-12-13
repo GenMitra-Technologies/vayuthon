@@ -63,6 +63,10 @@ export class RegistrationRemindersService {
   }
 
   async getPendingSquadAccounts(editionSlug: string) {
+    return (await this.getRegistrationFollowUpAccounts(editionSlug)).pendingSquadAccounts;
+  }
+
+  async getRegistrationFollowUpAccounts(editionSlug: string) {
     this.connection.assertCanExecute();
     const config = await this.db.getEventConfig(editionSlug);
     const registrationOpenedAt = config.registration_open_at ? new Date(config.registration_open_at).getTime() : NaN;
@@ -126,7 +130,25 @@ export class RegistrationRemindersService {
       if (phone) linkedPhones.add(phone);
     }
 
-    return profiles
+    const waitingTeamIds = new Set(teams.filter(team => team.status === 'waitlisted').map(team => team.id));
+    const registeredEmails = new Set<string>();
+    const registeredUserIds = new Set<string>();
+    const addRegistered = (id: unknown, email: unknown) => {
+      if (id) registeredUserIds.add(String(id));
+      const normalized = String(email || '').trim().toLowerCase();
+      if (normalized) registeredEmails.add(normalized);
+    };
+    for (const team of teams) {
+      if (!waitingTeamIds.has(team.id)) addRegistered(team.captain_user_id, team.captain_email);
+    }
+    for (const member of participants) {
+      if (activeTeamIds.has(member.team_id) && !waitingTeamIds.has(member.team_id)) addRegistered(member.user_id, member.email);
+    }
+    for (const profile of profiles) {
+      if (registeredUserIds.has(String(profile.id))) addRegistered(null, profile.email);
+    }
+
+    const pendingSquadAccounts = profiles
       .filter((profile) => {
         const email = String(profile.email || '').trim().toLowerCase();
         const phone = normalizeMobile(profile.phone);
@@ -142,6 +164,7 @@ export class RegistrationRemindersService {
         role: profile.role,
         created_at: profile.created_at,
       }));
+    return { pendingSquadAccounts, registeredEmails };
   }
 
   async updateTeamReminder(teamId: string, updates: {
