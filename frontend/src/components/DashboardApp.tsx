@@ -8,6 +8,7 @@ import AmbassadorDashboard from './ambassadors/AmbassadorDashboard';
 import { monitorDashboardSession } from '../utils/dashboard-session';
 import { clearBrowserSession, signOutAndOpenLogin, openDashboardSignIn, renewBrowserSession, upgradeLegacyBrowserSession } from '../utils/browser-session';
 import { resolveApiBase } from '../utils/api-base';
+import { APP_TIMEZONE } from '../utils/timezone';
 import { getDefaultTabForRole, isAdminRole, isTabAllowedForRole, parseDashboardHash } from './dashboard/dashboard-routing';
 import { readSubmissionArtifacts, validateSubmissionArtifacts, type SubmissionArtifacts } from '../../../shared/submission-paths';
 import { ReviewerWorkspace } from './dashboard/sidebar/ReviewerWorkspace';
@@ -194,6 +195,7 @@ export default function DashboardApp() {
   const readLiveAdmin = presentationState === 'live' || dashboardPresentation?.mode === 'combined';
   const [statusMsg, setStatusMsg] = useState<StatusNotification | null>(null);
   const [eventStatus, setEventStatus] = useState<string>('REGISTRATION_OPEN');
+  const [teamEventStartDay, setTeamEventStartDay] = useState<string | null>(null);
   const [submissionDeadline, setSubmissionDeadline] = useState<string | null>(null);
   const [submissionStartAt, setSubmissionStartAt] = useState<string | null>(null);
   const [documentationSubmissionDeadline, setDocumentationSubmissionDeadline] = useState<string | null>(null);
@@ -299,6 +301,11 @@ export default function DashboardApp() {
         const data = await res.json();
         const st = data.config?.status || data.config?.currentPhase;
         if (st) setEventStatus(st);
+        const start = typeof data.config?.startAt === 'string' ? Date.parse(data.config.startAt) : NaN;
+        const startDay = Number.isFinite(start)
+          ? new Intl.DateTimeFormat('en-CA', { timeZone: APP_TIMEZONE, year: 'numeric', month: '2-digit', day: '2-digit' }).format(start)
+          : typeof data.config?.eventDate === 'string' ? data.config.eventDate : null;
+        setTeamEventStartDay(startDay);
         setSubmissionDeadline(data.config?.submissionDeadline || null);
         setSubmissionStartAt(data.config?.submissionStartAt || null);
         setDocumentationSubmissionDeadline(data.config?.documentationSubmissionDeadline || null);
@@ -1406,6 +1413,7 @@ export default function DashboardApp() {
                 <TeamWorkspace
                   key={teamDetails?.snapshot?.id ?? 'no-team'}
                   team={teamDetails?.snapshot ?? null}
+                  eventStartDay={teamEventStartDay}
                   readOnly={teamDetails?.status !== 'ready'}
                   apiBase={apiBase}
                   token={token}

@@ -17,6 +17,7 @@ import {
 
 interface TeamWorkspaceProps {
   team: TeamData | null;
+  eventStartDay?: string | null;
   loading?: boolean;
   readOnly?: boolean;
   apiBase?: string;
@@ -28,10 +29,26 @@ interface TeamWorkspaceProps {
   onRefreshDetails?: () => void;
 }
 
-export default function TeamWorkspace({ team, loading = false, readOnly = false, apiBase = '', token, user, troubleshootingMode = false, onSaveTeamName, onTeamUpdated, onRefreshDetails }: TeamWorkspaceProps) {
+export default function TeamWorkspace({ team, eventStartDay, loading = false, readOnly = false, apiBase = '', token, user, troubleshootingMode = false, onSaveTeamName, onTeamUpdated, onRefreshDetails }: TeamWorkspaceProps) {
   const [teamNameDraft, setTeamNameDraft] = useState<string | null>(null);
   const [renaming, setRenaming] = useState(false);
   const [renameError, setRenameError] = useState('');
+  const [now, setNow] = useState(Date.now);
+  const arrivalStartsAt = eventStartDay && /^\d{4}-\d{2}-\d{2}$/.test(eventStartDay)
+    ? Date.parse(`${eventStartDay}T00:00:00+05:30`)
+    : NaN;
+  useEffect(() => {
+    if (!Number.isFinite(arrivalStartsAt)) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const update = () => {
+      const current = Date.now();
+      setNow(current);
+      if (current < arrivalStartsAt) timer = setTimeout(update, Math.min(arrivalStartsAt - current, 86_400_000));
+    };
+    update();
+    return () => clearTimeout(timer);
+  }, [arrivalStartsAt]);
+  const arrivalDay = now >= arrivalStartsAt;
 
   async function renameTeam(event: React.SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -443,6 +460,7 @@ export default function TeamWorkspace({ team, loading = false, readOnly = false,
           const isSelf = isMemberSelf(member);
           const canEditThisMember = isCaptain || isSelf;
           const consentPending = member.confirmationStatus !== 'confirmed';
+          const positiveStatus = Boolean(member.checkedInAt) || !arrivalDay;
 
           return (
             <div
@@ -511,12 +529,12 @@ export default function TeamWorkspace({ team, loading = false, readOnly = false,
                   fontWeight: 700,
                   padding: '3px 8px',
                   borderRadius: '5px',
-                  background: consentPending ? '#FFF7ED' : member.checkedInAt ? '#DCFCE7' : '#F1F5F9',
-                  color: consentPending ? '#C2410C' : member.checkedInAt ? '#15803D' : '#64748B',
-                  border: `1px solid ${consentPending ? '#FED7AA' : member.checkedInAt ? '#86EFAC' : '#CBD5E1'}`,
+                  background: consentPending ? '#FFF7ED' : positiveStatus ? '#DCFCE7' : '#F1F5F9',
+                  color: consentPending ? '#C2410C' : positiveStatus ? '#15803D' : '#64748B',
+                  border: `1px solid ${consentPending ? '#FED7AA' : positiveStatus ? '#86EFAC' : '#CBD5E1'}`,
                   textTransform: 'none',
                 }}>
-                  {consentPending ? 'Consent pending' : member.checkedInAt ? '✓ Checked In' : 'Pending Arrival'}
+                  {consentPending ? 'Consent pending' : member.checkedInAt ? '✓ Checked In' : arrivalDay ? 'Pending Arrival' : 'Confirmed'}
                 </span>
               </div>
 
