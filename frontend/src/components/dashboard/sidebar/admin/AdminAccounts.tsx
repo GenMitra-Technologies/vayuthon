@@ -132,18 +132,26 @@ function AccountDirectory({
     || (user.email ? teamsByUserEmail.get(user.email.toLowerCase().trim()) : undefined)
     || (normalizeAccountPhone(user.phone) ? teamsByUserPhone.get(normalizeAccountPhone(user.phone)) || undefined : undefined);
 
-  // Filter users by identity, contact, organization, or their registered squad.
+  const q = searchUser.toLowerCase().trim();
+  const searching = q.length > 0;
+  const queryDigits = /^[+()\d.\s-]+$/.test(q) ? q.replace(/\D/g, '') : '';
+  const normalizedQueryPhone = queryDigits ? normalizeAccountPhone(queryDigits) : '';
+  // Search the complete directory before paginating the matching rows.
   const filteredUsers = adminUsers.filter((u) => {
-    const q = searchUser.toLowerCase().trim();
     const team = teamForUser(u);
     const matchesSearch =
       !q ||
       (u.fullName || '').toLowerCase().includes(q) ||
       (u.email || '').toLowerCase().includes(q) ||
       String(u.phone || '').toLowerCase().includes(q) ||
+      Boolean(queryDigits && (
+        String(u.phone || '').replace(/\D/g, '').includes(queryDigits)
+        || (normalizedQueryPhone && normalizeAccountPhone(u.phone) === normalizedQueryPhone)
+      )) ||
       (u.role || '').toLowerCase().includes(q) ||
       (u.organization || '').toLowerCase().includes(q) ||
-      (team?.teamName || '').toLowerCase().includes(q);
+      (team?.teamName || '').toLowerCase().includes(q) ||
+      (team?.publicId || '').toLowerCase().includes(q);
 
     const matchesRole = roleFilter === 'all' || (u.role || '').toLowerCase() === roleFilter;
 
@@ -184,6 +192,7 @@ function AccountDirectory({
   const visibleUserIds = new Set(pages.items.map(user => user.id));
   const pageGroups = groupedUsers.map(group => ({
     ...group, groupTotal: group.users.length, users: group.users.filter(user => visibleUserIds.has(user.id)),
+    collapsed: !searching && collapsedUserTeams.has(group.key),
   })).filter(group => group.users.length);
 
   const handleAddStaff = async (event: React.SubmitEvent) => {
@@ -248,6 +257,7 @@ function AccountDirectory({
           <div style={{ display: 'flex', flex: '1 1 300px' }}>
             <input
               type="text"
+              aria-label="Search all accounts"
               placeholder="Search by name, email, phone, team, role, or college..."
               value={searchUser}
               onChange={(e) => setSearchUser(e.target.value)}
@@ -282,6 +292,11 @@ function AccountDirectory({
           ))}
         </div>
 
+        {searching && (
+          <p role="status" className="dashboard-panel-copy">
+            {filteredUsers.length} {filteredUsers.length === 1 ? 'match' : 'matches'} across all account pages{roleFilter === 'all' ? '' : ' for the selected role'}.
+          </p>
+        )}
         <ListPagination label="Accounts" pagination={{ ...pages, goTo: next => {
           setOpenUserRoleMenu(null);
           pages.goTo(next);
@@ -313,13 +328,14 @@ function AccountDirectory({
                     </td>
                   </tr>
                 ) : (
-                  pageGroups.flatMap(({ key, title, users, groupTotal }) => [
+                  pageGroups.flatMap(({ key, title, users, groupTotal, collapsed }) => [
                     ...(title ? [
                       <tr key={`group-heading:${key}`} style={{ background: '#F8FAFC', borderBottom: '1px solid #E2E8F0' }}>
                         <td colSpan={5} style={{ padding: 0 }}>
                           <button
                             type="button"
-                            aria-expanded={!collapsedUserTeams.has(key)}
+                            aria-expanded={!collapsed}
+                            disabled={searching}
                             onClick={() => setCollapsedUserTeams((current) => {
                               const next = new Set(current);
                               if (next.has(key)) next.delete(key);
@@ -328,13 +344,13 @@ function AccountDirectory({
                             })}
                             style={{ width: '100%', padding: '9px 14px', border: 0, background: 'transparent', color: '#0B0F19', fontSize: '11px', fontWeight: 800, textAlign: 'left', cursor: 'pointer' }}
                           >
-                            <span aria-hidden="true" style={{ display: 'inline-block', width: 16, color: '#64748B' }}>{collapsedUserTeams.has(key) ? '▸' : '▾'}</span>
+                            <span aria-hidden="true" style={{ display: 'inline-block', width: 16, color: '#64748B' }}>{collapsed ? '▸' : '▾'}</span>
                             {title} <span style={{ color: '#64748B', fontWeight: 600 }}>· {groupTotal} account{groupTotal === 1 ? '' : 's'}</span>
                           </button>
                         </td>
                       </tr>,
                     ] : []),
-                    ...((title && collapsedUserTeams.has(key)) ? [] : users.map((u) => {
+                    ...((title && collapsed) ? [] : users.map((u) => {
                     const col = roleColors[u.role] || { bg: '#F1F5F9', text: '#334155', border: '#CBD5E1' };
                     const whatsappNumber = normalizeWhatsAppNumber(u.phone);
                     const canWhatsApp = Boolean(whatsappNumber);
