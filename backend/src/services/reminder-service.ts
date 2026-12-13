@@ -1,3 +1,4 @@
+import { registrationCutoffReached } from '../utils/registration-cutoff.ts';
 import { squadFollowUpStage } from './registration-follow-up-stage.ts';
 import { defaultEmailProvider, zohoSendMailToken } from './email-providers.ts';
 import { accommodationCheckInDate, accommodationPolicy, accommodationReceipt } from '../../../shared/accommodation.ts';
@@ -469,7 +470,10 @@ export class ReminderService {
     const slug = editionSlug || this.env.EDITION_SLUG || '2026';
     const config = await this.db.getEventConfig(slug);
 
-    if (config.abandoned_reminders_enabled === false) {
+    const startedAt = performance.now();
+    const cutoffReached = () => registrationCutoffReached(config.registration_close_at,
+      referenceNow.getTime() + performance.now() - startedAt);
+    if (config.abandoned_reminders_enabled === false || cutoffReached()) {
       return { processed: 0, sent: 0, skipped: 0 };
     }
 
@@ -503,6 +507,7 @@ export class ReminderService {
     const sentEmailsThisRun = new Set<string>();
 
     for (const team of unpaid) {
+      if (cutoffReached()) break;
       // Enforce per-run cap (20 emails) and daily quota
       if (sent >= maxAllowedThisRun) {
         skipped++;
@@ -606,6 +611,7 @@ export class ReminderService {
         capacityLimit: liveCapacity.limit,
       });
 
+      if (cutoffReached()) break;
       const sendResult = await this.sendEmail({
         to: team.captain_email,
         subject: content.subject,

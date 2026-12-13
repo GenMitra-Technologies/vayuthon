@@ -1,3 +1,4 @@
+import ListPagination, { useListPagination } from '../../../ListPagination';
 import DashboardLoader from '../../DashboardLoader';
 import AdminProjectReports from './AdminProjectReports';
 import { parseIstDateTimeLocal, toIstDateTimeLocal } from './ist-date-time';
@@ -147,6 +148,8 @@ export default function AdminSubmissionReviewPanel({ apiBase, token, selectedTab
       return fields.some(value => String(value || '').toLowerCase().includes(query));
     });
   }, [squads, filter, search]);
+
+  const pages = useListPagination(visibleSquads, JSON.stringify([filter, search]));
 
   const writeWindow = async (phase: 1 | 2, clear = false) => {
     if (writesDisabled || write.current || read.current) return;
@@ -313,7 +316,8 @@ export default function AdminSubmissionReviewPanel({ apiBase, token, selectedTab
         </>}
         {loading ? <DashboardLoader>Loading squad submissions…</DashboardLoader> : readError || !hasSnapshot ? null : visibleSquads.length === 0 ? <p className="dashboard-empty">No squads match this view.</p> : (
           <div style={{ display: 'grid', gap: 7 }}>
-            {visibleSquads.map(squad => {
+            <ListPagination label="Project submissions" pagination={pages} />
+            {pages.items.map(squad => {
               const submission = squad.submission;
               const links = [['Repository', submission?.github_url], ['Source archive', submission?.source_archive_url], ['Project evidence', submission?.evidence_url], ['Live demo', submission?.live_demo_url], ['Demo video', submission?.demo_video_url], ['Pitch deck', submission?.pitch_deck_url]] as const;
               const documentationHref = safeUrl(squad.documentationSubmission?.documentation_url);

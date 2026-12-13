@@ -37,6 +37,8 @@ for (const pilot of projectReportPilots) {
 
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(`${origin}/dashboard/#squad`);
+    const menu = page.getByRole('button', { name: 'Open workspace menu' });
+    await menu.click();
     const report = page.locator('#project-report');
     const navigation = page.getByRole('navigation', { name: 'Workspace navigation' });
     await expect(navigation.getByRole('button', { name: 'Overview', exact: true })).toHaveAttribute('aria-current', 'page');
@@ -95,6 +97,7 @@ for (const pilot of projectReportPilots) {
     expect(pdf.toString('latin1').match(/\/Type \/Page\b/g)).toHaveLength(1);
     await testInfo.attach(pilot.title, { body: pdf, contentType: 'application/pdf' });
     await page.emulateMedia({ media: 'screen' });
+    await menu.click();
     await navigation.getByRole('button', { name: 'Overview', exact: true }).click();
     await expect(page).toHaveURL(/#squad$/);
     await expect(report).toHaveCount(0);
@@ -104,7 +107,7 @@ for (const pilot of projectReportPilots) {
 for (const legacy of [false, true]) {
   test(`organizer reviews and publishes a ${legacy ? 'legacy' : 'judge-authored'} report batch`, async ({ page }) => {
     const user = { id: 'admin', email: 'admin@example.test', fullName: 'Organizer', role: 'admin', profileComplete: true };
-    const squad = { id: 'team', name: 'Test Squad', title: 'Field monitor', status: 'missing', revision: null, notifiedAt: null, notificationStatus: 'missing' };
+    const squad = { id: 'team', name: legacy ? 'Long Fixture Squad Name for the Compact Phone Display' : 'Test Squad', title: 'Field monitor', status: 'missing', revision: null, notifiedAt: null, notificationStatus: 'missing' };
     let submitted = false;
     let canPublish = false;
     const notes = { strengths: 'Clear prototype', improvements: 'Calibrate the sensor', nextSteps: 'Compare readings against a reference sensor' };
@@ -151,7 +154,7 @@ for (const legacy of [false, true]) {
       return route.fulfill({ json: { success: true } });
     });
 
-    await page.setViewportSize({ width: 390, height: 844 });
+    await page.setViewportSize({ width: legacy ? 320 : 390, height: legacy ? 300 : 844 });
     await page.goto(`${origin}/dashboard/#admin/submissions?tab=reports`);
     await expect(page.getByRole('heading', { name: 'Project reports' })).toBeVisible();
     const search = page.getByRole('searchbox', { name: 'Search reports' });
@@ -160,8 +163,8 @@ for (const legacy of [false, true]) {
     await search.fill('field monitor');
     await page.getByRole('button', { name: 'Generate drafts' }).click();
     await page.getByRole('button', { name: 'Review', exact: true }).click();
-    const dialog = page.getByRole('dialog', { name: 'Test Squad report' });
-    await expect(dialog.getByRole('heading', { name: 'Test Squad report' })).toBeFocused();
+    const dialog = page.getByRole('dialog', { name: `${squad.name} report` });
+    await expect(dialog.getByRole('heading', { name: `${squad.name} report` })).toBeFocused();
     await dialog.getByRole('button', { name: 'Project evidence' }).click();
     await expect(dialog.getByText('Jury evaluation unavailable.')).toBeVisible();
     await expect(dialog.getByText('0 of 2 required initial reviews submitted')).toBeVisible();
@@ -182,6 +185,19 @@ for (const legacy of [false, true]) {
       submitted = true;
       await page.getByRole('button', { name: 'Review', exact: true }).click();
     }
+    if (legacy) {
+      const surface = dialog.locator('.admin-project-reports-editor');
+      const body = dialog.locator('.admin-project-reports-review-body');
+      await expect(surface).toHaveCSS('overflow-y', 'auto');
+      await expect(body).toHaveCSS('overflow-y', 'visible');
+      const bounds = await surface.boundingBox();
+      const scrollBefore = await page.evaluate(() => window.scrollY);
+      await page.mouse.move(bounds.x + 24, bounds.y + bounds.height / 2);
+      await page.mouse.wheel(0, 2400);
+      await expect(dialog.getByRole('button', { name: 'Approve', exact: true })).toBeInViewport({ ratio: 1 });
+      expect(await surface.evaluate(panel => panel.scrollTop)).toBeGreaterThan(0);
+      expect(await page.evaluate(() => window.scrollY)).toBe(scrollBefore);
+    }
     const nextSteps = dialog.getByLabel('Recommended next steps');
     await expect(nextSteps).toHaveValue(notes.nextSteps);
     await nextSteps.fill('Compare 20 readings against a reference sensor');
@@ -197,10 +213,10 @@ for (const legacy of [false, true]) {
     await expect(page.getByText('Report publication is locked')).toBeVisible();
     await expect(page.getByRole('link', { name: /Final Judging & Results/ })).toHaveAttribute('href', '#admin/deliberation');
     await expect(page.getByRole('button', { name: /Publish selected/ })).toHaveCount(0);
-    await expect(page.getByRole('checkbox', { name: 'Select Test Squad for publication' })).toHaveCount(0);
+    await expect(page.getByRole('checkbox', { name: `Select ${squad.name} for publication` })).toHaveCount(0);
     canPublish = true;
     await page.getByRole('button', { name: 'Refresh list' }).click();
-    await page.getByRole('checkbox', { name: 'Select Test Squad for publication' }).check();
+    await page.getByRole('checkbox', { name: `Select ${squad.name} for publication` }).check();
     await page.getByRole('button', { name: 'Publish selected (1)' }).click();
     await expect(page.getByText('1 of 1 selected reports published.')).toBeVisible();
     await expect(page.getByRole('list', { name: 'Squad report status' })).toContainText('Lead email queued');

@@ -71,6 +71,14 @@ export const adminNavigation = [
     ],
   },
   {
+    label: 'Advanced Settings',
+    showcaseRestricted: true,
+    views: [
+      { id: 'showcaseManagement', label: 'Showcase Management' },
+      { id: 'showcasePresentation', label: 'Showcase Presentation' },
+    ],
+  },
+  {
     label: 'Account',
     extra: 'profileNavBtn',
     views: [],
@@ -83,6 +91,10 @@ const adminViews = new Set<string>(adminNavigation.flatMap((group) => group.view
 
 export function isAdminSubView(value: string | null | undefined): value is AdminSubView {
   return typeof value === 'string' && adminViews.has(value);
+}
+
+export function canOpenAdminSubview(value: string | null | undefined, role: string): value is AdminSubView {
+  return isAdminSubView(value) && (value !== 'showcaseManagement' || role === 'super_admin');
 }
 
 export function getAdminHash(view: AdminSubView) {

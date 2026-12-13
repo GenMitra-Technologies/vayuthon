@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React from 'react';
 import { adminNavigation, getAdminHash } from './admin-navigation';
 import { adminNavIcons } from './admin-nav-icons';
 import type { AuthUser, TeamData, DashboardSection, DashboardTab, AdminSubView } from './types';
@@ -18,6 +18,7 @@ interface DashboardSidebarProps {
   volunteerCount?: number;
   onLogout: () => void;
   adminSubView?: AdminSubView;
+  canManageShowcase?: boolean;
   setAdminSubView?: (v: AdminSubView) => void;
   adminRegistrationCount?: number;
   adminUserCount?: number;
@@ -37,6 +38,7 @@ export default function DashboardSidebar({
   projectReportNavigation = false,
   onLogout,
   adminSubView,
+  canManageShowcase = false,
   setAdminSubView,
   coordinatorCapabilities,
 }: DashboardSidebarProps) {
@@ -46,52 +48,6 @@ export default function DashboardSidebar({
     : selectedSection === 'admin' && adminSubView
       ? adminSubView
       : selectedSection;
-  const navigationRef = useRef<HTMLElement>(null);
-
-  useEffect(() => {
-    const navigation = navigationRef.current;
-    if (!navigation) return;
-
-    let frame = 0;
-    const revealActive = () => {
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(() => {
-        const active = navigation.querySelector<HTMLElement>('.dashboard-nav-btn.active');
-        if (!active || navigation.scrollWidth <= navigation.clientWidth) return;
-        const strip = navigation.getBoundingClientRect();
-        const item = active.getBoundingClientRect();
-        if (item.left < strip.left || item.right > strip.right) {
-          const maxScrollLeft = navigation.scrollWidth - navigation.clientWidth;
-          const targetScrollLeft = navigation.scrollLeft + item.left - strip.left;
-          navigation.scrollLeft = Math.max(0, Math.min(targetScrollLeft, maxScrollLeft));
-        }
-      });
-    };
-
-    // Route hydration and responsive/font layout can finish after the first
-    // effect. Recheck after size or active-item changes so deep links always
-    // open with their selected navigation item visible.
-    const resizeObserver = typeof ResizeObserver === 'undefined'
-      ? null
-      : new ResizeObserver(revealActive);
-    const observeNavItems = () => {
-      navigation.querySelectorAll<HTMLElement>('.dashboard-nav-btn').forEach((item) => resizeObserver?.observe(item));
-      revealActive();
-    };
-    const mutationObserver = new MutationObserver(observeNavItems);
-    resizeObserver?.observe(navigation);
-    mutationObserver.observe(navigation, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] });
-    observeNavItems();
-    void document.fonts?.ready.then(revealActive);
-    revealActive();
-
-    return () => {
-      cancelAnimationFrame(frame);
-      resizeObserver?.disconnect();
-      mutationObserver.disconnect();
-    };
-  }, [currentSection, adminSubView, user?.role]);
-
   const handleSelect = (section: DashboardSection) => {
     setActiveSection?.(section);
     setActiveTab?.(section);
@@ -118,6 +74,7 @@ export default function DashboardSidebar({
   const roleStyles: Record<string, { bg: string; text: string; border: string }> = {
     super_admin: { bg: '#FEE2E2', text: '#991B1B', border: '#F87171' },
     admin: { bg: '#FEE2E2', text: '#DC2626', border: '#FCA5A5' },
+    reviewer: { bg: '#EEF2FF', text: '#4F46E5', border: '#C7D2FE' },
     judge: { bg: '#EEF2FF', text: '#4F46E5', border: '#C7D2FE' },
     mentor: { bg: '#FEF3C7', text: '#D97706', border: '#FDE68A' },
     captain: { bg: '#FFF1EB', text: '#FF5500', border: '#FFD9CC' },
@@ -272,7 +229,7 @@ export default function DashboardSidebar({
           onKeyDown={(event) => {
             if (event.key === 'Enter' || event.key === ' ') {
               event.preventDefault();
-              handleSelect('profile');
+              event.currentTarget.click();
             }
           }}
           role="button"
@@ -309,24 +266,10 @@ export default function DashboardSidebar({
           </select>
         </label>}
 
-        {/* Mobile-Only Compact Logout Button */}
-        <button
-          type="button"
-          onClick={onLogout}
-          className="dash-mobile-logout-btn"
-          title="Sign Out"
-        >
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
-            <polyline points="16 17 21 12 16 7"></polyline>
-            <line x1="21" y1="12" x2="9" y2="12"></line>
-          </svg>
-          <span>Sign Out</span>
-        </button>
       </div>
 
       {/* Navigation Links - Strictly scoped to user's assigned role */}
-      <nav ref={navigationRef} className="dash-nav-list" aria-label="Workspace navigation">
+      <nav className="dash-nav-list" aria-label="Workspace navigation">
         {isBuilder && (
           <>
             <div className="dash-nav-group-label">Team</div>
@@ -376,6 +319,15 @@ export default function DashboardSidebar({
             <div className="dash-nav-group-label">Account</div>
             {profileNavBtn}
             {referSquadNavBtn}
+          </>
+        )}
+
+        {user?.role === 'reviewer' && (
+          <>
+            <div className="dash-nav-group-label">Pre-event research</div>
+            {renderSectionBtn('reviewer', 'Research notes', icons.rules)}
+            <div className="dash-nav-group-label">Account</div>
+            {profileNavBtn}
           </>
         )}
 
@@ -528,10 +480,10 @@ export default function DashboardSidebar({
         {/* Admin Direct Navigation Menu (Replacing Admin Panel with Dashboard & direct menu items) */}
         {(user?.role === 'admin' || user?.role === 'super_admin') && (
           <>
-            {adminNavigation.map((group) => (
+            {adminNavigation.filter(group => !('showcaseRestricted' in group) || canManageShowcase).map((group) => (
               <React.Fragment key={group.label ?? 'overview'}>
                 {group.label && <div className="dash-nav-group-label">{group.label}</div>}
-                {group.views.map(({ id, label }) => {
+                {group.views.filter(view => view.id !== 'showcasePresentation').map(({ id, label }) => {
                   const isActive = selectedSection === 'admin' && (adminSubView ?? 'dashboard') === id;
                   return (
                     <button
@@ -563,8 +515,8 @@ export default function DashboardSidebar({
         )}
       </nav>
 
-      {/* Desktop Sign Out */}
-      <div className="dash-desktop-logout">
+      {/* Sign Out stays outside the scrolling navigation. */}
+      <div className="dash-sidebar-logout">
         <button
           type="button"
           onClick={onLogout}

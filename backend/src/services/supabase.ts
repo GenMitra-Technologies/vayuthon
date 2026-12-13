@@ -29,6 +29,7 @@ import { PaymentsService, type GatewayRefund } from './database/payments.ts';
 import { VisitorsService } from './database/visitors.ts';
 import { FeedbackService } from './database/feedback.ts';
 import { AccountsService } from './database/accounts.ts';
+import { ReviewerProjectsService } from './database/reviewer-projects.ts';
 import { SubmissionsService } from './database/submissions.ts';
 import { StaffAssignmentsService } from './database/staff-assignments.ts';
 import { CheckInService } from './database/check-in.ts';
@@ -79,6 +80,7 @@ export class DatabaseService {
   readonly accommodation: AccommodationService;
   readonly workflowEmails: WorkflowEmailService;
   private readonly accountsService: AccountsService;
+  readonly reviewerProjects: ReviewerProjectsService;
   private readonly submissionsService: SubmissionsService;
   private readonly staffAssignmentsService: StaffAssignmentsService;
   private readonly checkInService: CheckInService;
@@ -152,6 +154,7 @@ export class DatabaseService {
     this.visitorsService = new VisitorsService(connection);
     this.feedbackService = new FeedbackService(connection);
     this.accountsService = new AccountsService(connection, this);
+    this.reviewerProjects = new ReviewerProjectsService(connection);
     this.submissionsService = new SubmissionsService(connection, this);
     this.staffAssignmentsService = new StaffAssignmentsService(connection, this);
     this.checkInService = new CheckInService(connection, this);
@@ -324,6 +327,26 @@ export class DatabaseService {
     return this.registrationRemindersService.logSentEmail(entry);
   }
 
+  async waitlistCaptainGrants(edition: string, captain?: string, team?: string) {
+    this.assertCanExecute();
+    if (!this.client) return [];
+    let query = this.client.from('waitlist_captain_grants').select('waitlist_id, consumed_team_id').eq('edition_slug', edition);
+    if (captain) query = query.eq('captain_id', captain);
+    if (team) query = query.eq('consumed_team_id', team);
+    const { data, error } = await query;
+    if (error) throw new Error(error.message);
+    return data || [];
+  }
+
+  async grantWaitlistCaptain(edition: string, waitlist: string, admin: string) {
+    this.assertCanExecute();
+    if (!this.client) throw new Error('Waitlist grants are unavailable.');
+    const { error } = await this.client.rpc('grant_waitlist_captain', {
+      p_edition: edition, p_waitlist: waitlist, p_admin: admin,
+    });
+    if (error) throw new Error(error.code === '23505' ? 'This captain already has a grant for this event.' : error.message);
+  }
+
   async createTeamAtomic(params: {
     editionSlug: string;
     teamName: string;
@@ -346,6 +369,7 @@ export class DatabaseService {
     spotPrices?: { teamPass: number; meals: number; surcharge: number };
     isAdminRegistration?: boolean;
     deferredPublicCheckout?: boolean;
+    waitlistActor?: string;
     attribution?: Record<string, unknown>;
   }) {
     return this.registrationService.createTeamAtomic(params);
@@ -464,6 +488,10 @@ export class DatabaseService {
     return this.paymentsService.getHelpdeskPaymentLink(tokenHash);
   }
 
+  async prepareExistingSquadCollection(input: Parameters<PaymentsService['prepareExistingSquadCollection']>[0]) {
+    return this.paymentsService.prepareExistingSquadCollection(input);
+  }
+
   async searchHelpdeskSquads(query: string, editionSlug: string, limit = 25) {
     return this.paymentsService.searchHelpdeskSquads(query, editionSlug, limit);
   }
@@ -471,6 +499,10 @@ export class DatabaseService {
   async listHelpdeskLeads(...args: Parameters<PaymentsService['listHelpdeskLeads']>) {
     return this.paymentsService.listHelpdeskLeads(...args);
   }
+
+  createManualCrmLead(...args: Parameters<PaymentsService['createManualCrmLead']>) { return this.paymentsService.createManualCrmLead(...args); }
+  listManualCrmLeads(...args: Parameters<PaymentsService['listManualCrmLeads']>) { return this.paymentsService.listManualCrmLeads(...args); }
+  updateManualCrmLead(...args: Parameters<PaymentsService['updateManualCrmLead']>) { return this.paymentsService.updateManualCrmLead(...args); }
 
   getCrmManagerReport(editionSlug: string) {
     return this.paymentsService.getCrmManagerReport(editionSlug);
@@ -621,8 +653,8 @@ export class DatabaseService {
     return this.accountsService.revokeBrowserSession(accessToken);
   }
 
-  async getUserByToken(token: string) {
-    return this.accountsService.getUserByToken(token);
+  async getUserByToken(token: string, options?: { restoreProfile?: boolean }) {
+    return this.accountsService.getUserByToken(token, options);
   }
 
   async getSquadImpersonationByToken(token: string) {

@@ -270,13 +270,16 @@ test('visitor and presentation tables retain their records on mobile', async ({ 
   await page.goto(`${origin}/dashboard/#admin/visitors`);
   await expect(page.getByRole('heading', { name: 'Visitor list', exact: true })).toHaveCount(1);
   await expect(page.getByRole('button', { name: 'Refresh', exact: true })).toHaveCount(1);
+  await page.getByRole('button', { name: 'Open workspace menu' }).click();
   const navigation = page.getByRole('navigation', { name: 'Workspace navigation' });
   const active = navigation.getByRole('button', { name: 'Visitors', exact: true });
+  await expect(active).toHaveAttribute('aria-current', 'page');
   await expect.poll(async () => {
     const strip = await navigation.boundingBox();
     const item = await active.boundingBox();
-    return Boolean(strip && item && item.x >= strip.x - 1 && item.x + item.width <= strip.x + strip.width + 1);
+    return Boolean(strip && item && item.y >= strip.y - 1 && item.y + item.height <= strip.y + strip.height + 1);
   }).toBe(true);
+  await page.getByRole('button', { name: 'Close workspace menu' }).click();
   const visitors = page.getByRole('region', { name: 'Visitor register' });
   await expect(visitors.getByRole('row', { name: /Example Visitor.*Paid.*UPI.*TEST-REFERENCE/ })).toBeVisible();
   expect(await visitors.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true);
@@ -914,6 +917,79 @@ test('admin registration modal keeps keyboard focus inside and restores the open
   await expect(opener).toBeHidden();
   await expect(actions).toBeFocused();
 });
+
+for (const { name, width, height, inline } of [
+  { name: 'admin desktop', width: 1440, height: 800, inline: false },
+  { name: 'admin short landscape', width: 720, height: 360, inline: false },
+  { name: 'helpdesk narrow mobile', width: 320, height: 570, inline: true },
+]) {
+  test(`staff squad registration keeps its actions compact and reachable on ${name}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    const staff = inline ? { ...user, role: 'helpdesk' } : user;
+    await mockDashboard(page, (route, url) => {
+      if (url.pathname === '/api/auth/me') return route.fulfill({ json: { success: true, user: staff } });
+      if (url.pathname === '/api/admin/registrations') return route.fulfill({ json: { success: true, teams: [], summary: {} } });
+      if (url.pathname === '/api/onboarder/config') return route.fulfill({ json: {
+        success: true,
+        spotRegistration: {
+          minTeamSize: 2, maxTeamSize: 5, currency: 'INR', gateways: [],
+          plans: [{ id: 'team_pass', name: 'Team Pass', price: 499 }],
+        },
+      } });
+      expect(url.pathname).not.toBe('/api/onboarder/squads/register');
+      return route.fulfill({ json: { success: true } });
+    }, staff);
+    await page.goto(`${origin}/dashboard/${inline ? '#helpdeskRegistration' : '#admin/squads'}`);
+    if (inline) {
+      await expect(page.getByText('Only authorized desk staff can register a squad on behalf of its captain.')).toBeVisible();
+    } else {
+      await page.getByRole('button', { name: 'Squad actions' }).click();
+      await page.getByRole('button', { name: 'Register squad', exact: true }).click();
+    }
+
+    const form = page.locator('.admin-direct-squad__form');
+    const stepBody = form.locator('.admin-direct-squad__step-body');
+    const next = form.getByRole('button', { name: 'Continue' });
+    await expect(form.getByRole('option', { name: 'Team Pass · ₹499' })).toBeAttached();
+    await expect(next).toBeVisible();
+    const button = await next.boundingBox();
+    expect(button.height).toBeGreaterThanOrEqual(44);
+    expect(button.height).toBeLessThan(65);
+    expect(button.x).toBeGreaterThanOrEqual(0);
+    expect(button.x + button.width).toBeLessThanOrEqual(width);
+    if (!inline) {
+      await expect(next).toBeInViewport({ ratio: 1 });
+      if (height === 800) {
+        const surface = await page.locator('.dashboard-modal__surface').boundingBox();
+        expect(surface.height).toBeLessThan(570);
+      }
+    }
+    await form.getByRole('textbox', { name: 'Squad name' }).fill('Layout Test Squad');
+    await form.getByRole('textbox', { name: 'Project / problem statement' }).fill('A test-only problem statement');
+    await next.click();
+    await expect(form.getByRole('group', { name: 'Captain' })).toBeVisible();
+    if (!inline && height === 360) {
+      expect(await stepBody.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeGreaterThan(0);
+      await stepBody.evaluate((el) => { el.scrollTop = el.scrollHeight; });
+      await expect(next).toBeInViewport({ ratio: 1 });
+    }
+    const builders = form.getByRole('group', { name: /Captain|Builder 2/ });
+    for (const [index, builder] of (await builders.all()).entries()) {
+      await builder.getByRole('combobox', { name: 'Builder type' }).selectOption('independent');
+      await builder.getByRole('textbox', { name: 'Full name' }).fill(`Test Builder ${index}`);
+      await builder.getByRole('textbox', { name: 'Email' }).fill(`builder${index}@example.test`);
+      await builder.getByRole('textbox', { name: 'Mobile number' }).fill(`999000001${index}`);
+    }
+    await next.click();
+    await form.getByRole('radio', { name: 'Pay in dashboard later' }).check();
+    await form.getByRole('checkbox', { name: /Captain consent confirmed/ }).check();
+    await next.click();
+    await expect(form.getByRole('heading', { name: 'Review registration' })).toBeVisible();
+    const submit = form.getByRole('button', { name: 'Register squad with pending payment' });
+    await expect(submit).toBeEnabled();
+    if (!inline) await expect(submit).toBeInViewport({ ratio: 1 });
+  });
+}
 
 test('judges land in the current round and see voting when deliberation is open', async ({ page }) => {
   const judge = { ...user, role: 'judge' };
@@ -1698,4 +1774,48 @@ test('squad ID shows invite-code guidance without sending a team preview', async
   await preview.click();
   await expect(page.getByText('Fixture Squad', { exact: true })).toBeVisible();
   expect(previews).toEqual(['A1234567890ABCDE']);
+});
+
+test('admin navigation reuses fresh squad data and manual refresh bypasses it', async ({ page }) => {
+  await page.clock.install();
+  const requests = [];
+  await mockDashboard(page, (route, url) => {
+    if (url.pathname === '/api/auth/me') return route.fulfill({ json: { success: true, user } });
+    if (url.pathname === '/api/admin/registrations' || url.pathname === '/api/admin/users') {
+      requests.push(url.pathname + url.search);
+      return route.fulfill({ json: {
+        success: true,
+        teams: [{ id: 'fixture-squad', teamName: 'Cached Circuit Builders', status: 'confirmed', participantCount: 3 }],
+        summary: { totalSquads: 1, totalBuilders: 3, hardwareHybridCount: 1, softwareCount: 0, confirmedCount: 1 },
+        users: [], totalUsers: 0,
+      } });
+    }
+    return route.fulfill({ json: { success: true } });
+  });
+  await page.goto(`${origin}/dashboard/#admin`);
+  const registrationCount = view => requests.filter(path => path === '/api/admin/registrations' + view).length;
+  const nav = page.getByRole('navigation', { name: 'Workspace navigation' });
+  const open = label => nav.getByRole('button', { name: label, exact: true }).click();
+  const squad = page.getByRole('row').filter({ hasText: 'Cached Circuit Builders' });
+  await expect(page.getByText('Cached Circuit Builders', { exact: true })).toBeVisible();
+  await open('Squads');
+  await expect(squad).toBeVisible();
+  expect(registrationCount('')).toBe(1);
+  await open('Overview');
+  await expect(page.getByText('Cached Circuit Builders', { exact: true })).toBeVisible();
+  expect(registrationCount('?view=overview')).toBe(1);
+  await open('Squads');
+  await expect(squad).toBeVisible();
+  expect(registrationCount('')).toBe(1);
+
+  await page.getByRole('button', { name: 'Squad actions', exact: true }).click();
+  await page.getByRole('button', { name: 'Refresh', exact: true }).click();
+  await expect.poll(() => registrationCount('')).toBe(2);
+  await expect(squad).toBeVisible();
+
+  await open('Overview');
+  await expect.poll(() => registrationCount('?view=overview')).toBe(2);
+  await page.clock.fastForward(31_000);
+  await open('Squads');
+  await expect.poll(() => registrationCount('')).toBe(3);
 });

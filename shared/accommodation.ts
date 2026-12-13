@@ -36,3 +36,4 @@ export const accommodationAcknowledgments = {
 export const accommodationConsentVersion = '2026-11-27';
 export const accommodationReceipt = 'Your request is received. We will confirm your allotment before the event.';
 export const outstationOnlyMessage = 'Accommodation is for outstation teams only.';
+export const accommodationRemarkMaxLength = 1000;

@@ -1,0 +1,102 @@
+.admin-overview-recents {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  gap: 16px;
+}
+.admin-overview-recent-heading,
+.admin-overview-recent-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+.admin-overview-recent-heading { margin-bottom: 12px; }
+.admin-overview-recent-row { overflow-wrap: anywhere; }
+.admin-overview-recent-identity { min-width: 0; flex: 1 1 136px; }
+.admin-overview-recent-badges {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  align-items: center;
+  min-width: 0;
+  max-width: 100%;
+}
+.admin-overview-recent-badges > span { max-width: 100%; }
+
+.admin-college-row-actions { display: inline-flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.admin-college-icon-action {
+  display: inline-grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: #fff;
+  color: #0b0f19;
+  cursor: pointer;
+}
+.admin-college-icon-action:hover { background: #f1f5f9; }
+.admin-college-icon-action:focus-visible { outline: 2px solid #4338ca; outline-offset: 2px; }
+.admin-college-icon-danger { color: #b91c1c; background: #fef2f2; border-color: #fecaca; }
+.admin-college-icon-danger:hover { background: #fee2e2; }
+.admin-college-mobile-label { display: none; }
+
+@media (max-width: 640px) {
+  .admin-overview-recent-identity { flex-basis: 100%; }
+  .admin-college-directory-table .dashboard-table { min-width: 0 !important; }
+  .admin-college-directory-table .dashboard-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .admin-college-directory-table .dashboard-table tbody,
+  .admin-college-directory-table .dashboard-table { display: block; width: 100%; }
+  .admin-college-directory-table .dashboard-table tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 12px;
+    gap: 8px;
+    border-bottom: 1px solid #e2e8f0;
+  }
+  .admin-college-directory-table .dashboard-table tbody tr:last-child { border-bottom: 0; }
+  .admin-college-directory-table .dashboard-table tbody td {
+    display: block;
+    padding: 0;
+    border: 0;
+    overflow-wrap: anywhere;
+    text-align: left !important;
+    min-width: 0;
+  }
+  .admin-college-directory-name,
+  .admin-college-directory-location,
+  .admin-college-directory-actions,
+  .admin-college-directory-table td[colspan] { grid-column: 1 / -1; }
+  .admin-college-mobile-label { display: inline; }
+  .admin-college-icon-action { width: 44px; height: 44px; }
+}
+
+.admin-college-edit-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 16px 20px;
+  border-bottom: 1px solid #e2e8f0;
+  flex-shrink: 0;
+  overflow-wrap: anywhere;
+}
+.admin-college-edit-heading > button { flex: none; min-width: 40px; min-height: 40px; }
+.admin-college-edit-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 14px 20px;
+  border-top: 1px solid #e2e8f0;
+  background: #f8fafc;
+  flex-shrink: 0;
+}

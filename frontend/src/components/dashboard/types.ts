@@ -5,7 +5,7 @@ export interface AuthUser {
   email: string;
   fullName: string;
   profileComplete?: boolean;
-  role: 'super_admin' | 'admin' | 'judge' | 'mentor' | 'captain' | 'participant' | 'volunteer' | 'onboarder' | 'helpdesk' | 'coordinator' | 'ambassador';
+  role: 'super_admin' | 'admin' | 'judge' | 'reviewer' | 'mentor' | 'captain' | 'participant' | 'volunteer' | 'onboarder' | 'helpdesk' | 'coordinator' | 'ambassador';
   roles?: AuthUser['role'][];
   phone?: string;
   organization?: string;
@@ -92,6 +92,7 @@ export interface TeamData {
   teamEditsEnabled?: boolean;
   hasPaymentReceipt?: boolean;
   planChangeCancelsCheckout?: boolean;
+  checkoutClosed?: boolean;
   planChangeOptions?: Array<{ id: string; name: string; price: number }>;
   id: string;
   publicId?: string;
@@ -194,6 +195,7 @@ export type DashboardSection =
   | 'credentials'
   | 'deliberation'
   | 'judge'
+  | 'reviewer'
   | 'judgeQueue'
   | 'mentor'
   | 'mentorTeams'

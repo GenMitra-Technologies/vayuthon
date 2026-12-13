@@ -12,6 +12,7 @@ export const adminReferralsRouter = new Hono<{ Bindings: Record<string, string> 
 // ============================================================================
 
 adminReferralsRouter.get('/referrals/overview', async (c) => {
+  c.header('Cache-Control', 'private, no-store');
   const editionSlug = c.req.query('edition') || c.env.EDITION_SLUG || '2026';
   const db = new DatabaseService(c.env);
   try {
@@ -23,6 +24,7 @@ adminReferralsRouter.get('/referrals/overview', async (c) => {
 });
 
 adminReferralsRouter.get('/referrals/ambassadors', async (c) => {
+  c.header('Cache-Control', 'private, no-store');
   const editionSlug = c.req.query('edition') || c.env.EDITION_SLUG || '2026';
   const db = new DatabaseService(c.env);
   try {
@@ -41,6 +43,7 @@ adminReferralsRouter.get('/referrals/milestones', async (c) => {
 });
 
 adminReferralsRouter.get('/referrals/exclusions', async (c) => {
+  c.header('Cache-Control', 'private, no-store');
   const editionSlug = c.req.query('edition') || c.env.EDITION_SLUG || '2026';
   const db = new DatabaseService(c.env);
   try { return c.json({ success: true, exclusions: await db.getReferralExclusionRecords(editionSlug) }); }

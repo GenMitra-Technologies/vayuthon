@@ -13,7 +13,7 @@ const links = [
 
 for (const { path, label, selector = 'main a.btn-builder-orange' } of links) {
   test(`signup link at ${path} follows the live signup window and waitlist`, async ({ page }) => {
-    await page.clock.setFixedTime(new Date('2026-12-07T10:00:00Z'));
+    await page.clock.install({ time: new Date('2026-12-07T10:00:00Z') });
     let config = { status: 'REGISTRATION_OPEN', registrationCloseAt: '2026-12-07T09:30:00Z' };
     await page.route('**/*', route => {
       const url = new URL(route.request().url());
@@ -31,7 +31,7 @@ for (const { path, label, selector = 'main a.btn-builder-orange' } of links) {
       config = { ...config, ...patch };
       await Promise.all([
         page.waitForResponse(response => new URL(response.url()).pathname === '/api/config'),
-        page.evaluate(() => window.dispatchEvent(new Event('focus'))),
+        page.clock.fastForward(21_000),
       ]);
     };
     await refresh({ registrationCloseAt: '2026-12-15T12:30:00Z', registrationCapacity: { full: true } });

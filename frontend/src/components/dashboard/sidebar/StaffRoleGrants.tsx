@@ -13,7 +13,7 @@ interface StaffAccount {
 }
 
 const roleLabels: Record<AdditionalRole, string> = {
-  super_admin: 'Super Admin', admin: 'Admin', judge: 'Judge', mentor: 'Mentor',
+  super_admin: 'Super Admin', admin: 'Admin', judge: 'Judge', reviewer: 'Reviewer', mentor: 'Mentor',
   captain: 'Captain', participant: 'Participant', volunteer: 'Volunteer',
   onboarder: 'Onboarder', helpdesk: 'Helpdesk', coordinator: 'Coordinator', ambassador: 'Ambassador',
 };

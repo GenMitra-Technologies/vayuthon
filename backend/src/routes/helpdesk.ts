@@ -1,3 +1,7 @@
+import { closeCashfreeOrdersForDesk, deskCollectionQuote, DeskCollectionBlocked } from '../services/desk-collection.ts';
+import { CashfreeProvider } from '../services/providers/cashfree.ts';
+import { registrationCutoffReached, checkoutClosedMessage } from '../utils/registration-cutoff.ts';
+import { crmMobile } from '../../../shared/crm-manual-leads.ts';
 import { describeCrmPayment } from '../services/crm-payment-guidance.ts';
 import { crmContactChannels, crmQueues, crmStatuses, validCrmDate, validCrmTime, type CrmQueue } from '../../../shared/crm-follow-up.ts';
 import { CrmLeadMoved } from '../services/database/payments.ts';
@@ -28,6 +32,38 @@ helpdeskRouter.get('/leads/owners', ...crmStaffOnly, async (c) => {
   }
 });
 
+helpdeskRouter.post('/leads/manual', ...crmStaffOnly, async (c) => {
+  const body = await c.req.json().catch(() => null);
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return c.json({ success: false, error: 'Malformed lead details.' }, 400);
+  const name = typeof body.name === 'string' ? body.name.trim() : '';
+  const mobile = crmMobile(body.mobile);
+  const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
+  const organization = typeof body.organization === 'string' ? body.organization.trim() : '';
+  const collegeId = body.collegeId ?? null;
+  if (!name || name.length > 120) return c.json({ success: false, error: 'Enter a name of at most 120 characters.' }, 400);
+  if (!mobile) return c.json({ success: false, error: 'Enter a valid 10-digit Indian mobile number.' }, 400);
+  if ((body.email != null && typeof body.email !== 'string') || (email && (email.length > 254 || !/^[a-z0-9._+'-]+@[a-z0-9.-]+\.[a-z]{2,}$/.test(email)))) {
+    return c.json({ success: false, error: 'Enter a valid email address or leave it blank.' }, 400);
+  }
+  if ((body.organization != null && typeof body.organization !== 'string') || organization.length > 160) {
+    return c.json({ success: false, error: 'Enter a college or organisation of at most 160 characters.' }, 400);
+  }
+  if (collegeId !== null && (typeof collegeId !== 'string' || !crmUuid.test(collegeId))) {
+    return c.json({ success: false, error: 'Select a valid college or type its name.' }, 400);
+  }
+  try {
+    const db = new DatabaseService(c.env);
+    const college = collegeId ? await db.getCollegeById(collegeId) : null;
+    if (collegeId && college?.status !== 'approved') return c.json({ success: false, error: 'That college is no longer listed. Type its name instead.' }, 400);
+    const lead = await db.createManualCrmLead(c.env.EDITION_SLUG || '2026', c.get('user').id,
+      { name, mobile, email: email || null, organization: college?.name || organization || null, collegeId });
+    return c.json({ success: true, lead }, 201);
+  } catch (error) {
+    if (error instanceof CrmLeadMoved) return c.json({ success: false, error: error.message }, 409);
+    return c.json({ success: false, error: 'Unable to save the manual lead. Please try again.' }, 503);
+  }
+});
+
 helpdeskRouter.get('/leads', ...crmStaffOnly, async (c) => {
   const query = (c.req.query('q') || '').trim();
   const registrationStage = c.req.query('registrationStage') || '';
@@ -37,10 +73,18 @@ helpdeskRouter.get('/leads', ...crmStaffOnly, async (c) => {
   const page = Math.max(1, Math.min(10000, Number.parseInt(c.req.query('page') || '1', 10) || 1));
   const pageSize = Math.max(10, Math.min(100, Number.parseInt(c.req.query('pageSize') || '25', 10) || 25));
   if (query && query.length < 2) return c.json({ success: false, error: 'Enter at least 2 characters to search.' }, 400);
+  const manual = c.req.query('source') === 'manual';
   try {
-    const result = await new DatabaseService(c.env).listHelpdeskLeads(c.env.EDITION_SLUG || '2026', query, pageSize, page, isRegistrationFollowUpStage(registrationStage) ? registrationStage : undefined, queue ? queue as CrmQueue : undefined, c.get('user').id);
-    return c.json({ success: true, ...result, page: result.page, pageSize });
+    const db = new DatabaseService(c.env);
+    const edition = c.env.EDITION_SLUG || '2026';
+    const filter = queue ? queue as CrmQueue : undefined;
+    const actor = c.get('user').id;
+    const result = manual
+      ? await db.listManualCrmLeads(edition, query, Math.min(25, pageSize), page, filter, actor)
+      : await db.listHelpdeskLeads(edition, query, pageSize, page, isRegistrationFollowUpStage(registrationStage) ? registrationStage : undefined, filter, actor);
+    return c.json({ success: true, ...result, page: result.page, pageSize: manual ? Math.min(25, pageSize) : pageSize });
   } catch (error: any) {
+    if (manual) return c.json({ success: false, error: 'Unable to load manual leads. Please try again.' }, 503);
     return c.json({ success: false, error: error.message || 'Unable to load leads.' }, 500);
   }
 });
@@ -78,16 +122,17 @@ helpdeskRouter.put('/leads/:teamId', ...crmStaffOnly, async (c) => {
   try {
     const target = c.req.param('teamId') || '';
     const account = target.startsWith('user:');
-    const id = account ? target.slice(5) : target;
+    const manual = target.startsWith('manual:');
+    const id = account ? target.slice(5) : manual ? target.slice(7) : target;
     if (!crmUuid.test(id)) return c.json({ success: false, error: 'Select a valid lead first.' }, 400);
     const db = new DatabaseService(c.env);
     if (ownerId && !(await db.listCrmOwners()).some(owner => owner.id === ownerId)) {
       return c.json({ success: false, error: 'Select a lead owner with current CRM access.' }, 400);
     }
     const input = { stage, nextFollowUpAt, note, ownerId, followUpTime, channel, expectedUpdatedAt, editionSlug: c.env.EDITION_SLUG || '2026' };
-    const result = account
-      ? await db.updateHelpdeskUserLead(id, c.get('user').id, input)
-      : await db.updateHelpdeskLead(id, c.get('user').id, input);
+    const result = manual ? await db.updateManualCrmLead(id, c.get('user').id, input)
+      : account ? await db.updateHelpdeskUserLead(id, c.get('user').id, input)
+        : await db.updateHelpdeskLead(id, c.get('user').id, input);
     return c.json({ success: true, lead: result });
   } catch (error: any) {
     if (error instanceof CrmLeadMoved) return c.json({ success: false, error: error.message }, 409);
@@ -98,6 +143,7 @@ helpdeskRouter.put('/leads/:teamId', ...crmStaffOnly, async (c) => {
 helpdeskRouter.get('/payment-options', staffOnly, async (c) => {
   try {
     const config = await new DatabaseService(c.env).getEventConfig(c.env.EDITION_SLUG || '2026');
+    if (registrationCutoffReached(config.registration_close_at)) return c.json({ success: true, gateways: [] });
     const gateways = config.public_checkout_enabled === true && Array.isArray(config.enabled_payment_gateways)
       ? config.enabled_payment_gateways.filter((gateway: unknown): gateway is 'razorpay' | 'cashfree' => gateway === 'razorpay' || gateway === 'cashfree')
       : [];
@@ -112,10 +158,57 @@ helpdeskRouter.get('/squads/search', staffOnly, async (c) => {
   if (query.length < 2 || query.length > 120) return c.json({ success: false, error: 'Enter at least 2 characters to search.' }, 400);
   try {
     const editionSlug = c.env.EDITION_SLUG || '2026';
-    const squads = await new DatabaseService(c.env).searchHelpdeskSquads(query, editionSlug);
-    return c.json({ success: true, squads });
+    const db = new DatabaseService(c.env);
+    const [squads, config] = await Promise.all([db.searchHelpdeskSquads(query, editionSlug), db.getEventConfig(editionSlug).catch(() => null)]);
+    c.header('Cache-Control', 'private, no-store');
+    return c.json({ success: true, squads: squads.map((team: any) => {
+      const quote = !config || c.get('user').impersonation ? null : deskCollectionQuote(team, config);
+      const { deferred_coupon_reservation_id, checkout_started_at, spot_registration_surcharge, spot_team_pass_price, spot_team_pass_meals_price, ...display } = team;
+      return { ...display, deskCollection: quote && {
+        plan: quote.plan, amountSubunits: quote.amountSubunits, currency: quote.currency, closesCashfree: quote.orders.length > 0,
+      } };
+    }) });
   } catch (error: any) {
     return c.json({ success: false, error: error.message || 'Unable to search squad accounts.' }, 500);
+  }
+});
+
+helpdeskRouter.post('/desk-collections/prepare', staffOnly, async (c) => {
+  c.header('Cache-Control', 'private, no-store');
+  const actor = c.get('user');
+  if (actor.impersonation) return c.json({ success: false, error: 'Sign in directly to record a desk collection.' }, 403);
+  const body = await c.req.json().catch(() => null);
+  if (!body || !crmUuid.test(typeof body.teamId === 'string' ? body.teamId : '') ||
+    !Number.isSafeInteger(body.amountSubunits) || body.amountSubunits <= 0 ||
+    !['team_pass', 'team_pass_meals'].includes(body.plan) || typeof body.currency !== 'string' ||
+    typeof body.closeCashfree !== 'boolean') {
+    return c.json({ success: false, error: 'Select a squad and confirm the displayed balance.' }, 400);
+  }
+  const db = new DatabaseService(c.env);
+  const edition = c.env.EDITION_SLUG || '2026';
+  try {
+    const [teams, config] = await Promise.all([db.searchHelpdeskSquads(body.teamId, edition, 1), db.getEventConfig(edition)]);
+    const team = teams.find((row: any) => row.id === body.teamId);
+    if (!team) return c.json({ success: false, error: 'Squad not found in this edition.' }, 404);
+    const quote = deskCollectionQuote(team, config);
+    if (!quote || quote.plan !== body.plan || quote.amountSubunits !== body.amountSubunits || quote.currency !== body.currency ||
+      (quote.orders.length > 0) !== body.closeCashfree) {
+      return c.json({ success: false, error: 'The squad or its payment options changed. Look it up again before accepting payment.' }, 409);
+    }
+    if ((await db.getRegistrationCapacity(edition, config)).full || await db.getDiscountReservationForTeam(team.id)) {
+      return c.json({ success: false, error: 'Squad capacity or a coupon reservation prevents this collection. Do not collect yet.' }, 409);
+    }
+    const closedOrders = quote.orders.length ? await closeCashfreeOrdersForDesk(quote.orders, new CashfreeProvider(c.env)) : [];
+    const result = await db.prepareExistingSquadCollection({
+      teamId: team.id, edition, actorId: actor.id, plan: quote.plan, amountSubunits: quote.amountSubunits, currency: quote.currency, closedOrders,
+    });
+    if (!result?.success) throw new Error('Desk collection was not confirmed.');
+    return c.json({ success: true, message: quote.orders.length
+      ? 'Cashfree checkout closed. Ready to collect at the desk; payment is not recorded yet.'
+      : 'Ready to collect at the desk; payment is not recorded yet.' });
+  } catch (error) {
+    if (error instanceof DeskCollectionBlocked) return c.json({ success: false, error: error.message }, 409);
+    return c.json({ success: false, error: 'Could not verify that the desk collection was prepared. Do not collect yet.' }, 503);
   }
 });
 
@@ -137,6 +230,9 @@ helpdeskRouter.post('/payment-links', staffOnly, async (c) => {
     }
 
     const config = await db.getEventConfig(team.edition_slug || c.env.EDITION_SLUG || '2026');
+    const closeAt = config.registration_close_at;
+    const closed = () => c.json({ success: false, error: checkoutClosedMessage(closeAt) }, 410);
+    if (registrationCutoffReached(closeAt)) return closed();
     const gateways = config.public_checkout_enabled === true && Array.isArray(config.enabled_payment_gateways)
       ? config.enabled_payment_gateways.filter((gateway: unknown): gateway is 'razorpay' | 'cashfree' => gateway === 'razorpay' || gateway === 'cashfree')
       : [];
@@ -179,7 +275,9 @@ helpdeskRouter.post('/payment-links', staffOnly, async (c) => {
       if (!Number.isFinite(amount) || amount <= 0) return c.json({ success: false, error: 'No valid outstanding payment balance was found.' }, 409);
       const amountSubunits = Math.round(amount * 100);
       if (!Number.isSafeInteger(amountSubunits) || amountSubunits <= 0) return c.json({ success: false, error: 'The outstanding balance is invalid.' }, 409);
+      if (registrationCutoffReached(closeAt)) return closed();
       const order = await new PaymentService(c.env).createOrder(provider, {
+        orderExpiresAt: closeAt ?? undefined,
         teamId: team.id, teamName: team.team_name, editionSlug: team.edition_slug,
         amount, amountSubunits, currency,
         customer: { name: team.captain_name, email: team.captain_email, phone: team.captain_phone },
@@ -198,7 +296,8 @@ helpdeskRouter.post('/payment-links', staffOnly, async (c) => {
     const randomToken = new Uint8Array(32);
     crypto.getRandomValues(randomToken);
     const tokenValue = Array.from(randomToken, (byte) => byte.toString(16).padStart(2, '0')).join('');
-    const expiresAt = new Date(Date.now() + 72 * 60 * 60 * 1000).toISOString();
+    if (registrationCutoffReached(closeAt)) return closed();
+    const expiresAt = new Date(Math.min(Date.now() + 72 * 60 * 60 * 1000, closeAt ? Date.parse(closeAt) : Infinity)).toISOString();
     await db.createHelpdeskPaymentLink({ tokenHash: await sha256(tokenValue), teamId: team.id, orderId, createdBy: c.get('user').id, expiresAt });
 
     let siteOrigin = c.env.PUBLIC_SITE_URL || ((c.env.ENVIRONMENT || 'development').toLowerCase() !== 'production' ? 'http://localhost:4321' : '');
@@ -227,6 +326,7 @@ helpdeskRouter.get('/payment-links/:token', async (c) => {
       return c.json({ success: false, error: 'This payment link was created in local simulation and cannot be paid. Ask helpdesk to create a new link.' }, 410);
     }
 
+    const config = await db.getEventConfig(team.edition_slug || c.env.EDITION_SLUG || '2026');
     const payments = new PaymentService(c.env);
     let checkout: any;
     if (payment.provider === 'razorpay') {
@@ -249,6 +349,9 @@ helpdeskRouter.get('/payment-links/:token', async (c) => {
       if (gatewayOrder?.status !== 'ACTIVE' || !gatewayOrder.paymentSessionId) return c.json({ success: false, error: 'This payment attempt has closed. Ask support for a new link.' }, 410);
       checkout = { paymentSessionId: gatewayOrder.paymentSessionId, orderId: payment.order_id, currency: gatewayOrder.currency || 'INR' };
     }
+    if (registrationCutoffReached(config.registration_close_at)) {
+      return c.json({ success: false, error: checkoutClosedMessage(config.registration_close_at) }, 410);
+    }
     return c.json({ success: true, status: 'pending', teamName: team.team_name, amount: Number(payment.amount), currency: payment.currency || 'INR', provider: payment.provider, checkout });
   } catch (error: any) {
     return c.json({ success: false, error: error.message || 'Unable to load this payment request.' }, 500);
@@ -257,8 +360,12 @@ helpdeskRouter.get('/payment-links/:token', async (c) => {
 
 helpdeskRouter.post('/cash-payments/:orderId/confirm', staffOnly, async (c) => {
   const orderId = c.req.param('orderId');
+  if (orderId?.startsWith('cash_desk_') && c.get('user').impersonation) return c.json({ success: false, error: 'Sign in directly to record a desk collection.' }, 403);
   if (!orderId || !/^(cash|cash_upgrade)_[A-Za-z0-9_-]+$/.test(orderId)) return c.json({ success: false, error: 'Invalid cash receipt reference.' }, 400);
   const body: any = await c.req.json().catch(() => ({}));
+  if (orderId.startsWith('cash_desk_') && (body?.received !== true || !['cash', 'upi'].includes(body.method))) {
+    return c.json({ success: false, error: 'Confirm that you received the displayed amount first.' }, 400);
+  }
   const method = body.method === 'upi' ? 'upi' : 'cash';
   const reference = typeof body.reference === 'string' ? body.reference.trim() : '';
   if (method === 'upi' && reference.length < 6) return c.json({ success: false, error: 'Enter the UTR number for a UPI payment.' }, 400);

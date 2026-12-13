@@ -1,3 +1,4 @@
+import ListPagination, { useListPagination } from '../../../ListPagination';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ReportContent, ReportJuryEvaluation, reportArtifactUrl, reportFields, roundNames } from '../ProjectReport';
 import type { ReportNotes, ReportProject } from '../ProjectReport';
@@ -49,6 +50,7 @@ export default function AdminProjectReports({ apiBase, token }: { apiBase: strin
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const reviewOpener = useRef<HTMLButtonElement>(null);
   const reviewBody = useRef<HTMLDivElement>(null);
+  const reviewPanel = useRef<HTMLElement>(null);
   const [batch, setBatch] = useState<Set<string>>(new Set());
 
   const request = useCallback(async <T,>(body?: Record<string, unknown>): Promise<T> => {
@@ -106,6 +108,7 @@ export default function AdminProjectReports({ apiBase, token }: { apiBase: strin
   function showReviewTab(tab: typeof reviewTab) {
     setReviewTab(tab);
     if (reviewBody.current) reviewBody.current.scrollTop = 0;
+    if (reviewPanel.current) reviewPanel.current.scrollTop = 0;
   }
 
   function closeReview(discard = false) {
@@ -182,6 +185,8 @@ export default function AdminProjectReports({ apiBase, token }: { apiBase: strin
       (filter === 'awaiting' && row.status === 'published' && !row.notifiedAt);
     return matchesStatus && `${row.name} ${row.title}`.toLowerCase().includes(query);
   });
+
+  const pages = useListPagination(visibleRows, JSON.stringify([query, filter]));
 
   return <section className="dashboard-panel admin-project-reports">
     <header className="admin-project-reports-header">
@@ -262,8 +267,9 @@ export default function AdminProjectReports({ apiBase, token }: { apiBase: strin
         {visibleRows.length === 0 && <p className="admin-project-reports-notice">
           {rows.length ? 'No reports match your search and filter.' : 'No submitted or evaluated projects are available yet.'}
         </p>}
+        <ListPagination label="Project reports" pagination={pages} disabled={busy} />
         <ul aria-label="Squad report status" className="admin-project-reports-list">
-          {visibleRows.map(row => (
+          {pages.items.map(row => (
             <li key={row.id} className="admin-project-reports-row" data-current={selected?.id === row.id} data-selected={list.canPublish && batch.has(row.id)}>
               <div className="admin-project-reports-identity">
                 <strong>{row.name}</strong>
@@ -295,7 +301,7 @@ export default function AdminProjectReports({ apiBase, token }: { apiBase: strin
       </section>
     )}
     {selected && detail && <ModalPortal isOpen onClose={() => closeReview()} maxWidth="900px" labelledBy="project-report-review-title">
-      <section className="admin-project-reports-editor" aria-busy={busy}>
+      <section className="admin-project-reports-editor" ref={reviewPanel} aria-busy={busy}>
         <header className="admin-project-reports-header">
           <div>
             <h3 id="project-report-review-title" data-dialog-initial-focus tabIndex={-1}>{selected.name} report</h3>

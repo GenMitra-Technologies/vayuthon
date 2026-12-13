@@ -1,3 +1,4 @@
+import ListPagination, { useListPagination } from '../../ListPagination';
 import DashboardLoader from '../DashboardLoader';
 import { resolveApiBase } from '../../../utils/api-base';
 import { useState, useEffect, useRef } from 'react';
@@ -9,6 +10,7 @@ interface MentorDeskProps {
   teams: MentorTeam[];
   loading?: boolean;
   userId?: string;
+  canUsePrivateNotes: boolean;
   activeView: MentorView;
   onViewChange?: (view: MentorView) => void;
 }
@@ -21,7 +23,7 @@ function formatRequestAge(createdAt: string) {
   return hours < 24 ? `${hours} hr ago` : `${Math.floor(hours / 24)} days ago`;
 }
 
-export default function MentorDesk({ teams, userId, activeView, onViewChange }: MentorDeskProps) {
+export default function MentorDesk({ teams, userId, canUsePrivateNotes, activeView, onViewChange }: MentorDeskProps) {
   const [localView, setLocalView] = useState<MentorView>(activeView);
   const activeTab = onViewChange ? activeView : localView;
   const setActiveTab = onViewChange || setLocalView;
@@ -141,7 +143,11 @@ export default function MentorDesk({ teams, userId, activeView, onViewChange }: 
     return matchesMedium && matchesSearch;
   });
 
+  const rosterPage = useListPagination(filteredTeams, JSON.stringify([filterMedium, searchQuery]), 12);
+  const ticketsPage = useListPagination(visibleTickets, JSON.stringify([ticketFilter, showResolved]), 12);
+
   const loadNotes = async () => {
+    if (!canUsePrivateNotes) return;
     noteRead.current?.abort();
     const controller = new AbortController();
     noteRead.current = controller;
@@ -183,16 +189,16 @@ export default function MentorDesk({ teams, userId, activeView, onViewChange }: 
       noteRead.current?.abort();
       noteRead.current = null;
     };
-  }, [apiBase, token]);
+  }, [apiBase, token, canUsePrivateNotes]);
 
   useEffect(() => {
-    if (activeTab === 'roster' && !notesLoaded.current) void loadNotes();
+    if (canUsePrivateNotes && activeTab === 'roster' && !notesLoaded.current) void loadNotes();
     return () => { noteRead.current?.abort(); noteRead.current = null; };
-  }, [apiBase, token, activeTab]);
+  }, [apiBase, token, activeTab, canUsePrivateNotes]);
 
   const handleSaveNote = async (teamId: string) => {
     const note = notes[teamId]?.trim();
-    if (!token || !notesReady || noteWrite.current || note === undefined || note === (savedNotes[teamId] || '')) return;
+    if (!canUsePrivateNotes || !token || !notesReady || noteWrite.current || note === undefined || note === (savedNotes[teamId] || '')) return;
     const from = noteScope.current;
     noteWrite.current = teamId;
     setSavingTeamId(teamId);
@@ -356,6 +362,7 @@ export default function MentorDesk({ teams, userId, activeView, onViewChange }: 
             <input type="checkbox" checked={showResolved} onChange={(event) => setShowResolved(event.target.checked)} />
             {' '}Show resolved requests
           </label>
+          {ticketsLoaded && <ListPagination label="Mentor help requests" pagination={ticketsPage} disabled={updatingTicket !== null} />}
           {!ticketsLoaded ? (
             !loadError && <DashboardLoader>Loading help requests…</DashboardLoader>
           ) : visibleTickets.length === 0 ? (
@@ -363,7 +370,7 @@ export default function MentorDesk({ teams, userId, activeView, onViewChange }: 
               <p style={{ margin: '4px 0 0', fontSize: '13px' }}>No help requests match these filters.</p>
             </div>
           ) : (
-            visibleTickets.map((ticket) => (
+            ticketsPage.items.map((ticket) => (
                 <div
                   key={ticket.id}
                   style={{
@@ -539,12 +546,12 @@ export default function MentorDesk({ teams, userId, activeView, onViewChange }: 
         </div>
       ) : (
         <>
-      {notesError ? (
+      {canUsePrivateNotes && (notesError ? (
         <div role="alert">
           <p>{notesError}</p>
           <button type="button" className="btn-builder-white" onClick={() => void loadNotes()}>Retry notes</button>
         </div>
-      ) : !notesReady && <p role="status">Loading private notes…</p>}
+      ) : !notesReady && <p role="status">Loading private notes…</p>)}
       {/* Filter and Search Bar */}
       <div style={{
         background: '#FFFFFF',
@@ -600,6 +607,7 @@ export default function MentorDesk({ teams, userId, activeView, onViewChange }: 
         />
       </div>
 
+      <ListPagination label="Assigned mentor squads" pagination={rosterPage} disabled={savingTeamId !== null} />
       {/* Squad Cards Grid */}
       {filteredTeams.length === 0 ? (
         <div style={{
@@ -618,7 +626,7 @@ export default function MentorDesk({ teams, userId, activeView, onViewChange }: 
         </div>
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-          {filteredTeams.map((team) => (
+          {rosterPage.items.map((team) => (
             <div
               key={team.id}
               style={{
@@ -841,7 +849,7 @@ export default function MentorDesk({ teams, userId, activeView, onViewChange }: 
               )}
 
               {/* Mentor Advisory Notes */}
-              <div style={{
+              {canUsePrivateNotes && <div style={{
                 background: '#FFFBEB',
                 border: '1px solid #FDE68A',
                 borderRadius: '12px',
@@ -899,7 +907,7 @@ export default function MentorDesk({ teams, userId, activeView, onViewChange }: 
                     {savingTeamId === team.id ? 'Saving note…' : notes[team.id] !== undefined && !notes[team.id].trim() && savedNotes[team.id] ? 'Clear saved note' : 'Save advisory note'}
                   </button>
                 </div>
-              </div>
+              </div>}
             </div>
           ))}
         </div>

@@ -1,11 +1,55 @@
+import { REGISTRATION_PLANS } from '../../../../../../shared/registration-plans';
+import ListPagination, { useListPagination } from '../../../ListPagination';
 import React, { useState } from 'react';
 import { mediumColors } from './admin-record-colors';
 import type { SquadRegistration } from './admin-roster-types';
 
 type TableEdit = { teamId: string; value: string; conflict?: string; error?: string };
 
+const registrationPlans = Object.values(REGISTRATION_PLANS);
+
+function recordedPlan(squad: SquadRegistration): string | undefined {
+  return squad.plan || squad.payment?.plan
+    || registrationPlans.find((plan) => plan.price === squad.originalPrice)?.id;
+}
+
+function isConfirmed(squad: SquadRegistration) {
+  return ['confirmed', 'checked_in'].includes(squad.status)
+    || ['success', 'paid', 'captured'].includes(squad.payment?.status || '');
+}
+
+function RegistrationPlanCounts({ squads }: { squads: SquadRegistration[] }) {
+  const counts = new Map(registrationPlans.map((plan) => [plan.id as string, {
+    name: plan.name, total: 0, confirmed: 0,
+  }]));
+  const other = { name: 'Other / not recorded', total: 0, confirmed: 0 };
+  for (const squad of squads) {
+    const plan = recordedPlan(squad);
+    const count = (plan ? counts.get(plan) : undefined) ?? other;
+    count.total++;
+    if (isConfirmed(squad)) count.confirmed++;
+  }
+  const groups = [...counts.values(), ...(other.total ? [other] : [])];
+
+  return (
+    <section className="admin-squad-plan-counts" aria-labelledby="admin-squad-plan-counts-title">
+      <h3 id="admin-squad-plan-counts-title">Registrations by plan</h3>
+      <p>Counts cover the full list, before search or filters.</p>
+      <dl>
+        {groups.map(({ name, total, confirmed }) => (
+          <div key={name}>
+            <dt>{name}</dt>
+            <dd><strong>{total}</strong> {total === 1 ? 'squad' : 'squads'} <span>· {confirmed} confirmed</span></dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  );
+}
+
 interface AdminSquadRosterProps {
   adminRegistrations: SquadRegistration[];
+  readOnly?: boolean;
   activeSubView: 'squads' | 'seating';
   linkedSquadId: string | null;
   apiBase: string;
@@ -17,7 +61,7 @@ interface AdminSquadRosterProps {
 }
 
 export default function AdminSquadRoster({
-  adminRegistrations, activeSubView, linkedSquadId, apiBase, token,
+  adminRegistrations, readOnly = false, activeSubView, linkedSquadId, apiBase, token,
   onRefresh, onTableSaved, statusFilter, setStatusFilter,
 }: AdminSquadRosterProps) {
   const isSeating = activeSubView === 'seating';
@@ -34,6 +78,7 @@ export default function AdminSquadRoster({
   const [copiedTeamId, setCopiedTeamId] = useState<string | null>(null);
 
   const saveTable = async (edit: TableEdit, teamName: string) => {
+    if (readOnly) return;
     setSavingTable(true);
     setTableNotice('');
     try {
@@ -83,15 +128,15 @@ export default function AdminSquadRoster({
       || Boolean(queryDigits && phones.some((phone) => phone?.replace(/\D/g, '').includes(queryDigits)));
 
     const matchesMedium = mediumFilter === 'all' || (t.medium || '').toLowerCase() === mediumFilter;
-    const confirmed = ['confirmed', 'checked_in'].includes(t.status) || ['success', 'captured'].includes(t.payment?.status || '');
-    const matchesStatus = statusFilter === 'all' || (statusFilter === 'confirmed' ? confirmed : !confirmed);
+    const matchesStatus = statusFilter === 'all' || (statusFilter === 'confirmed' ? isConfirmed(t) : !isConfirmed(t));
 
     return matchesSearch && matchesMedium && matchesStatus && (!isSeating || !unassignedOnly || !t.tableNumber?.trim());
   });
 
+  const pages = useListPagination(filteredSquads, JSON.stringify([activeSubView, searchSquad, mediumFilter, statusFilter, unassignedOnly, readOnly]));
   const displayedSquads = linkedSquadId
     ? adminRegistrations.filter((team) => team.id === linkedSquadId)
-    : filteredSquads;
+    : pages.items;
 
   const closeSquad = () => {
     setTableEdit(null);
@@ -100,7 +145,7 @@ export default function AdminSquadRoster({
 
   const handleStaffAssignment = async (event: React.SubmitEvent, teamId: string) => {
     event.preventDefault();
-    if (!token) return;
+    if (readOnly || !token) return;
     setAssigningTeamId(teamId);
     try {
       const res = await fetch(`${apiBase}/api/admin/assignments`, {
@@ -119,7 +164,7 @@ export default function AdminSquadRoster({
   };
 
   const handleRemoveAssignment = async (teamId: string, assignment: NonNullable<SquadRegistration['assignments']>[number]) => {
-    if (!token) return;
+    if (readOnly || !token) return;
     setRemovingAssignmentId(assignment.id);
     try {
       const res = await fetch(`${apiBase}/api/admin/assignments/${teamId}/${assignment.staffId}/${assignment.assignmentType}`, {
@@ -138,6 +183,7 @@ export default function AdminSquadRoster({
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+      {!isSeating && !linkedSquadId && <RegistrationPlanCounts squads={adminRegistrations} />}
       {/* Filter Bar */}
       <div style={{
         background: '#FFFFFF',
@@ -233,6 +279,7 @@ export default function AdminSquadRoster({
         </label>}
       </div>
 
+      {!linkedSquadId && <ListPagination label={isSeating ? "Seating" : "Squads"} pagination={pages} disabled={savingTable} />}
       {linkedSquadId && (
         <button className="admin-squad-back-button" type="button" disabled={savingTable} onClick={closeSquad}>
           ← Back to all squads
@@ -271,6 +318,8 @@ export default function AdminSquadRoster({
                 {displayedSquads.map((team) => {
                   const med = (team.medium || 'software').toLowerCase();
                   const medStyle = mediumColors[med] || mediumColors.software;
+                  const plan = recordedPlan(team);
+                  const includesMeals = plan === 'team_pass_meals';
                   const isExpanded = linkedSquadId === team.id;
                   const participants = team.participants || [];
                   const assignments = team.assignments || [];
@@ -314,16 +363,16 @@ export default function AdminSquadRoster({
                           <span style={{
                             display: 'inline-flex',
                             alignItems: 'center',
-                            border: `1px solid ${(team.plan || team.payment?.plan) === 'team_pass_meals' ? '#A7F3D0' : '#CBD5E1'}`,
+                            border: `1px solid ${includesMeals ? '#A7F3D0' : '#CBD5E1'}`,
                             borderRadius: '5px',
                             padding: '3px 7px',
-                            background: (team.plan || team.payment?.plan) === 'team_pass_meals' ? '#ECFDF5' : '#F8FAFC',
-                            color: (team.plan || team.payment?.plan) === 'team_pass_meals' ? '#047857' : '#475569',
+                            background: includesMeals ? '#ECFDF5' : '#F8FAFC',
+                            color: includesMeals ? '#047857' : '#475569',
                             fontSize: '10.5px',
                             fontWeight: 700,
                             whiteSpace: 'nowrap',
                           }}>
-                            {(team.plan || team.payment?.plan) === 'team_pass_meals' ? 'Team Pass + Meals' : (team.plan || team.payment?.plan) === 'team_pass' ? 'Team Pass' : team.plan || team.payment?.plan || (team.originalPrice === 1199 ? 'Team Pass + Meals' : team.originalPrice === 499 ? 'Team Pass' : 'Not recorded')}
+                            {registrationPlans.find((entry) => entry.id === plan)?.name ?? plan ?? 'Not recorded'}
                           </span>
                         </td>
 
@@ -401,10 +450,10 @@ export default function AdminSquadRoster({
                                   <div className="admin-squad-detail-label">Table allocation</div>
                                   <p>{team.tableNumber?.trim() || 'Unassigned'}</p>
                                 </div>
-                                {!isSeating && (
+                                {!isSeating && !readOnly && (
                                   <a className="btn-builder-white" href={`#admin/seating?squad=${encodeURIComponent(team.id)}`}>Manage seating</a>
                                 )}
-                                {isSeating && tableEdit?.teamId !== team.id && (
+                                {isSeating && !readOnly && tableEdit?.teamId !== team.id && (
                                   <button
                                     type="button"
                                     className="btn-builder-white"
@@ -419,7 +468,7 @@ export default function AdminSquadRoster({
                                   </button>
                                 )}
                               </div>
-                              {isSeating && tableEdit && tableEdit.teamId === team.id && (
+                              {isSeating && !readOnly && tableEdit && tableEdit.teamId === team.id && (
                                 <form
                                   onSubmit={(event) => {
                                     event.preventDefault();
@@ -458,7 +507,7 @@ export default function AdminSquadRoster({
                               <div className="admin-squad-detail-label">Registration payment</div>
                               <p>{team.payment?.status ? `Latest payment: ${team.payment.status}` : 'No payment status recorded'}</p>
                               {typeof team.amountPaid === 'number' && <p>Recorded amount paid: ₹{team.amountPaid.toLocaleString('en-IN')}</p>}
-                              {team.plan === 'team_pass' && (
+                              {!readOnly && team.plan === 'team_pass' && (
                                 <a className="btn-builder-white" href={`#admin/upgrades?squad=${encodeURIComponent(team.id)}`}>Review plan upgrade</a>
                               )}
                             </div>
@@ -469,9 +518,9 @@ export default function AdminSquadRoster({
                             <div style={{ fontSize: '11px', fontWeight: 800, marginBottom: '6px', color: '#0B0F19', fontFamily: "'Space Grotesk', sans-serif" }}>
                               ROSTER MEMBERS ({participants.length}):
                               {' '}
-                              <a href={`/desk/consent?squad=${encodeURIComponent(team.id)}`}>Open squad in Desk Consent</a>
+                              {!readOnly && <a href={`/desk/consent?squad=${encodeURIComponent(team.id)}`}>Open squad in Desk Consent</a>}
                             </div>
-                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '8px' }}>
+                            <div className="admin-squad-roster-grid">
                               {participants.map((p, pIdx) => (
                                 <div
                                   key={pIdx}
@@ -483,7 +532,7 @@ export default function AdminSquadRoster({
                                     fontSize: '11px',
                                   }}
                                 >
-                                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                  <div className="admin-squad-member-heading">
                                     <span style={{ fontWeight: 700, color: '#0B0F19' }}>{p.name}</span>
                                     {p.isCaptain && (
                                       <span style={{ fontSize: '9px', fontWeight: 800, color: '#FF5500', background: '#FFF1EB', padding: '1px 5px', borderRadius: '3px' }}>
@@ -502,7 +551,7 @@ export default function AdminSquadRoster({
                                 </div>
                               ))}
                             </div>
-                            <div style={{ marginTop: '14px', paddingTop: '12px', borderTop: '1px solid #E2E8F0', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '12px' }}>
+                            <div className="admin-squad-assignments-grid">
                               <div>
                                 <div style={{ fontSize: '10px', fontWeight: 800, color: '#B45309', fontFamily: "'JetBrains Mono', monospace", marginBottom: '6px' }}>ASSIGNED MENTORS ({mentorAssignments.length})</div>
                                 {mentorAssignments.length === 0 ? <div style={{ fontSize: '11px', color: '#64748B' }}>No mentor assigned.</div> : mentorAssignments.map((assignment) => (
@@ -514,7 +563,7 @@ export default function AdminSquadRoster({
                               </div>
                               <div>
                                 <div style={{ fontSize: '10px', fontWeight: 800, color: '#4338CA', fontFamily: "'JetBrains Mono', monospace", marginBottom: '6px' }}>ASSIGNED JUDGES ({juryAssignments.length})</div>
-                                <a href={`#admin/deliberation?tab=assignments&squad=${encodeURIComponent(team.id)}`}>View judge assignments</a>
+                                {!readOnly && <a href={`#admin/deliberation?tab=assignments&squad=${encodeURIComponent(team.id)}`}>View judge assignments</a>}
                                 {juryAssignments.length === 0 ? <div style={{ fontSize: '11px', color: '#64748B' }}>No judge assigned.</div> : juryAssignments.map((assignment) => (
                                   <div key={assignment.id} style={{ display: 'flex', justifyContent: 'space-between', gap: '8px', alignItems: 'center', background: '#EEF2FF', border: '1px solid #C7D2FE', borderRadius: '6px', padding: '6px 8px', marginBottom: '5px' }}>
                                     <div style={{ minWidth: 0 }}><div style={{ fontSize: '11px', fontWeight: 700, overflowWrap: 'anywhere' }}>{assignment.staff?.fullName || assignment.staff?.email || 'Assigned judge'}</div><div style={{ fontSize: '10px', color: '#4F46E5', overflowWrap: 'anywhere' }}>{assignment.staff?.email}</div></div>
@@ -532,14 +581,14 @@ export default function AdminSquadRoster({
                                 </div>
                               ))}
                             </div>
-                            <form onSubmit={(event) => handleStaffAssignment(event, team.id)} style={{ marginTop: '12px', paddingTop: '12px', borderTop: '1px solid #E2E8F0', display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
+                            {!readOnly && <form onSubmit={(event) => handleStaffAssignment(event, team.id)} style={{ marginTop: '12px', paddingTop: '12px', borderTop: '1px solid #E2E8F0', display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
                               <strong style={{ fontSize: '11px' }}>Assign staff</strong>
                               <input maxLength={150} required type="email" value={assignmentEmail} onChange={(e) => setAssignmentEmail(e.target.value)} placeholder="Mentor or judge email" style={{ flex: '1 1 190px', padding: '7px', border: '1px solid #CBD5E1', borderRadius: '6px', fontSize: '11px' }} />
                               <select value={assignmentType} onChange={(e) => setAssignmentType(e.target.value as 'mentor' | 'jury')} style={{ padding: '7px', border: '1px solid #CBD5E1', borderRadius: '6px', fontSize: '11px' }}>
                                 <option value="mentor">Mentor</option><option value="jury">Jury</option>
                               </select>
                               <button type="submit" disabled={assigningTeamId === team.id} className="btn-builder" style={{ padding: '7px 10px', cursor: 'pointer', fontSize: '11px' }}>{assigningTeamId === team.id ? 'Assigning…' : 'Assign'}</button>
-                            </form>
+                            </form>}
                             </>}
                           </td>
                         </tr>

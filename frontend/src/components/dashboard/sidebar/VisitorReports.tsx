@@ -1,3 +1,4 @@
+import ListPagination, { useListPagination } from '../../ListPagination';
 import DashboardLoader from '../DashboardLoader';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import DashboardStatus from '../DashboardStatus';
@@ -85,6 +86,8 @@ export function VisitorReport({ apiBase, token, endpoint, view, admin = false }:
     return () => { activeRead.current?.abort(); activeRead.current = null; };
   }, [load]);
 
+  const pages = useListPagination(visitors, endpoint);
+
   return (
     <section className="dashboard-panel visitor-report">
       <div className="visitor-report-head">
@@ -108,7 +111,8 @@ export function VisitorReport({ apiBase, token, endpoint, view, admin = false }:
           <article><span>UPI collected</span><strong>{money(summary.upiAmount)}</strong><small>Verified UTR entries</small></article>
           <article className="visitor-stat-total"><span>Total collected</span><strong>{money(summary.totalCollected)}</strong><small>Cash + UPI visitor fees</small></article>
         </div>
-      ) : visitors.length ? (
+      ) : visitors.length ? (<>
+        <ListPagination label="Visitors" pagination={pages} />
         <DashboardTable label="Visitor register" minWidth={840}>
           <thead>
             <tr>
@@ -121,7 +125,7 @@ export function VisitorReport({ apiBase, token, endpoint, view, admin = false }:
             </tr>
           </thead>
           <tbody>
-            {visitors.map((visitor) => (
+            {pages.items.map((visitor) => (
               <tr key={visitor.id}>
                 <td>
                   <strong>{visitor.fullName}</strong>
@@ -143,7 +147,7 @@ export function VisitorReport({ apiBase, token, endpoint, view, admin = false }:
             ))}
           </tbody>
         </DashboardTable>
-      ) : <p className="dashboard-empty">No visitors have been recorded yet.</p>)}
+      </>) : <p className="dashboard-empty">No visitors have been recorded yet.</p>)}
     </section>
   );
 }

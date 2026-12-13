@@ -66,3 +66,18 @@ test('advisory notes only confirm after saving, retain failed drafts, and surviv
   await page.reload();
   await expect(editor).toHaveValue('');
 });
+
+
+test('Coordinator roster does not request or expose mentor-private notes', async ({ page }) => {
+  let notesRequests = 0;
+  const teams = [{ id: '11111111-1111-4111-8111-111111111111', teamName: 'Coordinator Fixture Team', problemStatement: 'Fixture Project', medium: 'software', status: 'confirmed', captainName: 'Fixture Captain', captainEmail: 'captain@example.test', participantCount: 0, participants: [] }];
+  await dashboard(page, 'coordinator', 'mentorTeams', (route, path) => {
+    if (path === '/api/mentor/teams') return ok(route, { totalTeams: 1, teams });
+    if (path.startsWith('/api/mentor/notes')) { notesRequests++; return route.fulfill({ status: 403, json: { success: false } }); }
+  });
+  await expect(page.getByText('Coordinator Fixture Team', { exact: true })).toBeVisible();
+  await expect(page.getByText(/Private notes couldn’t be loaded/)).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Retry notes' })).toHaveCount(0);
+  await expect(page.getByRole('textbox', { name: 'Private note for Coordinator Fixture Team' })).toHaveCount(0);
+  expect(notesRequests).toBe(0);
+});

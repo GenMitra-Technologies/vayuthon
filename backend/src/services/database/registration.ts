@@ -159,6 +159,7 @@ export class RegistrationService {
     spotPrices?: { teamPass: number; meals: number; surcharge: number };
     isAdminRegistration?: boolean;
     deferredPublicCheckout?: boolean;
+    waitlistActor?: string;
     attribution?: Record<string, unknown>;
   }) {
     this.connection.assertCanExecute();
@@ -185,7 +186,7 @@ export class RegistrationService {
     }
 
     if (this.connection.isLive && this.connection.client) {
-      const functionName = params.deferredPublicCheckout ? 'create_deferred_public_team'
+      const functionName = params.waitlistActor ? 'create_waitlist_granted_team' : params.deferredPublicCheckout ? 'create_deferred_public_team'
         : params.spotPrices ? 'create_priced_spot_team' : params.isAdminRegistration
         ? 'create_admin_team_with_participants'
         : params.hardwareDetails?.trim() ? 'create_team_with_hardware' : 'create_team_with_participants';
@@ -220,9 +221,10 @@ export class RegistrationService {
         p_original_fee: params.originalPrice ?? params.fee,
         p_discount_amount: params.couponDiscount ?? 0,
         p_coupon_reservation_id: params.couponReservationId ?? null,
-        ...(['create_deferred_public_team', 'create_team_with_hardware'].includes(functionName)
+        ...(['create_deferred_public_team', 'create_waitlist_granted_team', 'create_team_with_hardware'].includes(functionName)
           ? { p_hardware_details: params.hardwareDetails?.trim() || null }
           : {}),
+        ...(params.waitlistActor ? { p_waitlist_actor: params.waitlistActor } : {}),
       });
 
       if (error) {
@@ -237,7 +239,7 @@ export class RegistrationService {
       // Older spot/admin RPCs have no wrapper yet, so keep their follow-up
       // update best-effort: a secondary write failure must not tell the caller
       // that an already-created squad failed to register.
-      if (params.hardwareDetails?.trim() && data?.team_id && !['create_deferred_public_team', 'create_team_with_hardware'].includes(functionName)) {
+      if (params.hardwareDetails?.trim() && data?.team_id && !['create_deferred_public_team', 'create_waitlist_granted_team', 'create_team_with_hardware'].includes(functionName)) {
         const { error: detailsError } = await this.connection.client
           .from('teams')
           .update({ hardware_details: params.hardwareDetails.trim() })
@@ -254,7 +256,7 @@ export class RegistrationService {
           .eq('email', cleanCaptainEmail)
           .maybeSingle();
 
-        if (existingProfile?.id && data?.team_id) {
+        if (!params.waitlistActor && existingProfile?.id && data?.team_id) {
           await this.connection.client
             .from('teams')
             .update({ captain_user_id: existingProfile.id })

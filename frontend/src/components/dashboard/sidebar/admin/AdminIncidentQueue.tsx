@@ -1,3 +1,4 @@
+import ListPagination, { useListPagination } from '../../../ListPagination';
 import DashboardLoader from '../../DashboardLoader';
 import { useEffect, useRef, useState } from 'react';
 
@@ -116,6 +117,7 @@ export default function AdminIncidentQueue({ apiBase, token }: { apiBase: string
   }
 
   const visibleIncidents = openOnly ? incidents.filter((incident) => incident.status !== 'resolved') : incidents;
+  const pages = useListPagination(visibleIncidents, String(openOnly));
 
   return (
     <section className="dashboard-panel" aria-labelledby="incident-queue-heading">
@@ -132,7 +134,8 @@ export default function AdminIncidentQueue({ apiBase, token }: { apiBase: string
       {updateError && <p role="alert">{updateError}</p>}
       {hasSnapshot && (
         <div className="dashboard-list">
-          {visibleIncidents.map((incident) => (
+          <ListPagination label="Incidents" pagination={pages} disabled={loading || Boolean(saving)} />
+          {pages.items.map((incident) => (
             <article className="dashboard-list-card" key={incident.id}>
               <div className="dashboard-list-card-copy">
                 <strong>{incident.title}</strong>

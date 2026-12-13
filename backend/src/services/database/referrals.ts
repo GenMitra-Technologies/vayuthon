@@ -589,7 +589,7 @@ export class ReferralsService {
       const client = this.connection.client;
       const rows = await readAllPages<any>(async (from, to) => {
         const page = await client.from('teams')
-          .select('id, referrer_type, referred_by_code, created_at, payments(status,amount,verified_at,created_at), referral_exclusions(restored_at)',
+          .select('id, public_id, team_name, referrer_type, referred_by_code, created_at, payments(status,amount,verified_at,created_at), referral_exclusions(restored_at)',
             from === 0 ? { count: 'exact' } : undefined)
           .eq('edition_slug', editionSlug)
           .in('status', ['confirmed', 'checked_in'])
@@ -613,18 +613,26 @@ export class ReferralsService {
     }
 
     const cutoff = config.referrals_contest_end_at ? new Date(config.referrals_contest_end_at).getTime() : null;
-    const referredPaidTeams = allTeams.filter((team: any) => {
-      if (!team.referred_by_code) return false;
+    const referredPaidTeams = allTeams.flatMap((team: any) => {
+      if (!team.referred_by_code) return [];
       const payments = team.payments || [];
-      if (payments.some((payment: any) => ['refunded', 'cancelled', 'chargeback'].includes(payment.status) || payment.refunded === true)) return false;
+      if (payments.some((payment: any) => ['refunded', 'cancelled', 'chargeback'].includes(payment.status) || payment.refunded === true)) return [];
       const payment = payments.find((item: any) => item.status === 'success' && Number(item.amount) > 0);
-      if (!payment) return false;
-      const paidAt = new Date(payment.verified_at || payment.created_at || team.created_at).getTime();
-      return cutoff === null || Number.isNaN(cutoff) || paidAt <= cutoff;
+      if (!payment) return [];
+      const paidAt = payment.verified_at || payment.created_at || team.created_at;
+      if (cutoff !== null && !Number.isNaN(cutoff) && !(Date.parse(paidAt) <= cutoff)) return [];
+      return [{
+        id: team.id,
+        publicId: team.public_id ?? null,
+        teamName: team.team_name || 'Unnamed squad',
+        referrerType: team.referrer_type ?? null,
+        referralCode: team.referred_by_code,
+        paidAt,
+      }];
     });
-    const totalSquadReferrals = referredPaidTeams.filter((t) => t.referrer_type === 'squad').length;
+    const totalSquadReferrals = referredPaidTeams.filter((t) => t.referrerType === 'squad').length;
     const totalAmbassadorReferrals = referredPaidTeams.filter((t) =>
-      ['student_ambassador', 'influencer'].includes(t.referrer_type)
+      ['student_ambassador', 'influencer'].includes(t.referrerType)
     ).length;
 
     const allSuspiciousFlags = ambassadors.flatMap((a) => a.suspiciousFlags);
@@ -652,6 +660,7 @@ export class ReferralsService {
         ambassadorsSuspended: ambassadors.filter((a) => a.status === 'suspended').length,
         ambassadorsDisqualified: ambassadors.filter((a) => a.status === 'disqualified').length,
       },
+      paidReferrals: referredPaidTeams.sort((a, b) => Date.parse(b.paidAt) - Date.parse(a.paidAt) || String(a.id).localeCompare(String(b.id))),
       suspiciousFlags: [...new Set(allSuspiciousFlags)],
       hasFinalSnapshot,
       needsFinalSnapshot: Boolean(config.referrals_contest_end_at && new Date(config.referrals_contest_end_at).getTime() <= Date.now() && !hasFinalSnapshot),

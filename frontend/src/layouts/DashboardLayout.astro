@@ -6,10 +6,12 @@ interface Props {
   title?: string;
   description?: string;
   privatePage?: boolean;
+  workspaceMenu?: boolean;
 }
 
 const {
   privatePage = false,
+  workspaceMenu = false,
   title = 'Portal Hub — VAYUTHON',
   description = 'Participant and Squad management workspace for VAYUTHON 2026.',
 } = Astro.props;
@@ -101,6 +103,15 @@ const canonicalUrl = new URL(Astro.url.pathname, `${siteUrl}/`).toString();
         <a href="/contact" target="_blank" rel="noopener noreferrer" class="app-utility-link">
           Helpdesk
         </a>
+        {workspaceMenu && (
+          <button id="dashboardWorkspaceMenuButton" class="app-header-hamburger app-workspace-menu"
+            type="button" aria-label="Open workspace menu" aria-haspopup="dialog" aria-expanded="false"
+            aria-controls="dashboardWorkspaceDrawer" hidden>
+            <span class="hamburger-bar" aria-hidden="true"></span>
+            <span class="hamburger-bar" aria-hidden="true"></span>
+            <span class="hamburger-bar" aria-hidden="true"></span>
+          </button>
+        )}
         <button id="appHeaderLogoutBtn" type="button" class="app-signout-btn">
           Sign Out
         </button>

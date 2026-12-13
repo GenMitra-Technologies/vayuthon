@@ -7,7 +7,7 @@ type Broadcast = {
   title: string;
   published_at: string;
   sender_id: string;
-  audience: { kind: 'confirmed' | 'selected' | 'roles'; members?: 'captains' | 'all'; roles?: string[]; squadIds?: string[] };
+  audience: { kind: 'confirmed' | 'selected' | 'roles' | 'pending_squad'; scope?: 'all' | 'selected'; members?: 'captains' | 'all'; roles?: string[]; squadIds?: string[] };
   dashboard_count: number;
   email_counts: Record<string, number>;
 };
@@ -15,6 +15,7 @@ type Broadcast = {
 const roleLabel = (role: string) => role.replace(/_/g, ' ').replace(/^./, letter => letter.toUpperCase());
 
 function audienceLabel(audience: Broadcast['audience']) {
+  if (audience.kind === 'pending_squad') return audience.scope === 'all' ? 'All eligible pending-squad accounts' : 'Selected pending-squad accounts';
   if (audience.kind === 'roles') return audience.roles?.map(roleLabel).join(', ');
   const squads = audience.kind === 'confirmed' ? 'All confirmed squads' : `${audience.squadIds?.length} selected squads`;
   return `${squads} · ${audience.members === 'all' ? 'All members' : 'Captains'}`;
@@ -241,7 +242,7 @@ export default function AdminTargetedBroadcasts({ apiBase, token, refreshVersion
             <div className="dashboard-list-card-copy">
               <strong>{item.title}</strong>
               <span>{audienceLabel(item.audience)} · {new Date(item.published_at).toLocaleString()}</span>
-              <span>Sender {item.sender_id} · {item.dashboard_count} dashboard recipients</span>
+              <span>Sender {item.sender_id} · {item.audience.kind === 'pending_squad' ? 'Email only' : `${item.dashboard_count} dashboard recipients`}</span>
               {Object.keys(item.email_counts).length > 0 && (
                 <span>Email · {Object.entries(item.email_counts).map(([state, count]) => `${count} ${state}`).join(' · ')}</span>
               )}

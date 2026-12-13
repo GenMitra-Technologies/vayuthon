@@ -1,3 +1,4 @@
+import { closeExpiredRegistrationCheckouts } from './services/close-expired-registration-checkouts.ts';
 import { isAllowedOrigin } from './utils/allowed-origins.ts';
 export { isAllowedOrigin } from './utils/allowed-origins.ts';
 import { broadcastFeedRouter } from './routes/targeted-broadcasts.ts';
@@ -13,9 +14,11 @@ import { registrationsRouter } from './routes/registrations.ts';
 import { paymentsRouter } from './routes/payments.ts';
 import { staffBadgeRouter } from './routes/admin-badges.ts';
 import { adminRouter } from './routes/admin.ts';
+import { showcaseManagementRouter, showcasePresentationRouter } from './routes/showcase-registration.ts';
 import { authRouter } from './routes/auth.ts';
 import { squadRouter } from './routes/squad.ts';
 import { judgeRouter } from './routes/judge.ts';
+import { reviewerRouter } from './routes/reviewer.ts';
 import { mentorRouter } from './routes/mentor.ts';
 import { volunteerRouter } from './routes/volunteer.ts';
 import { coordinatorRouter } from './routes/coordinator.ts';
@@ -123,11 +126,13 @@ app.use('/api/registrations/feedback', rateLimiter({ limit: 30, windowSeconds: 6
 app.use('/api/registrations/unsubscribe', rateLimiter({ limit: 30, windowSeconds: 60 }));
 app.use('/api/onboarder/captains', rateLimiter({ limit: 20, windowSeconds: 60 }));
 app.use('/api/onboarder/cash-payments/*', rateLimiter({ limit: 30, windowSeconds: 60 }));
+app.use('/api/helpdesk/desk-collections/prepare', rateLimiter({ limit: 20, windowSeconds: 60 }));
 app.use('/api/helpdesk/*', rateLimiter({ limit: 40, windowSeconds: 60 }));
 app.use('/api/squad/spot-register', rateLimiter({ limit: 30, windowSeconds: 60 }));
 app.use('/api/squad/payment/retry', rateLimiter({ limit: 10, windowSeconds: 60 }));
 app.use('/api/payments/*', rateLimiter({ limit: 60, windowSeconds: 60 }));
 app.use('/api/admin/*', rateLimiter({ limit: 60, windowSeconds: 60 }));
+app.use('/api/showcase/*', rateLimiter({ limit: 60, windowSeconds: 60 }));
 app.use('/api/auth/register', rateLimiter({ limit: 20, windowSeconds: 60 }));
 app.use('/api/auth/login', rateLimiter({ limit: 30, windowSeconds: 60 }));
 app.use('/api/auth/refresh', rateLimiter({ limit: 20, windowSeconds: 60 }));
@@ -223,6 +228,8 @@ app.get('/api/health', (c) => {
 app.route('/api/config', configRouter);
 app.route('/api/registrations', registrationsRouter);
 app.route('/api/payments', paymentsRouter);
+app.route('/api/admin/showcase', showcaseManagementRouter);
+app.route('/api/showcase/presentation', showcasePresentationRouter);
 app.route('/api/admin', adminRouter);
 app.route('/api/event-badges', staffBadgeRouter);
 app.route('/api/auth', authRouter);
@@ -231,6 +238,7 @@ app.route('/api/consent', memberConsentRouter);
 app.route('/api/squad', squadRouter);
 app.route('/api/team-join', teamJoinRouter);
 app.route('/api/judge', judgeRouter);
+app.route('/api/reviewer', reviewerRouter);
 app.route('/api/mentor', mentorRouter);
 app.route('/api/volunteer', volunteerRouter);
 app.route('/api/coordinator', coordinatorRouter);
@@ -270,6 +278,14 @@ app.onError((err, c) => {
 export default Object.assign(app, {
   async scheduled(event: any, env: any, ctx: any) {
     const cron = event?.cron;
+    if (env.ENVIRONMENT === 'production' && ['29 18 15 12 *', '*/15 * * * *'].includes(cron)) {
+      try {
+        await closeExpiredRegistrationCheckouts(env);
+      } catch {
+        console.error('[Registration cutoff] Cashfree cleanup could not be verified; next scheduled pass retries.');
+      }
+      if (cron === '29 18 15 12 *') return;
+    }
     // Daily snapshot at 18:30 UTC or weekly at 03:30 UTC Monday
     if (!cron || cron === '30 18 * * *' || cron === '30 3 * * 1') {
       try {

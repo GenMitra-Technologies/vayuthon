@@ -513,3 +513,21 @@
 .admin-project-reports-judge-comments dt {
   font-weight: 650;
 }
+
+
+/* On short screens the header and action rows can consume the whole dialog.
+   Scroll the whole review rather than clipping the footer or squeezing the body. */
+@media (max-height: 480px) {
+  .admin-project-reports-editor {
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+
+  .admin-project-reports-editor > * {
+    flex-shrink: 0;
+  }
+
+  .admin-project-reports-review-body {
+    overflow: visible;
+  }
+}

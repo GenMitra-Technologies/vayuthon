@@ -1,3 +1,4 @@
+import ListPagination, { useListPagination } from '../../../ListPagination';
 import DashboardLoader from '../../DashboardLoader';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import DashboardStatus from '../../DashboardStatus';
@@ -198,6 +199,8 @@ export default function AdminRegistrationPlanUpgrades({ apiBase, token, squadId 
 
   const eligible = registrations.filter((registration) => registration.plan === 'team_pass' && (!squadId || registration.id === squadId));
 
+  const pages = useListPagination(eligible, squadId ?? '');
+
   return (
     <section className="dashboard-panel plan-upgrades">
       <div className="plan-upgrades-toolbar">
@@ -225,7 +228,8 @@ export default function AdminRegistrationPlanUpgrades({ apiBase, token, squadId 
         <p className="dashboard-empty">{squadId ? 'This squad has no Team Pass upgrade available.' : 'No Team Pass registrations are available to upgrade.'}</p>
       ) : (
         <div className="plan-upgrades-list">
-          {eligible.map((registration) => {
+          <ListPagination label="Plan upgrades" pagination={pages} disabled={writesDisabled} />
+          {pages.items.map((registration) => {
             const pending = registration.pendingUpgrade;
             return (
               <article className="plan-upgrades-row" key={registration.id}>

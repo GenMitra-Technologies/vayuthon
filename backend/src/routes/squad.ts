@@ -1,3 +1,4 @@
+import { registrationCutoffReached, checkoutClosedMessage } from '../utils/registration-cutoff.ts';
 import { cashfreeOrdersForPlanChange, currentRegistrationPayments, isPlanChangeCaptain, pendingRegistrationPlanOptions, planChangeLocked } from '../services/pending-registration-plan.ts';
 import { dispatchConfirmationEmailSafe } from './payments.ts';
 import { getRegistrationPlan, getSpotRegistrationPlans } from '../../../shared/registration-plans.ts';
@@ -197,7 +198,8 @@ async function getWorkspaceTeam(c: any, scope: keyof typeof teamSelects) {
   }
   const referralStats = user.impersonation && user.impersonation.mode !== 'account' ? null : await db.getSquadReferralStats(team.id, config?.edition_slug || team.edition_slug).catch(() => null);
   const payload = teamPayload(team, user, config, referralStats);
-  const planChangeOptions = scope === 'payment' && isPlanChangeCaptain(team, user)
+  const checkoutClosed = scope === 'payment' && registrationCutoffReached(config?.registration_close_at);
+  const planChangeOptions = scope === 'payment' && !checkoutClosed && isPlanChangeCaptain(team, user)
     ? pendingRegistrationPlanOptions(team, config) : [];
   if (scope === 'payment' && payload.payment?.status === 'success') {
     const payment = displayedPayment(team.payments);
@@ -213,6 +215,7 @@ async function getWorkspaceTeam(c: any, scope: keyof typeof teamSelects) {
       ...payload,
       payment: payload.payment ?? null,
       hasPaymentReceipt: (team.payments || []).some(canIssueReceipt),
+      checkoutClosed,
       planChangeOptions,
       planChangeCancelsCheckout: planChangeOptions.length > 0 && cashfreeOrdersForPlanChange(team).length > 0,
     } : payload,
@@ -260,6 +263,9 @@ squadRouter.patch('/payment/plan', async (c) => {
     if (!team) return c.json({ success: false, error: 'No squad registration was found for this account.' }, 404);
     if (!isPlanChangeCaptain(team, user)) return c.json({ success: false, error: 'Only the squad captain can change the registration plan.' }, 403);
     const config = await db.getEventConfig(team.edition_slug || c.env.EDITION_SLUG || '2026');
+    if (registrationCutoffReached(config.registration_close_at)) {
+      return c.json({ success: false, error: checkoutClosedMessage(config.registration_close_at) }, 410);
+    }
     const options = pendingRegistrationPlanOptions(team, config);
     const currentPlan = team.registration_plan || team.registration_plan_id;
     const orders = cashfreeOrdersForPlanChange(team);
@@ -364,6 +370,9 @@ squadRouter.get('/payment/gateways', async (c) => {
     return c.json({ success: true, gateways: [], locked: true });
   }
   const config = await db.getEventConfig(team.edition_slug || c.env.EDITION_SLUG || '2026');
+  if (registrationCutoffReached(config.registration_close_at)) {
+    return c.json({ success: false, error: checkoutClosedMessage(config.registration_close_at) }, 410);
+  }
   const gateways = config.public_checkout_enabled === true && Array.isArray(config.enabled_payment_gateways)
     ? config.enabled_payment_gateways.filter((gateway: unknown) => gateway === 'razorpay' || gateway === 'cashfree')
     : [];
@@ -431,7 +440,7 @@ squadRouter.post('/payment/retry', async (c) => {
   const user = c.get('user');
   const db = new DatabaseService(c.env);
   const team = await getUserSquad(db, user,
-    'id, edition_slug, team_name, captain_name, captain_email, captain_phone, status, registration_plan, registration_plan_id, public_checkout_deferred, original_price, coupon_discount, amount_paid, payments(order_id, provider, amount, amount_subunits, currency, status, receipt, created_at, plan_change_retired_at)'
+    'id, edition_slug, team_name, captain_user_id, captain_name, captain_email, captain_phone, status, registration_plan, registration_plan_id, public_checkout_deferred, original_price, coupon_discount, amount_paid, payments(order_id, provider, amount, amount_subunits, currency, status, receipt, created_at, plan_change_retired_at)'
   );
 
   if (!team) return c.json({ success: false, error: 'No squad registration was found for this account.' }, 404);
@@ -447,6 +456,23 @@ squadRouter.post('/payment/retry', async (c) => {
   }
 
   const current = payments[0];
+  const editionSlug = team.edition_slug || c.env.EDITION_SLUG || '2026';
+  const config = await db.getEventConfig(editionSlug);
+  const closeAt = config.registration_close_at;
+  const closed = () => c.json({ success: false, error: checkoutClosedMessage(closeAt) }, 410);
+  if (registrationCutoffReached(closeAt)) return closed();
+  // At capacity only the signed-in captain of the exact squad created by
+  // the single-use grant may open or retry that squad's checkout.
+  if ((await db.getRegistrationCapacity(editionSlug, config)).full) {
+    let approved = false;
+    if (!user.impersonation && team.captain_user_id === user.id) {
+      try { approved = (await db.waitlistCaptainGrants(editionSlug, user.id, team.id)).length === 1; }
+      catch { return c.json({ success: false, error: 'Could not verify waitlist checkout access.' }, 503); }
+    }
+    if (!approved) return c.json({ success: false, error: CAPACITY_FULL_MESSAGE, full: true }, 409);
+    if (team.status !== 'pending_payment' || config.status !== 'REGISTRATION_OPEN'
+      || (config.registration_open_at && Date.now() < Date.parse(config.registration_open_at))) return closed();
+  }
   let requestedProvider: 'razorpay' | 'cashfree' | undefined;
   try {
     const body = await c.req.json<{ provider?: unknown }>();
@@ -457,10 +483,6 @@ squadRouter.post('/payment/retry', async (c) => {
   }
   if (!current) {
     if (!requestedProvider) return c.json({ success: false, error: 'Choose a payment gateway to continue.' }, 400);
-    const config = await db.getEventConfig(team.edition_slug || c.env.EDITION_SLUG || '2026');
-    if ((await db.getRegistrationCapacity(team.edition_slug || c.env.EDITION_SLUG || '2026', config)).full) {
-      return c.json({ success: false, error: CAPACITY_FULL_MESSAGE, full: true }, 409);
-    }
     const enabledGateways = Array.isArray(config.enabled_payment_gateways) ? config.enabled_payment_gateways : [];
     if (config.public_checkout_enabled !== true || !enabledGateways.includes(requestedProvider)) {
       return c.json({ success: false, error: `${requestedProvider === 'razorpay' ? 'Razorpay' : 'Cashfree'} checkout is not currently enabled by event administration.` }, 403);
@@ -476,10 +498,12 @@ squadRouter.post('/payment/retry', async (c) => {
       return c.json({ success: false, error: 'The stored payment amount is invalid. Contact event administration.' }, 409);
     }
     try {
+      if (registrationCutoffReached(closeAt)) return closed();
       const order = await new PaymentService(c.env).createOrder(requestedProvider, {
         teamId: team.id, teamName: team.team_name,
         editionSlug: team.edition_slug || c.env.EDITION_SLUG || '2026',
         amount, amountSubunits, currency: String(config.currency || 'INR').toUpperCase(),
+        orderExpiresAt: closeAt ?? undefined,
         customer: { name: team.captain_name, email: team.captain_email, phone: team.captain_phone },
       });
       await db.createPaymentAttempt({
@@ -489,6 +513,7 @@ squadRouter.post('/payment/retry', async (c) => {
         receipt: `RCPT-${String(team.id).slice(0, 8)}`,
         firstAttempt: { expectedPlan: team.registration_plan || team.registration_plan_id },
       });
+      if (registrationCutoffReached(closeAt)) return closed();
       return c.json({ success: true, status: 'pending_payment', payment: {
         provider: requestedProvider, orderId: order.orderId, paymentSessionId: order.paymentSessionId,
         checkoutKeyId: order.checkoutKeyId, amountSubunits: order.amountSubunits, amount,
@@ -499,15 +524,14 @@ squadRouter.post('/payment/retry', async (c) => {
       return c.json({ success: false, error: error.message || 'Unable to start payment checkout.' }, 502);
     }
   }
+  if (current.provider === 'cash_on_site' && String(current.order_id).startsWith('cash_desk_')) {
+    return c.json({ success: false, error: 'Your squad has switched to desk collection. Contact Helpdesk to complete payment.' }, 409);
+  }
   const targetProvider = requestedProvider || current.provider;
   if (targetProvider !== 'cashfree' && targetProvider !== 'razorpay') {
     return c.json({ success: false, error: 'Online retry is available only for Razorpay or Cashfree payments.' }, 400);
   }
 
-  const config = await db.getEventConfig(team.edition_slug || c.env.EDITION_SLUG || '2026');
-  if ((await db.getRegistrationCapacity(team.edition_slug || c.env.EDITION_SLUG || '2026', config)).full) {
-    return c.json({ success: false, error: CAPACITY_FULL_MESSAGE, full: true }, 409);
-  }
   const enabledGateways = Array.isArray(config.enabled_payment_gateways) ? config.enabled_payment_gateways : [];
   if (config.public_checkout_enabled !== true || !enabledGateways.includes(targetProvider)) {
     return c.json({ success: false, error: `${targetProvider === 'razorpay' ? 'Razorpay' : 'Cashfree'} checkout is not currently enabled by event administration.` }, 403);
@@ -572,6 +596,7 @@ squadRouter.post('/payment/retry', async (c) => {
       if (existingOrder.status !== 'created' && existingOrder.status !== 'attempted') {
         return c.json({ success: false, error: `Razorpay order cannot be resumed from status ${existingOrder.status}.` }, 409);
       }
+      if (registrationCutoffReached(closeAt)) return closed();
       const checkoutKeyId = paymentService.getRazorpayCheckoutKeyId();
       if (!checkoutKeyId) throw new Error('Razorpay checkout key is not configured.');
       return c.json({
@@ -606,6 +631,7 @@ squadRouter.post('/payment/retry', async (c) => {
         return c.json({ success: false, error: 'Cashfree is finishing cancellation of this checkout. Wait for confirmation before trying again.' }, 409);
       }
       if (existingOrder?.status === 'ACTIVE' && existingOrder.paymentSessionId && existingOrder.paymentMethods === 'upi') {
+        if (registrationCutoffReached(closeAt)) return closed();
         return c.json({
           success: true,
           status: 'pending_payment',
@@ -621,7 +647,9 @@ squadRouter.post('/payment/retry', async (c) => {
       }
     }
 
+    if (registrationCutoffReached(closeAt)) return closed();
     const order = await paymentService.createOrder(targetProvider, {
+      orderExpiresAt: closeAt ?? undefined,
       teamId: team.id,
       teamName: team.team_name,
       editionSlug: team.edition_slug || c.env.EDITION_SLUG || '2026',
@@ -651,6 +679,7 @@ squadRouter.post('/payment/retry', async (c) => {
       else await db.cloneDiscountReservationForPayment(team.id, targetPayment.order_id, order.orderId);
     }
 
+    if (registrationCutoffReached(closeAt)) return closed();
     return c.json({
       success: true,
       status: 'pending_payment',
@@ -1406,15 +1435,20 @@ squadRouter.on(['GET', 'POST'], '/accommodation', async (c) => {
   const db = new DatabaseService(c.env);
   const edition = c.env.EDITION_SLUG || '2026';
   try {
-    const squad = await getUserSquad(db, user, 'id, team_name, edition_slug, status, amount_paid, participants(id, name, is_captain, phone)');
+    const squad = await getUserSquad(db, user, 'id, team_name, edition_slug, captain_user_id, captain_email, status, amount_paid, participants(id, name, is_captain, phone)');
     if (!squad || squad.edition_slug !== edition) {
       return c.json({ success: false, error: 'No squad registration found for this edition.' }, 404);
     }
     const config = await db.getEventConfig(edition);
     const requestsOpen = isEditWindowOpen(config.accommodation_requests_enabled, config.accommodation_requests_close_at);
+    const legacyCaptainEmail = squad.captain_user_id == null && typeof squad.captain_email === 'string'
+      && user.email && squad.captain_email.trim().toLowerCase() === user.email.trim().toLowerCase()
+      ? squad.captain_email : undefined;
+    const applicantCaptain = !user.impersonation && (squad.captain_user_id === user.id || legacyCaptainEmail)
+      ? { id: user.id, legacyCaptainEmail } : undefined;
     if (c.req.method === 'GET') {
       c.header('Cache-Control', 'private, no-store');
-      const request = await db.accommodation.get(edition, squad.id);
+      const request = await db.accommodation.get(edition, squad.id, applicantCaptain);
       const eligible = isAccommodationEligible(squad);
       const roster = eligible ? squad.participants.map(({ id, name, is_captain }: { id: string; name: string; is_captain: boolean }) =>
         ({ id, name, isCaptain: Boolean(is_captain) })) : [];
@@ -1459,14 +1493,37 @@ squadRouter.on(['GET', 'POST'], '/accommodation', async (c) => {
     if ((body.needs != null && typeof body.needs !== 'string') || (needs && needs.length > 500)) {
       return invalid('Accessibility or rooming needs must be text of up to 500 characters.');
     }
-    const request = await db.accommodation.submit(edition, squad, origin, {
+    const selection = {
       memberIds, contactId, arrivalWindow, needs,
       consent: {
-        version: accommodationConsentVersion, outstation: true, college, boys, girls, hasMinors,
+        version: accommodationConsentVersion, outstation: true as const, college, boys, girls, hasMinors,
         guardianPermission: hasMinors && guardianPermission === true, acknowledgments,
         participantId: user.id, participantName: user.fullName,
       },
-    });
+    };
+    if (body.guestChange === true) {
+      if (!applicantCaptain) return c.json({ success: false, error: 'Only the captain who submitted the request can request guest changes.' }, 403);
+      const original = await db.accommodation.get(edition, squad.id, applicantCaptain);
+      const revision = body.expectedRevision;
+      if (!original || original.request_revision === undefined) {
+        return c.json({ success: false, error: 'Only the captain who submitted the request can request guest changes.' }, 403);
+      }
+      if (!Number.isSafeInteger(revision) || revision !== original.request_revision || original.guest_change_pending
+        || ['rejected', 'cancelled'].includes(original.status)) {
+        return c.json({ success: false, error: 'The request changed or is unavailable. Reload it before trying again.' }, 409);
+      }
+      const currentIds = new Set(original.details?.members.map((member: { id: string }) => member.id));
+      if (currentIds.size === memberIds.length && memberIds.every((id) => currentIds.has(id))) {
+        return invalid('Add or remove at least one guest before requesting a change.');
+      }
+      const result = await db.accommodation.updateRequest(edition, squad.id, revision, {
+        pending_guest_change: { ...selection, origin, proposedAt: new Date().toISOString(), legacyCaptainEmail,
+          memberNames: memberIds.map((id) => squad.participants.find((row: { id: string }) => row.id === id)?.name ?? 'Registered guest') },
+      });
+      if (!result) return c.json({ success: false, error: 'The request changed. Reload it before trying again.' }, 409);
+      return c.json({ success: true, request: await db.accommodation.get(edition, squad.id, applicantCaptain) });
+    }
+    const request = await db.accommodation.submit(edition, squad, origin, selection);
     return c.json({ success: true, request });
   } catch (error: any) {
     if (error.code === 'P0001' && error.message === 'Accommodation requests are closed.') {

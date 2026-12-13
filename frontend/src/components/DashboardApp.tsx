@@ -1,14 +1,16 @@
 import DashboardAnnouncements from './dashboard/DashboardAnnouncements';
 import DashboardLoader from './dashboard/DashboardLoader';
 import { SquadAccommodation } from './dashboard/sidebar/AccommodationWorkspace';
+import { dashboardPresentationTab, useShowcaseDashboard } from './dashboard/use-showcase-dashboard';
 import { useDashboardHash } from './dashboard/use-dashboard-hash';
-import { getAdminHash, isAdminSubView } from './dashboard/admin-navigation';
+import { getAdminHash, canOpenAdminSubview } from './dashboard/admin-navigation';
 import AmbassadorDashboard from './ambassadors/AmbassadorDashboard';
 import { monitorDashboardSession } from '../utils/dashboard-session';
 import { clearBrowserSession, signOutAndOpenLogin, openDashboardSignIn, renewBrowserSession, upgradeLegacyBrowserSession } from '../utils/browser-session';
 import { resolveApiBase } from '../utils/api-base';
 import { getDefaultTabForRole, isAdminRole, isTabAllowedForRole, parseDashboardHash } from './dashboard/dashboard-routing';
 import { readSubmissionArtifacts, validateSubmissionArtifacts, type SubmissionArtifacts } from '../../../shared/submission-paths';
+import { ReviewerWorkspace } from './dashboard/sidebar/ReviewerWorkspace';
 import type { JudgeDrafts, JudgeSaveInput, JudgeSaveResult } from '../utils/judge-scorecard';
 import React, { useState, useEffect, useRef, lazy, Suspense } from 'react';
 import type { EventPass } from './dashboard/sidebar/CheckInPass';
@@ -24,6 +26,7 @@ import type {
   VolunteerParticipant,
 } from './dashboard/types';
 import DashboardSidebar from './dashboard/DashboardSidebar';
+import DashboardResponsiveNavigation from './dashboard/DashboardResponsiveNavigation';
 import WorkspaceBoundary from './dashboard/WorkspaceBoundary';
 import './dashboard/dashboard.css';
 
@@ -118,6 +121,7 @@ export default function DashboardApp() {
     authToken: string; teamId: string; status: 'loading' | 'ready' | 'error'; snapshot?: TeamData;
   } | null>(null);
   const teamDetailsRequest = useRef<AbortController | null>(null);
+  const teamDetailsFresh = useRef<{ authToken: string; teamId: string; role: string | undefined; time: number } | undefined>(undefined);
   const teamDetails = teamDetailsRead?.authToken === token && teamDetailsRead?.teamId === team?.id ? teamDetailsRead : null;
   const [checkInPassState, setCheckInPassState] = useState<{ authToken: string; status: 'loading' | 'unavailable' | 'error' | 'ready'; pass: EventPass | null } | null>(null);
   const checkInPassRequest = useRef(0);
@@ -150,7 +154,9 @@ export default function DashboardApp() {
     requestCounts?: { accommodationPending: number | null; ambassadorPending: number | null };
     totalUsers: number;
   } | null>(null);
-  const [adminRequest, setAdminRequest] = useState<{ view: AdminSubView; status: 'loading' | 'ready' | 'error' } | null>(null);
+  const adminReadScope = JSON.stringify([apiBase, token, user?.id, user?.role]);
+  const adminFresh = useRef<Partial<Record<'overview' | 'squads' | 'accounts', { scope: string; version: number; time: number }>>>({});
+  const [adminRequest, setAdminRequest] = useState<{ scope: string; view: AdminSubView; status: 'loading' | 'ready' | 'error' } | null>(null);
   const [adminRefresh, setAdminRefresh] = useState(0);
   const [adminSubView, setAdminSubView] = useState<AdminSubView>(() => {
     if (typeof window === 'undefined') return 'dashboard';
@@ -163,7 +169,7 @@ export default function DashboardApp() {
           return parsed.adminSub;
         }
         const storedSub = localStorage.getItem('vayuthon_admin_subview');
-        if (isAdminSubView(storedSub)) return storedSub;
+        if (canOpenAdminSubview(storedSub, role)) return storedSub;
       }
     } catch (e) { }
     return 'dashboard';
@@ -172,6 +178,19 @@ export default function DashboardApp() {
   const [adminPath, adminQuery] = adminHash.split('?');
   const showCoordinatorWorkstreams = adminSubView === 'users' && adminPath === '#admin/users'
     && new URLSearchParams(adminQuery).get('tab') === 'workstreams';
+  const presentationTab = dashboardPresentationTab(adminSubView, showCoordinatorWorkstreams);
+  const showcaseIdentity = !loading && !sessionUnavailable && !showAmbassador && activeTab === 'admin' &&
+    isAdminRole(user?.role) && user && !user.isSystemToken && !user.impersonation && !user.isAdminImpersonation &&
+    primaryRoleRef.current === user.role ? `${user.id}:${user.role}` : null;
+  const presentationScope = presentationTab ? showcaseIdentity : null;
+  const useOriginalPresentation = presentationTab === 'overview' || presentationTab === 'squads';
+  const showcaseAccess = useShowcaseDashboard(apiBase, token, presentationScope, useOriginalPresentation);
+  const authorizedPresentation = showcaseAccess.state;
+  const [liveDashboardScope, setLiveDashboardScope] = useState<string | null>(null);
+  const liveOverride = Boolean(presentationScope && liveDashboardScope === presentationScope);
+  const presentationState = liveOverride ? 'live' : authorizedPresentation;
+  const dashboardPresentation = liveOverride ? null : showcaseAccess.dashboard;
+  const readLiveAdmin = presentationState === 'live' || dashboardPresentation?.mode === 'combined';
   const [statusMsg, setStatusMsg] = useState<StatusNotification | null>(null);
   const [eventStatus, setEventStatus] = useState<string>('REGISTRATION_OPEN');
   const [submissionDeadline, setSubmissionDeadline] = useState<string | null>(null);
@@ -513,6 +532,7 @@ export default function DashboardApp() {
   }
 
   const fetchTeamDetails = async (authToken: string, teamId: string) => {
+    teamDetailsFresh.current = undefined;
     teamDetailsRequest.current?.abort();
     const controller = new AbortController();
     teamDetailsRequest.current = controller;
@@ -543,6 +563,7 @@ export default function DashboardApp() {
       if (!res.ok || data?.success !== true || typeof data.team?.teamEditsEnabled !== 'boolean' || !Array.isArray(data.team?.participants) ||
         !data.team.participants.every((member: any) => typeof member?.id === 'string'
           && typeof member?.name === 'string' && typeof member?.email === 'string')) throw new Error();
+      teamDetailsFresh.current = { authToken, teamId, role: currentRoleRef.current, time: performance.now() };
       update('ready', data.team);
       setTeam(current => current?.id === teamId ? { ...current, ...data.team } : current);
     } catch {
@@ -676,6 +697,12 @@ export default function DashboardApp() {
     }
   };
 
+  const teamDetailsAreFresh = (authToken: string, teamId: string) => {
+    const fresh = teamDetailsFresh.current;
+    return fresh?.authToken === authToken && fresh.teamId === teamId && fresh.role === currentRoleRef.current
+      && performance.now() - fresh.time < 30_000;
+  };
+
   // Detail requests are deliberately lazy. The overview is small; roster,
   // payment, check-in pass, and submission records are requested only on their
   // dedicated screens.
@@ -688,7 +715,7 @@ export default function DashboardApp() {
 
   useEffect(() => {
     if (!showAmbassador && activeTab === 'team' && token && team?.id && (user?.role === 'captain' || user?.role === 'participant')) {
-      void fetchTeamDetails(token, team.id);
+      if (!teamDetailsAreFresh(token, team.id)) void fetchTeamDetails(token, team.id);
     }
     return () => {
       teamDetailsRequest.current?.abort();
@@ -805,7 +832,7 @@ export default function DashboardApp() {
   }, [apiBase, token, user?.id, user?.role, activeTab, loading, sessionUnavailable, showAmbassador]);
 
   useEffect(() => {
-    if (loading || sessionUnavailable || !token || !isAdminRole(user?.role) || activeTab !== 'admin') return;
+    if (loading || sessionUnavailable || !token || !isAdminRole(user?.role) || activeTab !== 'admin' || !readLiveAdmin) return;
     if (adminSubView !== 'dashboard' && adminSubView !== 'squads' && adminSubView !== 'seating' && adminSubView !== 'users') return;
     if (adminSubView === 'users' && user?.role !== 'super_admin') return;
     if (showCoordinatorWorkstreams) return;
@@ -819,16 +846,35 @@ export default function DashboardApp() {
       if (!response.ok) throw new Error('Unable to load admin data');
       return response.json();
     };
-
-    setAdminRequest({ view: adminSubView, status: 'loading' });
+    const isCurrent = () => !controller.signal.aborted && localStorage.getItem('vayuthon_token') === token;
+    const setStatus = (status: 'loading' | 'ready' | 'error') =>
+      setAdminRequest({ scope: adminReadScope, view: adminSubView, status });
+    const keys = adminSubView === 'dashboard' ? ['overview'] as const
+      : adminSubView === 'users' ? ['squads', 'accounts'] as const : ['squads'] as const;
+    const fresh = (key: typeof keys[number]) => {
+      const last = adminFresh.current[key];
+      return last?.scope === adminReadScope && last.version === adminRefresh && performance.now() - last.time < 30_000;
+    };
+    const stamp = (key: typeof keys[number]) => {
+      adminFresh.current[key] = { scope: adminReadScope, version: adminRefresh, time: performance.now() };
+    };
+    // Reuse only recent, successful reads for the same authenticated workspace.
+    // Manual refresh and mutations advance adminRefresh and bypass all snapshots.
+    if (keys.every(fresh)) {
+      if (isCurrent()) setStatus('ready');
+      return;
+    }
+    setStatus('loading');
     const load = async () => {
       if (adminSubView === 'dashboard') {
+        adminFresh.current.overview = undefined;
         const [registrations, accounts] = await Promise.all([
           request('registrations?view=overview'),
           user?.role === 'super_admin' ? request('users?view=overview') : null,
         ]);
-        if (controller.signal.aborted) return;
-        if (!Array.isArray(registrations?.teams) || !Number.isFinite(registrations?.summary?.totalSquads)) {
+        if (!isCurrent()) return;
+        if (!Array.isArray(registrations?.teams) || !Number.isFinite(registrations?.summary?.totalSquads)
+          || (user?.role === 'super_admin' && (!Array.isArray(accounts?.users) || !Number.isFinite(accounts?.totalUsers)))) {
           throw new Error('Incomplete admin overview');
         }
         setAdminOverview({
@@ -838,25 +884,36 @@ export default function DashboardApp() {
           users: accounts?.users ?? [],
           totalUsers: accounts?.totalUsers ?? 0,
         });
+        stamp('overview');
       } else {
+        const loadSquads = !fresh('squads');
+        const loadAccounts = adminSubView === 'users' && !fresh('accounts');
+        if (loadSquads) adminFresh.current.squads = undefined;
+        if (loadAccounts) adminFresh.current.accounts = undefined;
         const [registrations, accounts] = await Promise.all([
-          request('registrations'),
-          adminSubView === 'users' ? request('users') : null,
+          loadSquads ? request('registrations') : null,
+          loadAccounts ? request('users') : null,
         ]);
-        if (controller.signal.aborted) return;
-        if (!Array.isArray(registrations?.teams) || (accounts && !Array.isArray(accounts.users))) {
+        if (!isCurrent()) return;
+        if ((loadSquads && !Array.isArray(registrations?.teams)) || (loadAccounts && !Array.isArray(accounts?.users))) {
           throw new Error('Incomplete admin records');
         }
-        setAdminRegistrations(registrations.teams);
-        if (accounts) setAdminUsers(accounts.users);
+        if (loadSquads) {
+          setAdminRegistrations(registrations.teams);
+          stamp('squads');
+        }
+        if (loadAccounts) {
+          setAdminUsers(accounts.users);
+          stamp('accounts');
+        }
       }
-      setAdminRequest({ view: adminSubView, status: 'ready' });
+      setStatus('ready');
     };
     void load().catch(() => {
-      if (!controller.signal.aborted) setAdminRequest({ view: adminSubView, status: 'error' });
+      if (isCurrent()) setStatus('error');
     });
     return () => controller.abort();
-  }, [activeTab, adminSubView, adminRefresh, apiBase, loading, sessionUnavailable, showCoordinatorWorkstreams, token, user?.role]);
+  }, [activeTab, adminSubView, adminRefresh, adminReadScope, apiBase, loading, readLiveAdmin, sessionUnavailable, showCoordinatorWorkstreams, token, user?.role]);
 
   const loadJudgeData = async (authToken: string, kind: 'summary' | 'queue') => {
     judgeReads.current[kind]?.abort();
@@ -1205,6 +1262,8 @@ export default function DashboardApp() {
     return { confirmationStatus: data.participant.confirmation_status };
   };
 
+  const canManageShowcase = Boolean(!loading && !sessionUnavailable && user?.role === 'super_admin'
+    && primaryRoleRef.current === 'super_admin' && !user.isSystemToken && !user.impersonation && !user.isAdminImpersonation);
   const showProfileReminder = !user?.isSystemToken && !profileCompletionLoading && !profileComplete;
   const blurDashboardContent = showProfileReminder && activeTab !== 'profile' && activeTab !== 'eventFeedback';
   const effectiveTab = activeTab;
@@ -1254,29 +1313,31 @@ export default function DashboardApp() {
 
       {/* Main Container Layout */}
       <div className="dash-container">
-        {/* Modular Left Sticky Sidebar */}
-        <DashboardSidebar
-          user={user}
-          workspaceRole={workspaceRole}
-          onWorkspaceChange={(role) => {
-            const params = new URLSearchParams(window.location.search);
-            params.set('workspace', role);
-            window.location.assign(`/dashboard?${params.toString()}`);
-          }}
-          team={team}
-          activeTab={effectiveTab}
-          setActiveTab={setActiveTab}
-          deliberationActive={deliberationActive}
-          projectReportNavigation={['RESULTS_PUBLISHED', 'ARCHIVED'].includes(eventStatus)}
-          mentorCount={mentorAssignmentCount}
-          volunteerCount={volunteerSummary?.totalParticipants}
-          coordinatorCapabilities={coordinatorCapabilities}
-          onLogout={handleLogout}
-          adminSubView={adminSubView}
-          setAdminSubView={setAdminSubView}
-          adminRegistrationCount={adminOverview?.summary?.totalSquads ?? adminRegistrations.length}
-          adminUserCount={adminOverview?.totalUsers ?? adminUsers.length}
-        />
+        <DashboardResponsiveNavigation>
+          <DashboardSidebar
+            user={user}
+            workspaceRole={workspaceRole}
+            onWorkspaceChange={(role) => {
+              const params = new URLSearchParams(window.location.search);
+              params.set('workspace', role);
+              window.location.assign(`/dashboard?${params.toString()}`);
+            }}
+            team={team}
+            activeTab={effectiveTab}
+            setActiveTab={setActiveTab}
+            deliberationActive={deliberationActive}
+            projectReportNavigation={['RESULTS_PUBLISHED', 'ARCHIVED'].includes(eventStatus)}
+            mentorCount={mentorAssignmentCount}
+            volunteerCount={volunteerSummary?.totalParticipants}
+            coordinatorCapabilities={coordinatorCapabilities}
+            onLogout={handleLogout}
+            adminSubView={adminSubView}
+            canManageShowcase={canManageShowcase}
+            setAdminSubView={setAdminSubView}
+            adminRegistrationCount={adminOverview?.summary?.totalSquads ?? adminRegistrations.length}
+            adminUserCount={adminOverview?.totalUsers ?? adminUsers.length}
+          />
+        </DashboardResponsiveNavigation>
 
         {/* Right Main Area */}
         <main className="dash-main-area">
@@ -1349,7 +1410,11 @@ export default function DashboardApp() {
                   user={user}
                   troubleshootingMode={Boolean(user?.troubleshootingMode)}
                   onSaveTeamName={(teamName) => saveTeamDetails('edit_team_name', { teamName })}
-                  onRefreshDetails={() => { if (token && team?.id) void fetchTeamDetails(token, team.id); }}
+                  onRefreshDetails={() => {
+                    if (token && team?.id && !document.hidden && !teamDetailsRequest.current && !teamDetailsAreFresh(token, team.id)) {
+                      void fetchTeamDetails(token, team.id);
+                    }
+                  }}
                   onTeamUpdated={(notice, refreshIdentity) => {
                     if (token) {
                       if (refreshIdentity) {
@@ -1619,6 +1684,10 @@ export default function DashboardApp() {
             </div>
           )}
 
+          {effectiveTab === 'reviewer' && user?.role === 'reviewer' && token && (
+            <ReviewerWorkspace key={user.id} apiBase={apiBase} token={token} />
+          )}
+
           {/* SIDEBAR VIEW 3: JUDGE OVERVIEW (Strictly judge) */}
           {effectiveTab === 'judge' && user?.role === 'judge' && (
             <>
@@ -1700,6 +1769,7 @@ export default function DashboardApp() {
               </section> : <DashboardLoader>Loading assigned squads…</DashboardLoader>
             ) :
             <MentorDesk
+              canUsePrivateNotes={user?.role === 'mentor'}
               teams={mentorTeams}
               userId={user?.id}
               activeView={effectiveTab === 'mentorTickets' ? 'tickets' : 'roster'}
@@ -1779,10 +1849,16 @@ export default function DashboardApp() {
               registrationSummary={adminSubView === 'dashboard' ? adminOverview?.summary : undefined}
               requestCounts={adminSubView === 'dashboard' ? adminOverview?.requestCounts : undefined}
               totalUserCount={adminOverview?.totalUsers}
-              dataStatus={!showCoordinatorWorkstreams && (adminSubView === 'dashboard' || adminSubView === 'squads' || adminSubView === 'seating' || (adminSubView === 'users' && user?.role === 'super_admin'))
-                ? adminRequest?.view === adminSubView ? adminRequest.status : 'loading'
+              dataStatus={dashboardPresentation?.mode !== 'showcase' && !showCoordinatorWorkstreams && (adminSubView === 'dashboard' || adminSubView === 'squads' || adminSubView === 'seating' || (adminSubView === 'users' && user?.role === 'super_admin'))
+                ? adminRequest?.scope === adminReadScope && adminRequest.view === adminSubView ? adminRequest.status : 'loading'
                 : 'ready'}
               userRole={user?.role}
+              canManageShowcase={canManageShowcase}
+              presentationTab={presentationTab}
+              presentationState={presentationState}
+              dashboardPresentation={dashboardPresentation}
+              onOpenLiveDashboard={showcaseIdentity ? () => setLiveDashboardScope(showcaseIdentity) : undefined}
+              onRestorePresentation={liveOverride && authorizedPresentation === 'presentation' ? () => setLiveDashboardScope(null) : undefined}
               onRoleChange={handleRoleChange}
               onTableSaved={(teamId, tableNumber) => setAdminRegistrations((teams) =>
                 teams.map((team) => team.id === teamId ? { ...team, tableNumber } : team)

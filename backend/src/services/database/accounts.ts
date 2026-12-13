@@ -462,7 +462,7 @@ export class AccountsService {
     return !error;
   }
 
-  async getUserByToken(token: string) {
+  async getUserByToken(token: string, { restoreProfile = true } = {}) {
     this.connection.assertCanExecute();
     if (!token) return null;
 
@@ -492,7 +492,7 @@ export class AccountsService {
       const { data: { user }, error } = await this.connection.client.auth.getUser(token);
       if (error && (!error.status || error.status === 429 || error.status >= 500)) throw error;
       if (!error && user && await this.isProviderSessionActive(token, user.id)) {
-        const profile = await this.getOrRestoreProfile(user);
+        const profile = restoreProfile ? await this.getOrRestoreProfile(user) : await this.db.getProfile(user.id);
         return {
           id: user.id,
           email: user.email || '',

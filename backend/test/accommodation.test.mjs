@@ -11,12 +11,13 @@ test('only paid squad members can request accommodation and only admins can revi
   };
   const captain = { id: 'stay-captain', email: 'stay@test.example', fullName: 'Stay Captain', role: 'captain' };
   const outsider = { id: 'stay-outsider', email: 'outsider@test.example', fullName: 'Other Participant', role: 'participant' };
+  const teammate = { id: 'stay-teammate', email: 'teammate@test.example', fullName: 'Travel Teammate', role: 'captain' };
   const squad = {
     id: crypto.randomUUID(), edition_slug: '2026', captain_user_id: captain.id,
     team_name: 'Stay Squad', captain_email: captain.email, status: 'pending_payment', amount_paid: 0,
   };
-  mockStorage.users.push(captain, outsider);
-  mockStorage.profiles.push(captain, outsider);
+  mockStorage.users.push(captain, outsider, teammate);
+  mockStorage.profiles.push(captain, outsider, teammate);
   mockStorage.teams.push(squad);
   mockStorage.participants.push({ id: 'stay-member', team_id: squad.id, email: captain.email, name: captain.fullName, is_captain: true, phone: '9876543210' });
   const call = (path, method = 'GET', body, token = 'mock-jwt-stay-captain') => app.request(path, {
@@ -27,6 +28,7 @@ test('only paid squad members can request accommodation and only admins can revi
   const squadPath = '/api/squad/accommodation';
   const adminPath = '/api/admin/accommodation';
   const reviewPath = `${adminPath}/${squad.id}`;
+  const remarkPath = `${reviewPath}/remark`;
   const input = {
     origin: 'Hyderabad', memberIds: ['stay-member'], contactId: 'stay-member',
     arrivalWindow: '09_12', needs: 'Step-free access', outstation: true, college: 'Test College',
@@ -101,12 +103,47 @@ test('only paid squad members can request accommodation and only admins can revi
   assert.equal(row.consent.girls, 0);
   assert.deepEqual(row.consent.acknowledgments, input.acknowledgments);
 
+  mockStorage.participants.push({ id: 'stay-teammate-member', team_id: squad.id, email: teammate.email, user_id: teammate.id, name: teammate.fullName });
+  const remark = { remark: '  Report at the west entrance.  ', expectedRevision: 0 };
+  assert.equal((await call(remarkPath, 'PATCH', remark)).status, 403);
+  assert.equal((await call(remarkPath, 'PATCH', { ...remark, remark: ' ' }, admin)).status, 400);
+  assert.equal((await call(remarkPath, 'PATCH', { ...remark, remark: 'a'.repeat(1001) }, admin)).status, 400);
+  assert.equal((await call(remarkPath, 'PATCH', { ...remark, status: 'approved' }, admin)).status, 400);
+  response = await call(remarkPath, 'PATCH', remark, admin);
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('Cache-Control'), 'private, no-store');
+  const noted = (await response.json()).request;
+  assert.equal(noted.captain_remark, 'Report at the west entrance.');
+  assert.equal(noted.captain_remark_revision, 1);
+  assert.equal(noted.status, 'pending');
+  assert.equal((await call(remarkPath, 'PATCH', { ...remark, remark: 'Overwriting stale' }, admin)).status, 409);
+  assert.equal((await call(remarkPath, 'PATCH', { remark: 'Check in at the west entrance.', expectedRevision: 1 }, admin)).status, 200);
+  const ownRequest = (await (await call(squadPath)).json()).request;
+  assert.equal(ownRequest.captain_remark, 'Check in at the west entrance.');
+  assert.equal(ownRequest.captain_remark_revision, undefined);
+  assert.equal(ownRequest.consent, undefined);
+  const teammateRequest = (await (await call(squadPath, 'GET', undefined, 'mock-jwt-stay-teammate')).json()).request;
+  assert.equal(teammateRequest.status, 'pending');
+  assert.equal(teammateRequest.captain_remark, undefined);
+  squad.captain_user_id = null;
+  assert.equal((await (await call(squadPath)).json()).request.captain_remark, ownRequest.captain_remark);
+  squad.captain_user_id = teammate.id;
+  assert.equal((await (await call(squadPath)).json()).request.captain_remark, undefined);
+  assert.equal((await (await call(squadPath, 'GET', undefined, 'mock-jwt-stay-teammate')).json()).request.captain_remark, undefined);
+  squad.captain_user_id = captain.id;
+  const anotherEdition = await app.request(remarkPath, {
+    method: 'PATCH', headers: { Authorization: `Bearer ${admin}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ...remark, expectedRevision: 2 }),
+  }, { ...env, EDITION_SLUG: '2025' });
+  assert.equal(anotherEdition.status, 409);
+
   response = await call(reviewPath, 'PATCH', { status: 'on_hold', expectedStatus: 'pending' }, admin);
   assert.equal(response.status, 200);
   assert.equal((await (await call(squadPath)).json()).request.status, 'on_hold');
   assert.equal((await call(reviewPath, 'PATCH', { status: 'approved', expectedStatus: 'pending' }, admin)).status, 409);
   assert.equal((await call(reviewPath, 'PATCH', { status: 'approved', expectedStatus: 'on_hold' }, admin)).status, 200);
   assert.equal((await (await call(squadPath)).json()).request.status, 'approved');
+  assert.equal((await (await call(squadPath)).json()).request.captain_remark, ownRequest.captain_remark);
 
   assert.equal((await saveWindow(true, null)).status, 200);
   assert.equal((await (await call(squadPath)).json()).requestsOpen, true);

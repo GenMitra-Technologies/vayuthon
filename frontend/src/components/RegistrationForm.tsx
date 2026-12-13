@@ -1,6 +1,6 @@
 import { REGISTRATION_PLANS, type RegistrationPlan } from '../../../shared/registration-plans';
 import { resolveApiBase } from '../utils/api-base';
-import { capacityMessage, CAPACITY_FULL_MESSAGE, isRegistrationCapacityFailure, type RegistrationCapacity } from '../../../shared/registration-capacity';
+import { publicCapacityMessage, CAPACITY_FULL_MESSAGE, isRegistrationCapacityFailure, type RegistrationCapacity } from '../../../shared/registration-capacity';
 import { allChoices, type ConsentChoices } from '../../../shared/consent';
 import React, { useState, useEffect, useRef, useId } from 'react';
 import type {
@@ -74,6 +74,9 @@ export default function RegistrationForm({
   const [completingPaymentCount, setCompletingPaymentCount] = useState<number | null>(null);
   const [blockedAtCheckout, setBlockedAtCheckout] = useState(false);
   const [waitlistSubmitted, setWaitlistSubmitted] = useState(false);
+  const [grantToken, setGrantToken] = useState<string | null>(null);
+  const canCheckGrant = Boolean(isInsideDashboard && authToken && deferCheckout);
+  const hasWaitlistGrant = canCheckGrant && grantToken === authToken;
   const [waitlistLoading, setWaitlistLoading] = useState(false);
   const [waitlistMsg, setWaitlistMsg] = useState<string | null>(null);
   const [waitlistName, setWaitlistName] = useState(initialCaptain?.name || '');
@@ -135,11 +138,21 @@ export default function RegistrationForm({
     if (propGateways && propGateways.length > 0) {
       setGateways(propGateways);
     }
+    const controller = new AbortController();
+    let lastAttempt = -Infinity;
+    let inFlight = false;
     const loadConfig = async () => {
+      const now = performance.now();
+      if (document.hidden || inFlight || now - lastAttempt < 20_000) return;
+      lastAttempt = now;
+      inFlight = true;
       try {
-        const res = await fetch(`${apiBase}/api/config`);
+        const res = await fetch(`${apiBase}/api/config`, {
+          signal: AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]),
+        });
         if (res.ok) {
           const data = await res.json();
+          if (controller.signal.aborted) return;
           setRegistrationCapacity(data.config?.registrationCapacity || null);
           const configuredMealsPlan = Array.isArray(data.config?.registrationPlans)
             ? data.config.registrationPlans.find((item: any) => item.id === 'team_pass_meals')
@@ -164,12 +177,32 @@ export default function RegistrationForm({
             }
           }
         }
-      } catch (err) { }
+      } catch { } finally { inFlight = false; }
     };
-    loadConfig();
+    void loadConfig();
     window.addEventListener('focus', loadConfig);
-    return () => window.removeEventListener('focus', loadConfig);
+    return () => {
+      controller.abort();
+      window.removeEventListener('focus', loadConfig);
+    };
   }, [propGateways, spotPaymentMode]);
+
+  useEffect(() => {
+    if (!canCheckGrant || !authToken || !registrationCapacity?.full) return;
+    const controller = new AbortController();
+    void (async () => {
+      try {
+        const response = await fetch(`${apiBase}/api/registrations/waitlist-access`, {
+          headers: { Authorization: `Bearer ${authToken}` }, signal: controller.signal,
+        });
+        const result = await response.json();
+        if (!controller.signal.aborted) setGrantToken(response.ok && result.allowed === true ? authToken : null);
+      } catch {
+        if (!controller.signal.aborted) setGrantToken(null);
+      }
+    })();
+    return () => controller.abort();
+  }, [canCheckGrant, authToken, apiBase, registrationCapacity?.full]);
 
   useEffect(() => {
     if (mealsSoldOut && plan === 'team_pass_meals') setPlan('team_pass');
@@ -449,7 +482,7 @@ export default function RegistrationForm({
       setErrorMsg('No online payment gateway is enabled for spot registration.');
       return;
     }
-    if (registrationCapacity?.full) { setErrorMsg(CAPACITY_FULL_MESSAGE); return; }
+    if (registrationCapacity?.full && !hasWaitlistGrant) { setErrorMsg(CAPACITY_FULL_MESSAGE); return; }
     setLoading(true);
 
     try {
@@ -515,7 +548,7 @@ export default function RegistrationForm({
         })),
       };
 
-      const res = await fetch(`${apiBase}${endpoint}`, {
+      const res = await fetch(`${apiBase}${hasWaitlistGrant ? '/api/registrations/waitlist-register' : endpoint}`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -729,12 +762,12 @@ export default function RegistrationForm({
     );
   }
 
-  if (registrationCapacity?.full || blockedAtCheckout) {
+  if ((registrationCapacity?.full && !hasWaitlistGrant) || blockedAtCheckout) {
     return (
       <div className="reg-card" role="status">
         <h2>Registration full. Join the waitlist</h2>
         <p style={{ color: '#9A3412', fontWeight: 700, margin: '8px 0 16px' }}>
-          {registrationCapacity ? capacityMessage(registrationCapacity) : 'The confirmed-squad limit has been reached.'}
+          {registrationCapacity ? publicCapacityMessage(registrationCapacity) : 'The confirmed-squad limit has been reached.'}
         </p>
         <p style={{ fontSize: '13.5px', color: '#475569', marginBottom: '20px', lineHeight: 1.5 }}>
           Your place is confirmed only after payment. Because all squad places are currently confirmed, you can join the priority waitlist below. If additional places open up, you will receive an immediate registration link by email.
@@ -812,7 +845,8 @@ export default function RegistrationForm({
         </p>
       )}
 
-      {registrationCapacity?.limit != null && <p role="status" style={{ padding: '12px 14px', background: '#FFF7ED', color: '#9A3412', borderRadius: '8px', fontSize: '13px', fontWeight: 700, margin: '0 0 10px' }}>{capacityMessage(registrationCapacity)}</p>}
+      {hasWaitlistGrant && <p className="reg-alert" role="status">You have approval to register one squad before the registration deadline. Your spot is confirmed only after payment.</p>}
+      {!hasWaitlistGrant && registrationCapacity?.limit != null && <p role="status" style={{ padding: '12px 14px', background: '#FFF7ED', color: '#9A3412', borderRadius: '8px', fontSize: '13px', fontWeight: 700, margin: '0 0 10px' }}>{publicCapacityMessage(registrationCapacity)}</p>}
 
       <p style={{ padding: '8px 12px', background: '#F8FAFC', border: '1px solid #E2E8F0', color: '#475569', borderRadius: '6px', fontSize: '12px', fontWeight: 600, margin: '0 0 14px' }}>
         ⚠️ Your place is confirmed only after payment.

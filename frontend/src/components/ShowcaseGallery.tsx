@@ -1,3 +1,4 @@
+import ListPagination, { useListPagination } from './ListPagination';
 import { resolveApiBase } from '../utils/api-base';
 import { useState, useEffect } from 'react';
 
@@ -63,6 +64,8 @@ export default function ShowcaseGallery() {
       (s.project_description || '').toLowerCase().includes(q);
     return matchesTrack && matchesSearch;
   });
+
+  const pages = useListPagination(filteredSquads, JSON.stringify([search, selectedTrack]), 12);
 
   const handleVote = async (squadId: string) => {
     setVotingSquadId(squadId);
@@ -257,9 +260,10 @@ export default function ShowcaseGallery() {
           <h3 style={{ margin: 0, fontSize: '18px', color: '#0B0F19' }}>No Projects Found</h3>
           <p style={{ margin: '6px 0 0', fontSize: '13px' }}>Try selecting a different domain or clearing your search term.</p>
         </div>
-      ) : (
-        <div className="showcase-gallery__grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(340px, 1fr))', gap: '24px' }}>
-          {filteredSquads.map((squad) => {
+      ) : (<>
+          <ListPagination label="Showcase projects" pagination={pages} disabled={isSubmittingVote} />
+          <div className="showcase-gallery__grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(340px, 1fr))', gap: '24px' }}>
+          {pages.items.map((squad) => {
             const isVotingThis = votingSquadId === squad.id;
             const hasVotedThis = hasVotedLocally !== null;
             const votedForThis = hasVotedLocally === squad.id;
@@ -421,7 +425,7 @@ export default function ShowcaseGallery() {
             );
           })}
         </div>
-      )}
+      </>)}
     </div>
   );
 }

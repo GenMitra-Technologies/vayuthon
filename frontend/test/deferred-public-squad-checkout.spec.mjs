@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 
 const origin = 'http://127.0.0.1:4321';
 
-test('saving a public squad does not start checkout until the captain chooses to pay', async ({ page }) => {
+for (const granted of [false, true]) test(`${granted ? 'An approved waitlist captain' : 'A public captain'} saves a squad before choosing to pay`, async ({ page }) => {
   const user = {
     id: 'fixture-captain', email: 'captain@example.test', fullName: 'Test Captain', phone: '9876543210',
     role: 'captain', isSystemToken: true, profileComplete: true, participantStatus: 'independent',
@@ -27,10 +27,16 @@ test('saving a public squad does not start checkout until the captain chooses to
     const url = new URL(request.url());
     const reply = data => route.fulfill({ json: { success: true, ...data } });
     if (url.pathname === '/api/config') return reply({
-      config: { status: 'REGISTRATION_OPEN', publicCheckoutEnabled: true, enabledPaymentGateways: ['cashfree'] },
+      config: { status: 'REGISTRATION_OPEN', publicCheckoutEnabled: true, enabledPaymentGateways: ['cashfree'],
+        ...(granted && { registrationCapacity: { full: true, limit: 1, confirmed: 1, remaining: 0 } }) },
     });
     if (url.pathname === '/api/auth/me') return reply({ user });
-    if (url.pathname === '/api/registrations') {
+    if (url.pathname === '/api/registrations/waitlist-access') {
+      expect(granted).toBe(true);
+      expect(request.headers().authorization).toBe('Bearer test-session');
+      return reply({ allowed: true });
+    }
+    if (url.pathname === (granted ? '/api/registrations/waitlist-register' : '/api/registrations')) {
       expect(request.method()).toBe('POST');
       const requestBody = request.postDataJSON();
       expect(requestBody.expectedPrice).toBe(499);
@@ -60,6 +66,7 @@ test('saving a public squad does not start checkout until the captain chooses to
   });
 
   await page.goto(`${origin}/dashboard/?action=register`);
+  if (granted) await expect(page.getByText(/You have approval to register one squad/)).toBeVisible();
   await page.getByRole('textbox', { name: /TEAM \/ SQUAD NAME/ }).fill(team.teamName);
   await page.getByRole('textbox', { name: /PROBLEM STATEMENT \/ PROJECT TITLE/ }).fill('Make public transport easier to navigate');
   await page.getByRole('button', { name: /Continue to Squad Roster/ }).click();

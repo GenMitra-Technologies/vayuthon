@@ -74,8 +74,11 @@ export default function CollegePrivatePortal() {
     const reference = activeToken;
     if (!reference) return;
     const controller = new AbortController();
+    let lastCheck = performance.now();
     const verify = async () => {
-      if (document.visibilityState !== 'visible') return;
+      const now = performance.now();
+      if (document.visibilityState !== 'visible' || now - lastCheck < 60_000) return;
+      lastCheck = now;
       try {
         const response = await fetch(`${apiBase}/api/auth/me`, {
           headers: { Authorization: `Bearer ${reference}` },
@@ -88,7 +91,7 @@ export default function CollegePrivatePortal() {
       } catch {}
     };
     document.addEventListener('visibilitychange', verify);
-    const interval = window.setInterval(verify, 60000);
+    const interval = window.setInterval(verify, 15_000);
     return () => {
       controller.abort();
       document.removeEventListener('visibilitychange', verify);

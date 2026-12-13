@@ -1,3 +1,4 @@
+import ListPagination, { useListPagination } from '../../../ListPagination';
 import DashboardLoader from '../../DashboardLoader';
 import ActionDialog from '../../ActionDialog';
 import React, { useState, useEffect } from 'react';
@@ -221,6 +222,7 @@ export default function AdminComplaintsPanel({ apiBase, token, view }: AdminComp
     return true;
   });
 
+  const pages = useListPagination(filteredComplaints, JSON.stringify([statusFilter, categoryFilter, severityFilter]));
   const queueUnavailable = loading || Boolean(error);
   const openCount = complaints.filter((c) => c.status === 'open').length;
   const highPriorityCount = complaints.filter((c) =>
@@ -329,6 +331,7 @@ export default function AdminComplaintsPanel({ apiBase, token, view }: AdminComp
             </button>
           </div>
 
+          {!queueUnavailable && <ListPagination label="Squad complaints" pagination={pages} disabled={saving} />}
           {/* Complaints Table/Cards */}
           {loading ? (
             <DashboardLoader>Loading complaints queue…</DashboardLoader>
@@ -336,7 +339,7 @@ export default function AdminComplaintsPanel({ apiBase, token, view }: AdminComp
             <p className="dashboard-empty">No complaints match the selected filters.</p>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-              {filteredComplaints.map((item) => {
+              {pages.items.map((item) => {
                 const cat = CATEGORY_MAP[item.category] || { label: item.category, icon: '📌' };
                 const isCritical = item.severity === 'critical';
 

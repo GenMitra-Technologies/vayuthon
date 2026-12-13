@@ -58,10 +58,10 @@ export default function PaymentWorkspace({ team, apiBase, loadFailed = false, on
   const confirmedByStatusCheck = statusConfirmedTeam === team.id;
   const isConfirmed = team.status === 'confirmed' || team.status === 'checked_in' || confirmedByStatusCheck;
   const planOptions = team.planChangeOptions ?? [];
-  const canChangePlan = team.status === 'pending_payment' && !isPaid && !isConfirmed && planOptions.length > 0;
+  const canChangePlan = !team.checkoutClosed && team.status === 'pending_payment' && !isPaid && !isConfirmed && planOptions.length > 0;
   const cancelsCheckout = team.planChangeCancelsCheckout === true;
   const selectedPlan = planOptions.find(plan => plan.id === selectedPlanId);
-  const canRetry = !cashfreeCancellationPending && !planRefreshNeeded && !isConfirmed && (isDeferredPayment || payment?.provider === 'cashfree' || payment?.provider === 'razorpay') && !isPaid;
+  const canRetry = !team.checkoutClosed && !cashfreeCancellationPending && !planRefreshNeeded && !isConfirmed && (isDeferredPayment || payment?.provider === 'cashfree' || payment?.provider === 'razorpay') && !isPaid;
 
   const savePlan = async () => {
     if (!canChangePlan || !selectedPlan || !team.registrationPlan || savingPlan || retrying || checkingStatus || !onPaymentUpdated) return;
@@ -329,6 +329,8 @@ export default function PaymentWorkspace({ team, apiBase, loadFailed = false, on
                   ? 'Your registration is confirmed. Open your entry pass from the team overview when it is available.'
                   : isOnSiteCollection
                   ? 'At the onboarding desk, show this QR so staff can find your squad and record cash or UPI collection.'
+                  : team.checkoutClosed
+                  ? 'Online squad payments are closed. If you already paid, check your payment status below.'
                   : isDeferredPayment
                   ? 'Your squad is saved. Checkout hasn’t started yet. Choose a payment method when you’re ready to confirm your registration.'
                   : 'Online payment is still pending. Complete secure gateway checkout before your squad is confirmed or a check-in pass is issued.'}

@@ -193,9 +193,15 @@ onboarderRouter.post('/captains', async (c) => {
 
 onboarderRouter.post('/cash-payments/:orderId/confirm', async (c) => {
   const orderId = c.req.param('orderId');
+  if (orderId.startsWith('cash_desk_') && c.get('user').impersonation) {
+    return c.json({ success: false, error: 'Sign in directly to record a desk collection.' }, 403);
+  }
   if (!/^(cash|cash_upgrade)_[A-Za-z0-9_-]+$/.test(orderId)) return c.json({ success: false, error: 'Invalid cash receipt reference.' }, 400);
   try {
     const body = await c.req.json().catch(() => ({}));
+    if (orderId.startsWith('cash_desk_') && (body?.received !== true || !['cash', 'upi'].includes(body.method))) {
+      return c.json({ success: false, error: 'Confirm that you received the displayed amount first.' }, 400);
+    }
     const method = body.method === 'upi' ? 'upi' : 'cash';
     const reference = typeof body.reference === 'string' ? body.reference.trim() : '';
     if (method === 'upi' && (reference.length < 6 || reference.length > 64)) return c.json({ success: false, error: 'Enter a UPI UTR between 6 and 64 characters.' }, 400);

@@ -6,6 +6,7 @@ function fixture({ failLater = false, truncated = false, noCount = false, duplic
   const rows = Array.from({length: 1002}, (_, i) => ({
     id: 'fixture-' + String(duplicate && i === 900 ? 899 : i).padStart(5, '0'),
     referred_by_code: 'FIXTURE', referrer_type: 'squad',
+    team_name: 'Fixture squad ' + i, public_id: 'SQ-' + i, captain_email: 'hidden@example.invalid',
     created_at: '2026-11-02T00:00:00Z',
     payments: [{ status: 'success', amount: 499 }],
     referral_exclusions: i === 1001 ? { restored_at: null } : null,
@@ -32,6 +33,12 @@ test('admin referrals count every eligible squad and keep active exclusions beyo
   const report = await fixture().getReferralsOverview('fixture');
   assert.equal(report.stats.totalPaidSquadsReferred, 1001);
   assert.equal(report.stats.totalSquadReferrals, 1001);
+  assert.equal(report.paidReferrals.length, 1001);
+  assert.ok(!report.paidReferrals.some(row => row.publicId === 'SQ-1001'));
+  assert.deepEqual(report.paidReferrals[0], {
+    id: 'fixture-00000', publicId: 'SQ-0', teamName: 'Fixture squad 0',
+    referrerType: 'squad', referralCode: 'FIXTURE', paidAt: '2026-11-02T00:00:00Z',
+  });
 });
 
 test('an unreadable or incomplete later referral page is not reported as a verified total', async () => {

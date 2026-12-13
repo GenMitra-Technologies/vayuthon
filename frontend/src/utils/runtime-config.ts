@@ -1,5 +1,5 @@
 import { REGISTRATION_PLANS } from '../../../shared/registration-plans.ts';
-import { capacityMessage, type RegistrationCapacity } from '../../../shared/registration-capacity.ts';
+import { publicCapacityMessage, type RegistrationCapacity } from '../../../shared/registration-capacity.ts';
 /**
  * VAYUTHON Runtime Database-Driven Configuration
  * 
@@ -407,7 +407,6 @@ export function applyConfigToDOM(
   setText('[data-cfg="rules-fee-text"]', feeInfo.rulesText);
 
   // 5. Registration status & CTAs
-  const capacityFull = cfg.registrationCapacity?.full === true;
   const registrationClock = getRegistrationCountdownState(
     cfg.status,
     cfg.registrationOpenAt,
@@ -415,7 +414,8 @@ export function applyConfigToDOM(
   );
   const registrationWindowOpen =
     registrationClock.mode === 'closing' || registrationClock.mode === 'open-no-deadline';
-  const registrationAvailable = !capacityFull && registrationWindowOpen;
+  const capacityFull = registrationWindowOpen && cfg.registrationCapacity?.full === true;
+  const registrationAvailable = registrationWindowOpen && !capacityFull;
   const regStatus = formatRegistrationStatus(
     registrationAvailable ? 'REGISTRATION_OPEN' : undefined,
     cfg.minTeamSize,
@@ -430,14 +430,20 @@ export function applyConfigToDOM(
   }
 
   // Update CTA button labels
-  const ctaText = capacityFull ? 'Registration Full' : regStatus.ctaText;
+  const ctaText = capacityFull ? 'Join the waitlist' : regStatus.ctaText;
   setText('[data-cfg="reg-cta-text"]', ctaText);
   setText('[data-cfg="final-reg-cta-text"]', ctaText);
 
-  for (const selector of ['[data-cfg="reg-cta"]', '[data-cfg="final-reg-cta"]']) {
+  setText('[data-cfg="carousel-reg-cta-text"]', ctaText);
+  setText('[data-cfg="enroll-payment-note"]', capacityFull
+    ? 'Joining the waitlist does not reserve a spot.'
+    : registrationAvailable ? 'Complete payment to confirm your team’s spot.' : '');
+
+  for (const selector of ['[data-cfg="reg-cta"]', '[data-cfg="final-reg-cta"]', '[data-cfg="carousel-reg-cta"]']) {
     targetDoc.querySelectorAll<HTMLAnchorElement>(selector).forEach((link) => {
-      link.setAttribute('aria-disabled', registrationAvailable ? 'false' : 'true');
-      if (registrationAvailable) {
+      link.setAttribute('aria-disabled', registrationWindowOpen ? 'false' : 'true');
+      if (selector === '[data-cfg="carousel-reg-cta"]') link.setAttribute('aria-label', ctaText);
+      if (registrationWindowOpen) {
         const href = link.getAttribute('data-registration-href');
         if (href) link.setAttribute('href', href);
       } else {
@@ -489,14 +495,14 @@ export function applyConfigToDOM(
     setText('[data-guide-registration-status]', planStatus);
   }
 
-  const capacityText = cfg.registrationCapacity ? capacityMessage(cfg.registrationCapacity) : '';
+  const capacityText = registrationWindowOpen && cfg.registrationCapacity ? publicCapacityMessage(cfg.registrationCapacity) : '';
   targetDoc.querySelectorAll('[data-registration-capacity]').forEach(el => {
     el.textContent = capacityText;
     if (capacityText) el.removeAttribute('hidden');
     else el.setAttribute('hidden', '');
   });
 
-  const completingText = cfg.completingPaymentCount && cfg.completingPaymentCount > 0
+  const completingText = registrationAvailable && cfg.completingPaymentCount && cfg.completingPaymentCount > 0
     ? `⚡ ${cfg.completingPaymentCount} squad${cfg.completingPaymentCount === 1 ? '' : 's'} completing payment right now`
     : '';
   targetDoc.querySelectorAll('[data-completing-payment]').forEach(el => {

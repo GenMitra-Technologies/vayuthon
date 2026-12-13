@@ -43,3 +43,71 @@ test('roster phone search matches one contact and not digits inside text queries
     await expect(page.getByText('No squad registrations match the specified criteria.')).toBeVisible();
   }
 });
+
+test('Squads shows whole-roster registration counts by plan, not just the current page or search', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  const teams = [
+    ...Array.from({ length: 21 }, (_, i) => ({
+      id: `regular-${i}`, teamName: `Regular Squad ${i}`, plan: 'team_pass',
+      status: i === 0 ? 'checked_in' : 'pending_payment',
+    })),
+    { id: 'meals', teamName: 'Meals Squad', plan: 'team_pass_meals', status: 'confirmed', payment: { plan: 'team_pass' } },
+    { id: 'payment-plan', teamName: 'Payment Plan Squad', payment: { plan: 'team_pass_meals', status: 'success' }, status: 'pending_payment' },
+    { id: 'legacy', teamName: 'Legacy Squad', originalPrice: 1199, status: 'pending_payment' },
+    { id: 'unknown', teamName: 'Unknown Plan Squad', originalPrice: 1498, status: 'pending_payment' },
+  ];
+  await mockDashboard(page, (route, url) => {
+    if (url.pathname === '/api/auth/me') return route.fulfill({ json: { success: true, user } });
+    if (url.pathname === '/api/admin/registrations') return route.fulfill({ json: { success: true, teams } });
+    return route.fulfill({ json: { success: true } });
+  });
+  await page.goto(`${origin}/dashboard/#admin/squads`);
+  const summary = page.getByRole('region', { name: 'Registrations by plan' });
+  await expect(summary).toBeVisible();
+  const count = (plan) => summary.locator('dl > div').filter({ has: page.getByText(plan, { exact: true }) });
+  await expect(count('Team Pass')).toHaveText(/21 squads · 1 confirmed/);
+  await expect(count('Team Pass + Meals')).toHaveText(/3 squads · 2 confirmed/);
+  await expect(count('Other / not recorded')).toHaveText(/1 squad · 0 confirmed/);
+  const { x, width } = await summary.boundingBox();
+  expect(x).toBeGreaterThanOrEqual(0);
+  expect(x + width).toBeLessThanOrEqual(320);
+  await expect(page.getByRole('row', { name: /Legacy Squad/ })).toHaveCount(0);
+  await page.getByRole('textbox', { name: 'Search squads' }).fill('Legacy Squad');
+  await expect(page.getByRole('row', { name: /Legacy Squad/ }).getByText('Team Pass + Meals')).toBeVisible();
+  await expect(count('Team Pass')).toHaveText(/21 squads · 1 confirmed/);
+  await page.goto(`${origin}/dashboard/#admin/seating`);
+  await expect(page.getByRole('textbox', { name: 'Search squads' })).toBeVisible();
+  await expect(summary).toHaveCount(0);
+});
+
+
+test('squad details keep long roster text inside narrow phone cards', async ({ page }) => {
+  const name = 'Builder' + 'X'.repeat(42);
+  const email = 'a-long-student-address-for-the-roster@example.test';
+  const team = { id: 'long-roster', publicId: 'VAYU-220', teamName: 'Long Roster Squad',
+    status: 'confirmed', plan: 'team_pass', problemStatement: 'Fixture project description',
+    participants: [{ name, email, phone: '9876500000', isCaptain: true }] };
+  await mockDashboard(page, (route, url) => {
+    if (url.pathname === '/api/auth/me') return route.fulfill({ json: { success: true, user } });
+    if (url.pathname === '/api/admin/registrations') return route.fulfill({ json: { success: true, teams: [team] } });
+    return route.fulfill({ json: { success: true } });
+  });
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto(origin + '/dashboard/#admin/squads');
+  await page.getByRole('button', { name: 'View details for Long Roster Squad' }).click();
+  const details = page.locator('.admin-squad-table-card.is-detail-view');
+  await expect(details.getByText(name, { exact: true })).toBeVisible();
+
+  for (const width of [320, 280]) {
+    await page.setViewportSize({ width, height: 568 });
+    await expect.poll(() => details.evaluate(card => card.scrollWidth - card.clientWidth)).toBeLessThanOrEqual(1);
+    const card = await details.boundingBox();
+    for (const text of [details.getByText(name, { exact: true }), details.getByText(email, { exact: false })]) {
+      const box = await text.boundingBox();
+      expect(box.x).toBeGreaterThanOrEqual(card.x);
+      expect(box.x + box.width).toBeLessThanOrEqual(card.x + card.width);
+    }
+  }
+  await details.getByRole('button', { name: 'Assign', exact: true }).scrollIntoViewIfNeeded();
+  await expect(details.getByRole('button', { name: 'Assign', exact: true })).toBeInViewport();
+});
