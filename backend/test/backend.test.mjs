@@ -815,7 +815,13 @@ test('POST /api/registrations rejects duplicate team name and duplicate particip
     },
     paidEnv
   );
-  assert.equal(resDupTeam.status, 400);
+  assert.equal(resDupTeam.status, 409);
+  assert.deepEqual(await resDupTeam.json(), {
+    success: false,
+    error: 'Registration failed',
+    code: 'SQUAD_NAME_TAKEN',
+    message: 'This squad name is already taken. Choose a different name.',
+  });
 
   // Duplicate participant email
   const resDupEmail = await app.request(

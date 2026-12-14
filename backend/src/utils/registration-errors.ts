@@ -48,7 +48,7 @@ export function registrationFailure(error: unknown, stage: 'coupon' | 'save' | '
     return { status: message.startsWith('Spot prices changed.') ? 409 : 400, body: { success: false, error: label, message } } as const;
   }
   if (!saved && /^(?:Email .+ already belongs to a squad in this event\. Each account can belong to one squad\.|Participant with email '.+' is already registered in edition [\w-]+\.)$/.test(message)) {
-    return { status: 409, body: { success: false, error: label, message: memberConflict } } as const;
+    return { status: 400, body: { success: false, error: label, message: memberConflict } } as const;
   }
   if (!saved && /^(?:Registration is currently closed for edition [\w-]+ \(status: [A-Z_]+\)|Registration has not yet opened for edition [\w-]+|Registration deadline has passed for edition [\w-]+)$/.test(message)) {
     return { status: 403, body: { success: false, error: label, message: 'Registration is not open right now.' } } as const;
