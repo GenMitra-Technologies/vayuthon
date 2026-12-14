@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { registrationFailure } from '../src/utils/registration-errors.ts';
 import { DatabaseService } from '../src/services/supabase.ts';
 
 function liveDb(rpc) {
@@ -86,4 +87,36 @@ test('spot registration fails clearly when selected plan pricing is missing', as
     db.createTeamAtomic(squadInput({ isSpotRegistration: true, plan: undefined, originalPrice: undefined })),
     /selected plan and current pricing/,
   );
+});
+
+test('the squad name constraint becomes an actionable, sanitized conflict', async () => {
+  const db = liveDb(async () => ({ data: null, error: {
+    code: '23505',
+    message: 'duplicate key value violates unique constraint "teams_edition_slug_team_name_key"',
+    details: 'private database row details',
+  } }));
+  await assert.rejects(db.createTeamAtomic(squadInput({ deferredPublicCheckout: true })), error => {
+    const result = registrationFailure(error, 'save');
+    assert.deepEqual(result, { status: 409, body: {
+      success: false, error: 'Registration failed', code: 'SQUAD_NAME_TAKEN',
+      message: 'This squad name is already taken. Choose a different name.',
+    } });
+    return true;
+  });
+});
+
+test('unknown errors stay private without losing safe capacity and coupon guidance', () => {
+  const secret = 'duplicate key value violates unique constraint "private_payment_reference_key"';
+  for (const stage of ['save', 'coupon', 'spot']) {
+    const response = registrationFailure(new Error(secret), stage);
+    assert.equal(response.status, 503);
+    assert.doesNotMatch(JSON.stringify(response), /duplicate key|constraint|private_payment_reference_key/);
+  }
+  const full = registrationFailure(new Error('Squad registration is full. The confirmed-squad limit has been reached.'), 'save');
+  assert.equal(full.status, 409);
+  assert.equal(full.body.full, true);
+  assert.equal(registrationFailure(new Error('This coupon has expired.'), 'coupon').body.message, 'This coupon has expired.');
+  const postCommit = registrationFailure(new Error(secret), 'save', true);
+  assert.match(postCommit.body.message, /squad was saved/);
+  assert.doesNotMatch(JSON.stringify(postCommit), /private_payment_reference_key/);
 });

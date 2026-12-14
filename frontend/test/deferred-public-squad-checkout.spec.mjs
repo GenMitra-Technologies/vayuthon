@@ -12,6 +12,7 @@ for (const granted of [false, true]) test(`${granted ? 'An approved waitlist cap
     registrationPlan: 'team_pass', originalPrice: 499, payment: null, planChangeOptions: [],
   };
   let saved = false;
+  let registrationAttempts = 0;
   let checkoutStarts = 0;
   let verified = false;
   await page.setViewportSize({ width: 320, height: 568 });
@@ -41,6 +42,14 @@ for (const granted of [false, true]) test(`${granted ? 'An approved waitlist cap
       const requestBody = request.postDataJSON();
       expect(requestBody.expectedPrice).toBe(499);
       expect(requestBody.preferredProvider).toBeUndefined();
+      registrationAttempts++;
+      if (registrationAttempts === 1) {
+        return route.fulfill({ status: 409, json: {
+          success: false, error: 'Registration failed', code: 'SQUAD_NAME_TAKEN',
+          message: 'This squad name is already taken. Choose a different name.',
+        } });
+      }
+      expect(requestBody.teamName).toBe('Renamed Fixture Squad');
       saved = true;
       return reply({ teamId: team.id, teamName: team.teamName, status: team.status,
         payment: { required: true, deferred: true, fee: 499, plan: { name: 'Team Pass' } } });
@@ -75,7 +84,19 @@ for (const granted of [false, true]) test(`${granted ? 'An approved waitlist cap
   const notice = page.getByRole('region', { name: 'Privacy notice details' });
   await notice.press('End');
   await page.getByRole('button', { name: /I agree & continue/i }).click();
+  await expect(page.getByRole('alert').filter({ hasText: 'This squad name is already taken.' })).toBeVisible();
+  const squadName = page.getByRole('textbox', { name: /TEAM \/ SQUAD NAME/ });
+  await expect(squadName).toHaveValue(team.teamName);
+  await expect(page.getByRole('textbox', { name: /PROBLEM STATEMENT \/ PROJECT TITLE/ })).toHaveValue('Make public transport easier to navigate');
+  expect(checkoutStarts).toBe(0);
+  await squadName.fill('Renamed Fixture Squad');
+  await page.getByRole('button', { name: /Continue to Squad Roster/ }).click();
+  await page.getByRole('button', { name: /Continue to Review/ }).click();
+  await page.getByRole('button', { name: /Save squad/ }).click();
+  await notice.press('End');
+  await page.getByRole('button', { name: /I agree & continue/i }).click();
   await expect(page.getByRole('heading', { name: 'Squad Created', exact: true })).toBeVisible();
+  expect(registrationAttempts).toBe(2);
   await expect(page.getByText('No payment was started when you saved.')).toBeVisible();
   expect(checkoutStarts).toBe(0);
   await page.getByRole('button', { name: /Go to Payment/ }).click();

@@ -591,6 +591,12 @@ export default function RegistrationForm({
       const data = await res.json().catch(() => null);
 
       if (!res.ok || !data?.success) {
+        if (res.status === 409 && data?.code === 'SQUAD_NAME_TAKEN') {
+          setCurrentStep(1);
+          setErrorField(`${fieldPrefix}-team-name`);
+          setErrorMsg('This squad name is already taken. Choose a different name.');
+          return;
+        }
         if (isRegistrationCapacityFailure(data)) {
           setBlockedAtCheckout(true);
           setRegistrationCapacity(prev => prev ? { ...prev, full: true } : { limit: null, confirmed: 0, remaining: 0, full: true });
@@ -615,7 +621,7 @@ export default function RegistrationForm({
         // The API keeps a stable top-level error label for registration
         // failures and includes the actionable server reason in `message`.
         // Show that reason instead of masking every failure as "Registration failed".
-        const serverReason = data?.error === 'Registration failed'
+        const serverReason = ['Registration failed', 'Spot registration failed'].includes(data?.error)
           ? data.message
           : data?.error || data?.message;
         throw new Error(serverReason || `Registration request failed (${res.status}). Please try again.`);

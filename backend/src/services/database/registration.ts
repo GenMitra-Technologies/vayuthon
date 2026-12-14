@@ -1,3 +1,4 @@
+import { isSquadNameConflict, SquadNameTakenError } from '../../utils/registration-errors.ts';
 import { readAllPages } from '../paged-query.ts';
 import { listAdminRegistrations, type AdminRegistrationView } from '../admin-roster.ts';
 import { REGISTRATION_PLANS } from '../../../../shared/registration-plans.ts';
@@ -237,6 +238,7 @@ export class RegistrationService {
       });
 
       if (error) {
+        if (isSquadNameConflict(error)) throw new SquadNameTakenError();
         if (error.message?.includes('participants_active_edition_email_key')) {
           throw new Error('This email is already attached to an active squad in this event. Each account can belong to one squad. If this looks wrong, contact event staff so they can check the existing squad record.');
         }
@@ -356,7 +358,7 @@ export class RegistrationService {
         (t as any).team_name.toLowerCase() === params.teamName.toLowerCase().trim()
     );
     if (duplicateTeam) {
-      throw new Error(`Team name '${params.teamName}' is already taken in edition ${params.editionSlug}.`);
+      throw new SquadNameTakenError();
     }
 
     // 2. Enforce unique participant emails
