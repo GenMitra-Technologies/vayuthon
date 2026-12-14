@@ -120,10 +120,10 @@ export default function AdminCertificatesPanel({ apiBase, token }: { apiBase: st
       {!options && !loadError && <DashboardLoader compact>Checking published results…</DashboardLoader>}
       {loadError && <div><p role="alert">{loadError}</p><button type="button" className="btn-builder-white" onClick={() => setAttempt(value => value + 1)}>Check results again</button></div>}
       {options && <div className="dashboard-workspace" style={{ gap: 12 }}>
-        <label className="dashboard-field"><span>Certificate type</span><select className="dashboard-control" disabled={busy} value={kind}
+        <div className="dashboard-field"><label htmlFor="event-certificate-kind">Certificate type</label><select id="event-certificate-kind" className="dashboard-control" disabled={busy} value={kind}
           onChange={event => { setKind(event.target.value as Kind); resetPreview(); }}>
           {Object.entries(kindLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-        </select></label>
+        </select></div>
         {kind === 'special_award' && <>
           <label className="dashboard-field"><span>Special award</span><select className="dashboard-control" disabled={busy} value={prizeId} onChange={event => { setPrizeId(event.target.value); resetPreview(); }}>
             <option value="">Select a published special award</option>
