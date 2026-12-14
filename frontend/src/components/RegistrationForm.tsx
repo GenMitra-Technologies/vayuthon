@@ -1,3 +1,4 @@
+import { isPublicRegistrationClosed, NEXT_EDITION_INTEREST_HREF, NEXT_EDITION_INTEREST_LABEL } from '../utils/runtime-config';
 import { REGISTRATION_PLANS, type RegistrationPlan } from '../../../shared/registration-plans';
 import { resolveApiBase } from '../utils/api-base';
 import { publicCapacityMessage, CAPACITY_FULL_MESSAGE, isRegistrationCapacityFailure, type RegistrationCapacity } from '../../../shared/registration-capacity';
@@ -68,6 +69,7 @@ export default function RegistrationForm({
   enabledGateways: propGateways,
 }: RegistrationFormProps = {}) {
   const deferCheckout = endpoint === '/api/registrations';
+  const [publicRegistrationClosed, setPublicRegistrationClosed] = useState(false);
   const draftKey = `vayuthon-registration-draft-v1:${endpoint}:${spotPaymentMode || 'public'}`;
   const [draftReady, setDraftReady] = useState(false);
   const hasRestoredDraft = useRef(false);
@@ -145,6 +147,7 @@ export default function RegistrationForm({
     }
     const controller = new AbortController();
     let lastAttempt = -Infinity;
+    let cutoffTimer: ReturnType<typeof setTimeout> | undefined;
     let inFlight = false;
     const loadConfig = async () => {
       const now = performance.now();
@@ -158,6 +161,14 @@ export default function RegistrationForm({
         if (res.ok) {
           const data = await res.json();
           if (controller.signal.aborted) return;
+          clearTimeout(cutoffTimer);
+          const registration = data.config;
+          const syncClosure = () => setPublicRegistrationClosed(isPublicRegistrationClosed(registration));
+          syncClosure();
+          const cutoffDelay = Date.parse(registration?.registrationCloseAt || '') - Date.now();
+          if (Number.isFinite(cutoffDelay) && cutoffDelay > 0 && cutoffDelay <= 2_147_483_647) {
+            cutoffTimer = setTimeout(syncClosure, cutoffDelay);
+          }
           setRegistrationCapacity(data.config?.registrationCapacity || null);
           const configuredMealsPlan = Array.isArray(data.config?.registrationPlans)
             ? data.config.registrationPlans.find((item: any) => item.id === 'team_pass_meals')
@@ -189,6 +200,7 @@ export default function RegistrationForm({
     return () => {
       controller.abort();
       window.removeEventListener('focus', loadConfig);
+      clearTimeout(cutoffTimer);
     };
   }, [propGateways, spotPaymentMode]);
 
@@ -804,6 +816,17 @@ export default function RegistrationForm({
     );
   }
 
+  if (deferCheckout && publicRegistrationClosed) {
+    return (
+      <div className="reg-card">
+        <h2>Registration for the 2026 edition is closed</h2>
+        <p>Leave your email if you’d like registration news for the next VAYUTHON. This doesn’t reserve a place.</p>
+        <a className="btn-builder-orange" href={NEXT_EDITION_INTEREST_HREF}>{NEXT_EDITION_INTEREST_LABEL}</a>
+        {onCancel && <button type="button" className="btn-builder-white" onClick={onCancel}>Back to dashboard</button>}
+      </div>
+    );
+  }
+
   if ((registrationCapacity?.full && !hasWaitlistGrant) || blockedAtCheckout) {
     return (
       <div className="reg-card" role="status">
@@ -868,7 +891,6 @@ export default function RegistrationForm({
           </form>
         )}
 
-        <p><a href="/next-edition/">Register interest in the next edition</a></p>
         <div style={{ marginTop: '20px', display: 'flex', gap: '12px', justifyContent: 'center' }}>
           {onCancel && <button type="button" className="btn-builder-white" onClick={onCancel}>Back to dashboard</button>}
         </div>
