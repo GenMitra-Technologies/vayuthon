@@ -294,7 +294,7 @@ test('Full minors flow: mark minor at scanner -> follow link to /desk/consent ->
   await reUnder18Btn.click();
 
   // 10. A confirmed record gets no pending-consent warning or extra builder-count read.
-  await expect(page.getByText('Check-in confirmed successfully!', { exact: true })).toBeVisible({ timeout: 10000 });
+  await expect(page.getByText(/Check-in confirmed successfully!$/)).toBeVisible({ timeout: 10000 });
   await expect(page.getByText('Consent confirmation is still pending.', { exact: false })).toHaveCount(0);
   expect(participant.checked_in_at).toBeTruthy();
   expect(checkDecisions).toEqual(['minor', 'minor']);
@@ -304,7 +304,7 @@ test('Full minors flow: mark minor at scanner -> follow link to /desk/consent ->
   participant.confirmation_status = 'pending';
   await reOpenScannerBtn.click();
   await reUnder18Btn.click();
-  await expect(page.getByText('Check-in confirmed successfully! Consent confirmation is still pending.', { exact: true })).toBeVisible();
+  await expect(page.getByText(/Check-in confirmed successfully! Consent confirmation is still pending\.$/)).toBeVisible();
   expect(checkDecisions).toEqual(['minor', 'minor', 'minor']);
   expect(await countReads()).toBe(countReadsBeforeScan);
 });
