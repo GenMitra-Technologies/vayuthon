@@ -62,10 +62,12 @@ export default function MyPrivacy({
     const path = confirmMembership ? "/api/consent/self" : "/api/privacy/consent";
     const failed = confirmMembership ? "Unable to confirm your membership" : "Unable to save choices";
     try {
+      const selfChoices: ConsentChoices = allChoices(choices);
+      delete selfChoices.guardian_consent_participation;
       const res = await fetch(`${apiBase}${path}`, {
         method: "POST",
         headers,
-        body: JSON.stringify({ [confirmMembership ? "consents" : "purposes"]: allChoices(choices) }),
+        body: JSON.stringify({ [confirmMembership ? "consents" : "purposes"]: selfChoices }),
       });
       const data = await res.json();
       if (!res.ok || data.success === false) throw new Error(data.error || failed);

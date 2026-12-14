@@ -369,6 +369,14 @@ test("three-member HTTP flow: captain links, independent confirmation, withdrawa
   });
   assert.equal(signup.status, 201);
   const user = await signup.json();
+  const rejectedGuardian = await post(
+    "/api/privacy/consent",
+    { purposes: { guardian_consent_participation: true } },
+    { Authorization: `Bearer ${user.session.access_token}` },
+  );
+  assert.equal(rejectedGuardian.status, 400);
+  const priorGuardianEvents = mockStorage.consentEvents.filter(e =>
+    e.subject_email === memberEmail && e.purpose === "guardian_consent_participation").length;
   const withdrawal = await post(
     "/api/privacy/consent",
     {
@@ -376,11 +384,21 @@ test("three-member HTTP flow: captain links, independent confirmation, withdrawa
         career_opportunities: false,
         study_abroad_partners: false,
         college_sharing: false,
+        event_processing: true,
+        event_media: false,
+        age_18_declaration: true,
+        guardian_consent_participation: false,
       },
     },
     { Authorization: `Bearer ${user.session.access_token}` },
   );
   assert.equal(withdrawal.status, 200);
+  const saved = mockStorage.consentEvents.filter(e =>
+    e.subject_email === memberEmail && e.method === "withdrawal_page");
+  assert.equal(saved.length, 6);
+  assert.equal(saved.some(e => e.purpose === "guardian_consent_participation"), false);
+  assert.equal(mockStorage.consentEvents.filter(e =>
+    e.subject_email === memberEmail && e.purpose === "guardian_consent_participation").length, priorGuardianEvents);
   assert.doesNotMatch(
     await db.exportSponsorTalentDirectory("2026"),
     new RegExp(memberEmail),

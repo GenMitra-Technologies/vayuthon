@@ -41,15 +41,20 @@ privacyRouter.post("/consent", async (c) => {
   );
   if (!parsed.success)
     return c.json({ success: false, error: "Invalid purposes map" }, 400);
+  const { guardian_consent_participation: guardianChoice, ...choices } = parsed.data.purposes;
+  // Older dashboards send a seventh, hidden field as false. Ignore that
+  // placeholder; participant settings must never write a guardian decision.
+  if (guardianChoice === true || Object.keys(choices).length === 0)
+    return c.json({ success: false, error: "Guardian participation must be handled through the guardian consent workflow." }, 400);
   const user = c.get("user"),
     db = new DatabaseService(c.env);
   const participant = await db.confirmations().forEmail(user.email, c.env.EDITION_SLUG || "2026");
-  if ((participant as any)?.age_category === "minor" && (parsed.data.purposes.career_opportunities || parsed.data.purposes.study_abroad_partners || parsed.data.purposes.college_sharing)) return c.json({ success: false, error: "Optional sharing is not available for players under 18." }, 403);
+  if ((participant as any)?.age_category === "minor" && (choices.career_opportunities || choices.study_abroad_partners || choices.college_sharing)) return c.json({ success: false, error: "Optional sharing is not available for players under 18." }, 403);
   await db.recordConsentEvents(
     consentEvents(
       user.email,
       c.env.EDITION_SLUG || "2026",
-      parsed.data.purposes,
+      choices,
       "withdrawal_page",
       await consentEvidence(c.req.raw.headers, c.env.CONSENT_HASH_SALT),
       user.id,
