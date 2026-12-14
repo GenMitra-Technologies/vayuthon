@@ -24,6 +24,15 @@ test('Full minors flow: mark minor at scanner -> follow link to /desk/consent ->
   const checkDecisions = [];
 
   await page.addInitScript(() => {
+    window.fixtureBuilderCountReads = 0;
+    const fetch = window.fetch;
+    window.fetch = (...args) => {
+      const url = new URL(args[0] instanceof Request ? args[0].url : args[0], location.href);
+      if (url.pathname === '/api/volunteer/roster' && url.searchParams.get('summary') === 'true') {
+        window.fixtureBuilderCountReads++;
+      }
+      return fetch.apply(window, args);
+    };
     localStorage.setItem('vayuthon_token', 'test-token');
     if (!localStorage.getItem('vayuthon_user')) {
       localStorage.setItem('vayuthon_user', JSON.stringify({
@@ -73,6 +82,10 @@ test('Full minors flow: mark minor at scanner -> follow link to /desk/consent ->
             },
           },
         });
+      }
+
+      if (url.pathname === '/api/volunteer/roster' && url.searchParams.get('summary') === 'true') {
+        return route.fulfill({ json: { success: true, totalParticipants: 1, checkedInCount: 0, pendingCount: 1 } });
       }
 
       if (url.pathname === '/api/volunteer/checkin-token') {
@@ -276,10 +289,14 @@ test('Full minors flow: mark minor at scanner -> follow link to /desk/consent ->
   // Scanner confirms physical ID age check -> select "Under 18 (13-17)"
   const reUnder18Btn = page.getByRole('button', { name: 'Under 18 (13-17)' });
   await expect(reUnder18Btn).toBeVisible({ timeout: 5000 });
+  const countReads = () => page.evaluate(() => window.fixtureBuilderCountReads);
+  await expect.poll(countReads).toBeGreaterThan(0);
+  const countReadsBeforeScan = await countReads();
   await reUnder18Btn.click();
 
-  // 10. Check-in passes successfully!
+  // 10. Check-in passes without refetching the unrelated builder count.
   await expect(page.getByText('Check-in confirmed successfully!')).toBeVisible({ timeout: 10000 });
   expect(participant.checked_in_at).toBeTruthy();
   expect(checkDecisions).toEqual(['minor', 'minor']);
+  expect(await countReads()).toBe(countReadsBeforeScan);
 });
