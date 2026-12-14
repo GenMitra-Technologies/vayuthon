@@ -1,3 +1,4 @@
+import { registrationFailure } from '../utils/registration-errors.ts';
 import { buildWaitlistQueue, ownWaitlistStatus } from '../services/admin-waitlist-queue.ts';
 import { registrationCutoffReached } from '../utils/registration-cutoff.ts';
 import { CAPACITY_FULL_MESSAGE } from '../../../shared/registration-capacity.ts';
@@ -200,9 +201,10 @@ const saveRegistration = (useGrant: boolean): Handler<{ Bindings: Record<string,
       }
       totalFee = finalAmount;
     }
-  } catch (err: any) {
+  } catch (err) {
     if (reservationOrderId) await db.releaseDiscountReservation(reservationOrderId).catch(() => {});
-    return c.json({ success: false, error: 'Registration failed', message: err.message }, 400);
+    const failure = registrationFailure(err, 'coupon');
+    return c.json(failure.body, failure.status);
   }
 
   // Save the squad, participants, and quoted amount without a gateway order.
@@ -285,16 +287,10 @@ const saveRegistration = (useGrant: boolean): Handler<{ Bindings: Record<string,
       },
       201
     );
-  } catch (err: any) {
+  } catch (err) {
     if (reservationOrderId && !registered) await db.releaseDiscountReservation(reservationOrderId).catch(() => {});
-    return c.json(
-      {
-        success: false,
-        error: 'Registration failed',
-        message: err.message,
-      },
-      400
-    );
+    const failure = registrationFailure(err, 'save', registered);
+    return c.json(failure.body, failure.status);
   }
 };
 registrationsRouter.post('/', saveRegistration(false));

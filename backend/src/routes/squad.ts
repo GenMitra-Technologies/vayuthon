@@ -1,3 +1,4 @@
+import { registrationFailure } from '../utils/registration-errors.ts';
 import { registrationCutoffReached, checkoutClosedMessage } from '../utils/registration-cutoff.ts';
 import { cashfreeOrdersForPlanChange, currentRegistrationPayments, isPlanChangeCaptain, pendingRegistrationPlanOptions, planChangeLocked } from '../services/pending-registration-plan.ts';
 import { dispatchConfirmationEmailSafe } from './payments.ts';
@@ -740,6 +741,7 @@ squadRouter.post('/spot-register', async (c) => {
   )) return c.json({ success: false, error: 'The selected online payment gateway is not enabled.' }, 403);
   const captain = input.participants.find((participant) => participant.isCaptain)!;
   let orderResult: any;
+  let registered = false;
   try {
     orderResult = requestedProvider === 'cash_on_site'
       ? { orderId: `cash_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`, amountSubunits: Math.round(fee * 100) }
@@ -751,13 +753,14 @@ squadRouter.post('/spot-register', async (c) => {
       fee, orderId: orderResult?.orderId || null, provider: requestedProvider, isSpotRegistration: true,
       plan: selectedPlan.id, spotPrices: { teamPass: teamPass.price, meals: meals.price, surcharge: selectedPlan.surcharge },
     });
+    registered = true;
     await db.recordConsentEvents(modalConsentEvents(captain.email!, input.editionSlug, input.consents, 'self_web', evidence, user.id));
     const memberLinks = await db.confirmations().initialize(result.team_id, captain.email!, evidence);
     c.header('Cache-Control', 'no-store');
     return c.json({ success: true, memberLinks, teamId: result.team_id, teamName: input.teamName, status: result.status, payment: { required: fee > 0, fee, plan: selectedPlan, feeUnit: 'per_team', currency: config.currency || 'INR', provider: requestedProvider, orderId: orderResult?.orderId, amountSubunits: orderResult?.amountSubunits, paymentSessionId: orderResult?.paymentSessionId, checkoutKeyId: orderResult?.checkoutKeyId, status: fee > 0 ? 'unpaid' : 'paid' } }, 201);
-  } catch (err: any) {
-    if (/^Spot prices changed\./.test(err.message)) return c.json({ success: false, error: err.message }, 409);
-    return c.json({ success: false, error: 'Spot registration failed', message: err.message }, 400);
+  } catch (err) {
+    const failure = registrationFailure(err, 'spot', registered);
+    return c.json(failure.body, failure.status);
   }
 });
 
