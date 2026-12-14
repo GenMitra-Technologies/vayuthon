@@ -1,3 +1,4 @@
+import { readPublicInspiration } from '../services/public-inspiration-cache.ts';
 import { getSpotRegistrationPlans } from '../../../shared/registration-plans.ts';
 import { Hono } from 'hono';
 import { DatabaseService } from '../services/supabase.ts';
@@ -14,16 +15,28 @@ configRouter.get('/', async (c) => {
   const editionSlug = c.env.EDITION_SLUG || '2026';
   const db = new DatabaseService(c.env);
 
+  let defer: ((work: Promise<unknown>) => void) | undefined;
+  try {
+    const ctx = c.executionCtx;
+    defer = work => ctx.waitUntil(work);
+  } catch {
+    // Unit tests and other non-Workers runtimes do not provide an execution context.
+  }
   const [config, inspiration] = await Promise.all([
     db.getEventConfig(editionSlug),
-    db.getInspirationAreas(editionSlug),
+    readPublicInspiration(c.req.url, editionSlug, async () =>
+      (await db.getInspirationAreas(editionSlug)).map((item: any) => ({
+        sparkNumber: item.spark_number,
+        name: item.name,
+        description: item.description,
+      })), defer),
   ]);
 
-  const registrationCapacity = await db.getRegistrationCapacity(editionSlug, config);
-  const completingPaymentCount = config.completing_payment_signal_enabled
-    ? await db.getCompletingPaymentCount(editionSlug, 15)
-    : null;
-  const waitlistCount = await db.getWaitlistCount(editionSlug);
+  const [registrationCapacity, completingPaymentCount, waitlistCount] = await Promise.all([
+    db.getRegistrationCapacity(editionSlug, config),
+    config.completing_payment_signal_enabled ? db.getCompletingPaymentCount(editionSlug, 15) : null,
+    db.getWaitlistCount(editionSlug),
+  ]);
 
   return c.json({
     success: true,
@@ -102,10 +115,6 @@ configRouter.get('/', async (c) => {
         ? config.enabled_payment_gateways.filter((gateway: unknown) => gateway === 'razorpay' || gateway === 'cashfree')
         : [],
     },
-    inspirationAreas: inspiration.map((item: any) => ({
-      sparkNumber: item.spark_number,
-      name: item.name,
-      description: item.description,
-    })),
+    inspirationAreas: inspiration,
   });
 });

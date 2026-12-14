@@ -424,6 +424,7 @@ const canonicalUrl = new URL(Astro.url.pathname, `${siteUrl}/`).toString();
   <script>
     import { announcementLink, announcementSeverity } from '../utils/announcement-display';
     import { signOutAndOpenLogin } from '../utils/browser-session';
+    import { readDashboardAnnouncements } from '../utils/dashboard-announcements';
     import { resolveApiBase } from '../utils/api-base';
     if (document.getElementById('appHeaderHamburgerBtn')) initializeDashboardHeader();
 
@@ -754,6 +755,9 @@ const canonicalUrl = new URL(Astro.url.pathname, `${siteUrl}/`).toString();
 
     let targetedAnnouncements: any[] = [];
     let notificationToken: string | null = null;
+    let headerRequest = 0;
+    let notificationLoading = false;
+    let lastNotificationAttempt = -Infinity;
 
     function notificationReadKey() {
       const storedUser = localStorage.getItem('vayuthon_user');
@@ -772,18 +776,25 @@ const canonicalUrl = new URL(Astro.url.pathname, `${siteUrl}/`).toString();
         const isBuilder = role === 'captain' || role === 'participant';
         if (notificationToken !== token) {
           notificationToken = token;
+          ++headerRequest;
+          notificationLoading = false;
+          lastNotificationAttempt = -Infinity;
           announcementsData = [];
           targetedAnnouncements = [];
           requestNotifications = [];
           renderHeaderAnnouncements();
         }
+        if (!token || document.hidden || notificationLoading || performance.now() - lastNotificationAttempt < 5000) return;
+        lastNotificationAttempt = performance.now();
+        notificationLoading = true;
+        const request = ++headerRequest;
         const authHeaders = { Authorization: `Bearer ${token}` };
         async function read(url: string, options?: RequestInit) {
           const response = await fetch(url, options);
           return response.ok ? response.json() : null;
         }
         const [announcementResult, requestResult, targetedResult] = await Promise.allSettled([
-          token && !isAdminImpersonation ? read(`${apiBase}/api/content/dashboard-announcements`, { headers: authHeaders }) : null,
+          !isAdminImpersonation ? readDashboardAnnouncements(apiBase, token).then(response => response.ok ? response.json() : null) : null,
           token && isBuilder && !isAdminImpersonation ? read(`${apiBase}/api/team-join`, {
             method: 'POST',
             headers: { ...authHeaders, 'Content-Type': 'application/json' },
@@ -791,6 +802,8 @@ const canonicalUrl = new URL(Astro.url.pathname, `${siteUrl}/`).toString();
           }) : null,
           token && !isAdminImpersonation ? read(`${apiBase}/api/broadcasts`, { headers: authHeaders }) : null,
         ]);
+        if (request !== headerRequest) return;
+        notificationLoading = false;
         if (token !== localStorage.getItem('vayuthon_token')) return;
         if (announcementResult.status === 'fulfilled') {
           announcementsData = Array.isArray(announcementResult.value?.announcements) ? announcementResult.value.announcements : [];
@@ -901,6 +914,7 @@ const canonicalUrl = new URL(Astro.url.pathname, `${siteUrl}/`).toString();
 
     loadHeaderAnnouncements();
     setInterval(loadHeaderAnnouncements, 45000);
+    document.addEventListener('visibilitychange', () => { void loadHeaderAnnouncements(); });
     }
   </script>
 </body>

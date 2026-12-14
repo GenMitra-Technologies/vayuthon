@@ -278,6 +278,7 @@ test('Waitlist when full, raising limit notifies waitlist, and waitlist count in
 
     // 3. Waitlist count appears in public /api/config and admin /api/admin/unpaid-registrations
     const configRes = await app.request('/api/config', {}, env);
+    assert.equal(configRes.headers.get('Cache-Control'), 'no-store');
     const configData = await configRes.json();
     assert.equal(configData.config.waitlistCount, 1);
 
