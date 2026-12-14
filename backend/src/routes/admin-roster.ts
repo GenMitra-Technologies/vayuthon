@@ -1,3 +1,4 @@
+import { readActiveWaitlistCount } from '../services/admin-waitlist-queue.ts';
 import { APP_TIMEZONE } from '../utils/timezone.ts';
 import { Hono } from 'hono';
 import { UpdateSquadTableSchema } from '../types/index.ts';
@@ -68,10 +69,11 @@ adminRosterRouter.get('/registrations', async (c) => {
   const edition = c.env.EDITION_SLUG || '2026';
   c.header('Cache-Control', 'no-store');
   if (c.req.query('view') === 'overview') {
-    const [registrationRows, accommodationPending, ambassadorPending] = await Promise.all([
+    const [registrationRows, accommodationPending, ambassadorPending, waitlistActive] = await Promise.all([
       db.listRegistrations(edition, 'overview'),
       db.accommodation.countPending(edition).catch(() => null),
       db.countPendingAmbassadorApplications(edition).catch(() => null),
+      readActiveWaitlistCount(db, edition).catch(() => null),
     ]);
     const teams = registrationRows.map((team) => ({
       id: team.id,
@@ -94,7 +96,7 @@ adminRosterRouter.get('/registrations', async (c) => {
         softwareCount: teams.filter((team) => team.medium === 'software').length,
         confirmedCount: teams.filter((team) => team.confirmed).length,
       },
-      requestCounts: { accommodationPending, ambassadorPending },
+      requestCounts: { accommodationPending, ambassadorPending, waitlistActive },
     });
   }
   const [teams, config] = await Promise.all([

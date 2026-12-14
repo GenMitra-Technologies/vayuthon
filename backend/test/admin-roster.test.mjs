@@ -49,6 +49,22 @@ test('the admin overview uses edition-scoped rows and returns the full count wit
     })),
     { id: 'other-edition', edition_slug: '2026', team_name: 'Older squad' },
   ];
+  const waitlist = [
+    { id: 'old', email: 'still@example.test', status: 'notified' },
+    { id: 'new', email: ' STILL@example.test ', status: 'waiting' },
+    { id: 'registered', email: 'captain@example.test', status: 'waiting' },
+    { id: 'grant', email: 'granted@example.test', status: 'waiting' },
+    { id: 'closed', email: 'cancelled@example.test', status: 'cancelled' },
+  ];
+  t.mock.method(DatabaseService.prototype, 'getWaitlist', async (edition, allPages) => {
+    assert.equal(edition, 'test-edition');
+    assert.equal(allPages, true);
+    return waitlist;
+  });
+  t.mock.method(DatabaseService.prototype, 'getRegistrationFollowUpAccounts', async () => ({
+    pendingSquadAccounts: [], registeredEmails: new Set(['captain@example.test']),
+  }));
+  t.mock.method(DatabaseService.prototype, 'waitlistCaptainGrants', async () => [{ waitlist_id: 'grant', consumed_team_id: null }]);
   const res = await adminRouter.request('/registrations?view=overview', {
     headers: { Authorization: 'Bearer local-test-session' },
   }, { USE_MOCK_STORAGE: 'true', ALLOW_MOCK_FOR_TESTS: 'true', EDITION_SLUG: 'test-edition' });
@@ -57,5 +73,7 @@ test('the admin overview uses edition-scoped rows and returns the full count wit
   assert.equal(result.summary.totalSquads, 7);
   assert.equal(result.summary.confirmedCount, 7);
   assert.equal(result.teams.length, 4);
+  assert.equal(result.requestCounts.waitlistActive, 1);
+  assert.ok(!JSON.stringify(result).includes('still@example.test'));
   assert.ok(result.teams.every((team) => team.id.startsWith('in-edition-')));
 });

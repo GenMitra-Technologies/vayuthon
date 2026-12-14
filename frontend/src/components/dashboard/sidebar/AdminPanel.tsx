@@ -9,7 +9,7 @@ import type { SquadRegistration } from './admin/admin-roster-types';
 import { resolveApiBase } from '../../../utils/api-base';
 import { useState, useRef, useEffect, lazy } from 'react';
 import { createPortal } from 'react-dom';
-import type { AdminSubView, AuthUser, AdminRegistrationSummary } from '../types';
+import type { AdminSubView, AuthUser, AdminRegistrationSummary, AdminOverviewRequestCounts } from '../types';
 
 const AdminAccounts = lazy(() => import('./admin/AdminAccounts'));
 const AdminConductPanel = lazy(() => import('./admin/AdminConductPanel'));
@@ -65,7 +65,7 @@ interface AdminPanelProps {
   adminRegistrations?: SquadRegistration[];
   eventStartDay?: string | null;
   registrationSummary?: AdminRegistrationSummary;
-  requestCounts?: { accommodationPending: number | null; ambassadorPending: number | null };
+  requestCounts?: AdminOverviewRequestCounts;
   totalUserCount?: number;
   dataStatus: 'loading' | 'ready' | 'error';
   userRole?: AuthUser['role'];
@@ -685,7 +685,7 @@ export default function AdminPanel({
       {activeSubView === 'collections' && <AdminVisitorPanel apiBase={apiBase} token={token || ''} view="collections" />}
 
       {/* SUBVIEW 3: EVENT CONFIG */}
-      {activeSubView === 'registrationFollowUp' && <AdminRegistrationFollowUp apiBase={apiBase} token={token || ''} refreshVersion={refreshVersion} />}
+      {activeSubView === 'registrationFollowUp' && <AdminRegistrationFollowUp key={selectedTab} initialWaitlist={selectedTab === 'waitlist'} apiBase={apiBase} token={token || ''} refreshVersion={refreshVersion} />}
       {activeSubView === 'leads' && <div className="crm-admin-workspace">
         <CrmManagerReport apiBase={apiBase} token={token || ''} />
         <HelpdeskLeads apiBase={apiBase} token={token || ''} />

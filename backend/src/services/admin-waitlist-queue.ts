@@ -1,3 +1,5 @@
+import type { DatabaseService } from './supabase.ts';
+
 type WaitlistRow = {
   id: string;
   email: string;
@@ -59,4 +61,21 @@ export function ownWaitlistStatus(queue: ReturnType<typeof buildWaitlistQueue>, 
   if (match.queue !== 'active') return { status: 'closed' as const };
   const position = queue.filter(row => row.queue === 'active').indexOf(match) + 1;
   return { status: 'waiting' as const, position };
+}
+
+export function countActiveWaitlist(queue: ReturnType<typeof buildWaitlistQueue>) {
+  return queue.filter(entry => entry.queue === 'active').length;
+}
+
+export async function readActiveWaitlistCount(
+  db: Pick<DatabaseService, 'getWaitlist' | 'getRegistrationFollowUpAccounts' | 'waitlistCaptainGrants'>,
+  edition: string,
+) {
+  const entries = await db.getWaitlist(edition, true);
+  if (!entries.some(isOpen)) return 0;
+  const [{ registeredEmails }, grants] = await Promise.all([
+    db.getRegistrationFollowUpAccounts(edition),
+    db.waitlistCaptainGrants(edition),
+  ]);
+  return countActiveWaitlist(buildWaitlistQueue(entries, registeredEmails, grants));
 }
