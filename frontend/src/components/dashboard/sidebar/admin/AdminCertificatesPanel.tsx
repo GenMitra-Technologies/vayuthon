@@ -4,6 +4,7 @@ import ListPagination, { useListPagination } from '../../../ListPagination';
 import { createCertificateSvg, loadCertificateTemplate } from '../../../../utils/certificate-svg';
 import { useCallback, useEffect, useState } from 'react';
 import CertificateEditor from './CertificateEditor';
+import CustomCertificatePrograms from './CustomCertificatePrograms';
 
 type Kind = 'participant' | 'winner' | 'special_award';
 type Scope = { kind: 'participant' | 'winner' } | { kind: 'special_award'; teamId: string; prizeId: string };
@@ -14,7 +15,7 @@ type Preview = { digest: string; recipients: Recipient[]; sample: string; scope:
 const kindLabels: Record<Kind, string> = { participant: 'Participation', winner: 'Winner', special_award: 'Special Award' };
 
 export default function AdminCertificatesPanel({ apiBase, token }: { apiBase: string; token: string }) {
-  const [view, setView] = useState<'issuing' | 'design'>('issuing');
+  const [view, setView] = useState<'issuing' | 'design' | 'custom'>('issuing');
   const [options, setOptions] = useState<{ teams: Option[]; awards: Option[] } | null>(null);
   const [loadError, setLoadError] = useState('');
   const [attempt, setAttempt] = useState(0);
@@ -109,10 +110,11 @@ export default function AdminCertificatesPanel({ apiBase, token }: { apiBase: st
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
         <button type="button" className={view === 'issuing' ? 'btn-builder' : 'btn-builder-white'} aria-pressed={view === 'issuing'} disabled={busy} onClick={() => setView('issuing')}>Issue certificates</button>
         <button type="button" className={view === 'design' ? 'btn-builder' : 'btn-builder-white'} aria-pressed={view === 'design'} disabled={busy} onClick={() => setView('design')}>Certificate design</button>
+        <button type="button" className={view === 'custom' ? 'btn-builder' : 'btn-builder-white'} aria-pressed={view === 'custom'} disabled={busy} onClick={() => setView('custom')}>Custom certificates</button>
       </div>
       <a className="btn-builder-white" href="#admin/deliberation?tab=winners">Final Judging &amp; Results</a>
     </div>
-    {view === 'design' ? <CertificateEditor apiBase={apiBase} token={token} /> : <section className="dashboard-panel" aria-labelledby="certificate-issuance-heading">
+    {view === 'design' ? <CertificateEditor apiBase={apiBase} token={token} /> : view === 'custom' ? <CustomCertificatePrograms apiBase={apiBase} token={token} /> : <section className="dashboard-panel" aria-labelledby="certificate-issuance-heading">
       <h3 className="dashboard-panel-title" id="certificate-issuance-heading">Official certificate issuance</h3>
       <p className="dashboard-panel-copy">Preview a certificate type before issuing. Builders can earn more than one certificate. Repeated issuance skips existing certificates.</p>
       {!options && !loadError && <DashboardLoader compact>Checking published results…</DashboardLoader>}

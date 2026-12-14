@@ -16,7 +16,12 @@ export function publicCredential(c: any) {
     recipient_name: c.recipient_name,
     award_title: c.award_title,
     role: c.role,
-    ...(['participant', 'winner', 'special_award'].includes(c.metadata?.certificate_type) ? { certificate_type: c.metadata.certificate_type } : {}),
+    ...(['participant', 'winner', 'special_award', 'custom'].includes(c.metadata?.certificate_type) ? { certificate_type: c.metadata.certificate_type } : {}),
+    ...(c.role === 'custom' && c.metadata?.program_design ? { program_design: {
+      title: c.metadata.program_design.title, subtitle: c.metadata.program_design.subtitle,
+      description: c.metadata.program_design.description, theme: c.metadata.program_design.theme,
+      reference: c.metadata.program_design.reference,
+    } } : {}),
     track: c.track,
     edition_slug: c.edition_slug,
     issued_at: c.issued_at,

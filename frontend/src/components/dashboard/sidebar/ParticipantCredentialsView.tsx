@@ -59,14 +59,14 @@ export default function ParticipantCredentialsView({ apiBase, team, user, token 
   }, [apiBase, designAttempt]);
 
   const handleDownloadSVG = (cred: any) => {
-    if (design.status !== 'ready') return;
+    if (design.status !== 'ready' && !(cred.certificate_type === 'custom' && cred.program_design)) return;
     const verifyUrl = new URL(`/verify?id=${encodeURIComponent(cred.id)}`, window.location.origin).toString();
     const svgData = createCertificateSvg({
       ...cred,
       recipient_name: cred.recipient_name || user?.fullName,
       squad_name: cred.squad_name || team?.teamName,
       track: cred.track || team?.solutionMedium?.toUpperCase(),
-    }, verifyUrl, design.template);
+    }, verifyUrl, design.status === 'ready' ? design.template : undefined);
     const blob = new Blob([svgData], { type: 'image/svg+xml' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -205,7 +205,7 @@ export default function ParticipantCredentialsView({ apiBase, team, user, token 
               <button
                 type="button"
                 onClick={() => handleDownloadSVG(cred)}
-                disabled={design.status !== 'ready'}
+                disabled={design.status !== 'ready' && !(cred.certificate_type === 'custom' && cred.program_design)}
                 className="btn-builder"
                 style={{
                   padding: '9px 16px',

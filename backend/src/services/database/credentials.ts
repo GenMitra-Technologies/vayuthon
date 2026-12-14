@@ -195,7 +195,7 @@ export class CredentialsService {
       if (error) throw new Error('Could not read this certificate.');
       row = data;
     } else row = mockStorage.verifiableCredentials.find((item: any) => item.edition_slug === edition && item.id === id);
-    if (!row || !['participant', 'winner', 'special_award'].includes(certificateKind(row)) || revoked(row)) {
+    if (!row || !['participant', 'winner', 'special_award', 'custom'].includes(certificateKind(row)) || revoked(row)) {
       throw new CertificateBatchError('An active certificate was not found.');
     }
     const timestamp = new Date().toISOString();

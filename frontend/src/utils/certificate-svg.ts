@@ -1,5 +1,13 @@
 import QRCode from 'qrcode';
 
+export interface ProgramCertificateDesign {
+  title: string;
+  subtitle: string;
+  description: string;
+  theme: 'classic' | 'academic' | 'professional';
+  reference?: string;
+}
+
 export interface CertificateData {
   id: string;
   recipient_name?: string | null;
@@ -9,7 +17,8 @@ export interface CertificateData {
   edition_slug?: string | null;
   issued_at?: string | null;
   role?: 'winner' | 'participant' | string | null;
-  certificate_type?: 'participant' | 'winner' | 'special_award';
+  certificate_type?: 'participant' | 'winner' | 'special_award' | 'custom';
+  program_design?: ProgramCertificateDesign;
 }
 
 export interface CertificateTemplate {
@@ -107,6 +116,22 @@ export function specialAwardTemplate(base: CertificateTemplate): CertificateTemp
     elements: base.elements.map(item => item.key in copy ? { ...item, text: copy[item.key] } : item) };
 }
 
+export function programCertificateTemplate(design: ProgramCertificateDesign): CertificateTemplate {
+  const palettes = {
+    classic: { primary: '#14243a', accent: '#a9823e', paper: '#fffefa', frame: '#101d30' },
+    academic: { primary: '#163d33', accent: '#2c786c', paper: '#f7fcfa', frame: '#163d33' },
+    professional: { primary: '#182a49', accent: '#365fa7', paper: '#f7faff', frame: '#182a49' },
+  } as const;
+  const values: Record<string, string> = {
+    brand: 'GENMITRA', edition: design.reference || 'OFFICIAL PROGRAMME CERTIFICATE',
+    title: design.title, subtitle: design.subtitle, description: design.description,
+  };
+  return { ...defaultCertificateTemplate, ...(palettes[design.theme] ?? palettes.classic),
+    title: design.title, subtitle: design.subtitle, description: design.description,
+    elements: defaultCertificateTemplate.elements.map(item => Object.hasOwn(values, item.key) ? { ...item, text: values[item.key] } : item),
+  };
+}
+
 const xmlEntities: Record<string, string> = {
   '<': '&lt;',
   '>': '&gt;',
@@ -198,7 +223,8 @@ export function svgWithCmykColors(svg: string) {
 
 export function createCertificateSvg(credential: CertificateData, verifyUrl: string, template?: CertificateTemplate | CertificateTemplateSet, exportOptions?: CertificateExportOptions) {
   const kind = credential.certificate_type ?? credential.role;
-  template = resolveCertificateTemplate(template || (credential.certificate_type ? defaultCertificateTemplate : undefined), kind);
+  template = kind === 'custom' && credential.program_design ? programCertificateTemplate(credential.program_design)
+    : resolveCertificateTemplate(template || (credential.certificate_type ? defaultCertificateTemplate : undefined), kind);
   if (template && credential.certificate_type && !template.qrCode?.enabled) {
     template = { ...template, qrCode: { enabled: true, x: 1036, y: 654, size: 76, color: '#0B0F19', background: '#FFFFFF', caption: false } };
   }

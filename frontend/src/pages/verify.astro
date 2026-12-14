@@ -212,7 +212,7 @@ import Layout from '../layouts/Layout.astro';
         }
 
         byId('cert-id').textContent = certId;
-        byId('cert-role').textContent = cred.role === 'winner' ? 'OFFICIAL ACHIEVEMENT CREDENTIAL' : 'OFFICIAL PARTICIPATION CREDENTIAL';
+        byId('cert-role').textContent = cred.role === 'custom' ? 'OFFICIAL PROGRAMME CREDENTIAL' : cred.role === 'winner' ? 'OFFICIAL ACHIEVEMENT CREDENTIAL' : 'OFFICIAL PARTICIPATION CREDENTIAL';
         byId('cert-hash').textContent = 'Verified';
         byId('issue-date').textContent = issueDate.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
         byId('credential-content').style.display = 'block';
@@ -221,7 +221,7 @@ import Layout from '../layouts/Layout.astro';
           designError.hidden = true;
           designLoading.hidden = false;
           try {
-            const template = await loadCertificateTemplate('/api/config');
+            const template = cred.certificate_type === 'custom' && cred.program_design ? undefined : await loadCertificateTemplate('/api/config');
             if (version !== lookupVersion) return;
             const verificationUrl = new URL(`/verify?id=${encodeURIComponent(certId)}`, window.location.origin).toString();
             const svgData = createCertificateSvg({ ...cred, id: certId }, verificationUrl, template);
