@@ -300,7 +300,13 @@ const saveRegistration = (useGrant: boolean): Handler<{ Bindings: Record<string,
 registrationsRouter.post('/', saveRegistration(false));
 registrationsRouter.post('/waitlist-register', requireWaitlistCaptain, saveRegistration(true));
 
-registrationsRouter.post('/waitlist', async (c) => {
+registrationsRouter.post('/waitlist', async (c, next) => {
+  if (c.req.header('Authorization')) return requireWaitlistCaptain(c, next);
+  return next();
+}, async (c) => {
+  const actor = c.get('user');
+  if (actor) c.header('Cache-Control', 'private, no-store');
+  if (actor?.impersonation) return c.json({ success: false, error: 'Sign in directly to join the waitlist.' }, 403);
   let body: any;
   try {
     body = await c.req.json();
@@ -309,9 +315,10 @@ registrationsRouter.post('/waitlist', async (c) => {
   }
 
   const name = typeof body?.name === 'string' ? body.name.trim() : '';
-  const email = typeof body?.email === 'string' ? body.email.trim().toLowerCase() : '';
+  const email = actor ? actor.email.trim().toLowerCase() : typeof body?.email === 'string' ? body.email.trim().toLowerCase() : '';
   const phone = typeof body?.phone === 'string' ? body.phone.trim() : '';
-  const editionSlug = body?.editionSlug || c.env.EDITION_SLUG || '2026';
+  const serverEdition = c.env.EDITION_SLUG || '2026';
+  const editionSlug = actor ? serverEdition : (body?.editionSlug || serverEdition);
 
   if (!name || name.length < 2) {
     return c.json({ success: false, error: 'Name must contain at least 2 characters.' }, 400);
@@ -325,6 +332,17 @@ registrationsRouter.post('/waitlist', async (c) => {
 
   const db = new DatabaseService(c.env);
   try {
+    if (actor) {
+      const entries = await db.getWaitlist(editionSlug, true);
+      if (entries.some(entry => entry.email.trim().toLowerCase() === email)) {
+        return c.json({ success: true, message: 'A waitlist entry already exists for your account.' });
+      }
+      const config = await db.getEventConfig(editionSlug);
+      if (config.status !== 'REGISTRATION_OPEN' || registrationCutoffReached(config.registration_close_at)
+        || (config.registration_open_at && Date.now() < Date.parse(config.registration_open_at))) {
+        return c.json({ success: false, error: 'The waitlist is closed.' }, 409);
+      }
+    }
     const entry = await db.joinWaitlist({
       editionSlug,
       name,
@@ -340,7 +358,7 @@ registrationsRouter.post('/waitlist', async (c) => {
     return c.json({
       success: true,
       message: "You've been added to the waitlist! We will notify you if spots open up.",
-      waitlist: entry,
+      ...(!actor ? { waitlist: entry } : {}),
     }, 201);
   } catch (err: any) {
     return c.json({ success: false, error: err.message || 'Unable to join waitlist' }, 500);

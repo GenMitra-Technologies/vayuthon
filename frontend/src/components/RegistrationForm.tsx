@@ -195,8 +195,10 @@ export default function RegistrationForm({
   useEffect(() => {
     if (!canCheckGrant || !authToken || (!registrationCapacity?.full && !blockedAtCheckout)) return;
     const controller = new AbortController();
-    setWaitlistLookup(null);
-    void (async () => {
+    setWaitlistLookup(current => current?.token === authToken && (current.waitlist || current.allowed) ? current : null);
+    let lastCheck = 0;
+    const check = async () => {
+      lastCheck = Date.now();
       try {
         const response = await fetch(`${apiBase}/api/registrations/waitlist-access`, {
           headers: { Authorization: `Bearer ${authToken}` }, signal: controller.signal, cache: 'no-store',
@@ -206,12 +208,30 @@ export default function RegistrationForm({
         const entry = result.waitlist;
         const valid = entry?.status === 'registered' || entry?.status === 'closed'
           || (entry?.status === 'waiting' && Number.isSafeInteger(entry.position) && entry.position > 0);
+        // A mixed-version or impersonated response may omit status. Only an
+        // explicit null means the server confirmed there is no entry.
+        if (entry !== null && !valid) throw new Error('Waitlist status unavailable');
         if (!controller.signal.aborted) setWaitlistLookup({ token: authToken, allowed: result.allowed === true, waitlist: valid ? entry : null });
       } catch {
         if (!controller.signal.aborted) setWaitlistLookup({ token: authToken, allowed: false, waitlist: null, error: true });
       }
-    })();
-    return () => controller.abort();
+    };
+    const refreshOnReturn = () => {
+      if (document.visibilityState === 'visible' && Date.now() - lastCheck >= 5000) {
+        lastCheck = Date.now();
+        setWaitlistRefresh(value => value + 1);
+      }
+    };
+    void check();
+    window.addEventListener('focus', refreshOnReturn);
+    window.addEventListener('pageshow', refreshOnReturn);
+    document.addEventListener('visibilitychange', refreshOnReturn);
+    return () => {
+      controller.abort();
+      window.removeEventListener('focus', refreshOnReturn);
+      window.removeEventListener('pageshow', refreshOnReturn);
+      document.removeEventListener('visibilitychange', refreshOnReturn);
+    };
   }, [canCheckGrant, authToken, apiBase, registrationCapacity?.full, blockedAtCheckout, waitlistRefresh]);
 
   useEffect(() => {
@@ -732,7 +752,11 @@ export default function RegistrationForm({
     try {
       const res = await fetch(`${apiBase}/api/registrations/waitlist`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Requested-With': 'XMLHttpRequest',
+          ...(canCheckGrant ? { Authorization: `Bearer ${authToken}` } : {}),
+        },
         body: JSON.stringify({
           name: waitlistName || participants[0]?.name || 'Builder',
           email: canCheckGrant ? initialCaptain?.email : (waitlistEmail || participants[0]?.email),

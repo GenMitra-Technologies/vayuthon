@@ -757,3 +757,35 @@ test('Brevo authentication errors give safe, actionable details', async (t) => {
     assert.ok(!result.error.includes(detail));
   }
 });
+
+test('signed-in waitlist submissions use the account email and retries preserve the existing position', async () => {
+  const db = new DatabaseService(env);
+  const config = { ...(await db.getEventConfig('2026')) };
+  const entries = mockStorage.waitlist;
+  const profile = { id: 'waitlist-status-test', email: 'queue-account@example.test', full_name: 'Queue Builder', role: 'captain' };
+  const headers = { Authorization: `Bearer mock-jwt-${profile.id}`, 'Content-Type': 'application/json' };
+
+  mockStorage.profiles.push(profile);
+  mockStorage.waitlist = [];
+  try {
+    await db.updateConfig('2026', { status: 'REGISTRATION_OPEN', registration_open_at: new Date(Date.now() - 3600_000).toISOString(), registration_close_at: new Date(Date.now() + 3600_000).toISOString() });
+    const join = () => app.request('/api/registrations/waitlist', {
+      method: 'POST', headers,
+      body: JSON.stringify({ name: profile.full_name, email: 'different@example.test', phone: '9876543210', editionSlug: 'other' }),
+    }, env);
+    assert.equal((await join()).status, 201);
+    assert.equal((await join()).status, 200);
+    assert.equal(mockStorage.waitlist.length, 1);
+    assert.equal(mockStorage.waitlist[0].email, profile.email);
+    assert.equal(mockStorage.waitlist[0].edition_slug, '2026');
+
+    const response = await app.request('/api/registrations/waitlist-access', { headers }, env);
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('cache-control'), 'private, no-store');
+    assert.deepEqual((await response.json()).waitlist, { status: 'waiting', position: 1 });
+  } finally {
+    mockStorage.waitlist = entries;
+    mockStorage.profiles.splice(mockStorage.profiles.indexOf(profile), 1);
+    await db.updateConfig('2026', config);
+  }
+});
