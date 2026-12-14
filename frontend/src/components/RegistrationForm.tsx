@@ -208,9 +208,9 @@ export default function RegistrationForm({
         const entry = result.waitlist;
         const valid = entry?.status === 'registered' || entry?.status === 'closed'
           || (entry?.status === 'waiting' && Number.isSafeInteger(entry.position) && entry.position > 0);
-        // A mixed-version or impersonated response may omit status. Only an
-        // explicit null means the server confirmed there is no entry.
-        if (entry !== null && !valid) throw new Error('Waitlist status unavailable');
+        // Missing status must not open the signup form. An explicit grant
+        // can still open registration if an older API omits queue status.
+        if (entry !== null && !valid && result.allowed !== true) throw new Error('Waitlist status unavailable');
         if (!controller.signal.aborted) setWaitlistLookup({ token: authToken, allowed: result.allowed === true, waitlist: valid ? entry : null });
       } catch {
         if (!controller.signal.aborted) setWaitlistLookup({ token: authToken, allowed: false, waitlist: null, error: true });
