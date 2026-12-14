@@ -118,8 +118,7 @@ test('Full minors flow: mark minor at scanner -> follow link to /desk/consent ->
               name: participant.name,
               college: participant.college,
               checkedInAt: participant.checked_in_at,
-              confirmation_status: 'confirmed',
-              confirmationStatus: 'confirmed',
+              confirmationStatus: participant.confirmation_status,
             },
           },
         });
@@ -294,9 +293,18 @@ test('Full minors flow: mark minor at scanner -> follow link to /desk/consent ->
   const countReadsBeforeScan = await countReads();
   await reUnder18Btn.click();
 
-  // 10. Check-in passes without refetching the unrelated builder count.
-  await expect(page.getByText('Check-in confirmed successfully!')).toBeVisible({ timeout: 10000 });
+  // 10. A confirmed record gets no pending-consent warning or extra builder-count read.
+  await expect(page.getByText('Check-in confirmed successfully!', { exact: true })).toBeVisible({ timeout: 10000 });
+  await expect(page.getByText('Consent confirmation is still pending.', { exact: false })).toHaveCount(0);
   expect(participant.checked_in_at).toBeTruthy();
   expect(checkDecisions).toEqual(['minor', 'minor']);
+  expect(await countReads()).toBe(countReadsBeforeScan);
+
+  // A successful arrival can still have a genuinely pending separate consent status.
+  participant.confirmation_status = 'pending';
+  await reOpenScannerBtn.click();
+  await reUnder18Btn.click();
+  await expect(page.getByText('Check-in confirmed successfully! Consent confirmation is still pending.', { exact: true })).toBeVisible();
+  expect(checkDecisions).toEqual(['minor', 'minor', 'minor']);
   expect(await countReads()).toBe(countReadsBeforeScan);
 });
