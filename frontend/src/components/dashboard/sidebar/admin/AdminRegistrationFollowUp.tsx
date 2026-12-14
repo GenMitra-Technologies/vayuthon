@@ -17,6 +17,8 @@ interface UnpaidSquad {
   unsubscribed: boolean;
 }
 
+import NextEditionInterestList from './NextEditionInterestList';
+
 type WaitlistView = 'active' | 'granted' | 'history';
 
 interface WaitlistEntry {
@@ -81,6 +83,7 @@ export default function AdminRegistrationFollowUp({ apiBase, token, refreshVersi
   const [bulkUncertain, setBulkUncertain] = useState(false);
   const sending = Boolean(sendingId || sendingAccountId || bulkBusy);
   const [selectedQueue, setSelectedQueue] = useState<'pendingSquad' | 'squadCreated' | 'pendingPayment' | 'waitlist'>(initialWaitlist ? 'waitlist' : 'pendingSquad');
+  const [showNextEdition, setShowNextEdition] = useState(false);
   const [waitlistView, setWaitlistView] = useState<WaitlistView>('active');
   const [notice, setNotice] = useState<{ error: boolean; text: string }>();
 
@@ -256,6 +259,11 @@ export default function AdminRegistrationFollowUp({ apiBase, token, refreshVersi
   return (
     <div className="dashboard-workspace registration-follow-up">
       <section className="dashboard-panel" aria-label="Registration follow-up queues">
+        <div className="registration-bulk-toolbar-actions">
+          <button type="button" className={showNextEdition ? 'btn-builder-orange' : 'btn-builder-white'}
+            aria-pressed={showNextEdition} onClick={() => setShowNextEdition(value => !value)}>Next-edition interest</button>
+        </div>
+        {showNextEdition ? <NextEditionInterestList apiBase={apiBase} token={token} /> : <>
         {loading && <DashboardLoader>Loading registration follow-up…</DashboardLoader>}
         {loadError && <div>
           <p className="dashboard-alert registration-follow-up-alert" role="alert">{loadError}</p>
@@ -408,6 +416,7 @@ export default function AdminRegistrationFollowUp({ apiBase, token, refreshVersi
             </>}
           </>
         )}
+        </>}
       </section>
       {grantTarget && (
         <ActionDialog title="Grant one squad registration" maxWidth="540px" busy={grantBusy}

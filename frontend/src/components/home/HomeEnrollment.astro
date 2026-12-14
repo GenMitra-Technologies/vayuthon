@@ -67,6 +67,7 @@ const initialSeconds = String(Math.floor((diffMs % (1000 * 60)) / 1000)).padStar
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
     </a>
     <p class="enroll-payment-note" data-cfg="enroll-payment-note">Complete payment to confirm your team’s spot.</p>
+    <a class="enroll-next-edition" href="/next-edition/">Next-edition interest</a>
   </div>
 
   <!-- Hidden hooks to retain full runtime-config compatibility -->
@@ -115,6 +116,8 @@ const initialSeconds = String(Math.floor((diffMs % (1000 * 60)) / 1000)).padStar
   .enroll-heading-event {
     margin-bottom: 4px;
   }
+
+  .enroll-next-edition { color: #334155; font-weight: 700; text-decoration: underline; }
 
   .enroll-team-size,
   .enroll-payment-note {
