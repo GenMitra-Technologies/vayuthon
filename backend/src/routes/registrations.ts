@@ -18,7 +18,7 @@ const requireWaitlistCaptain = requireAuth(['captain', 'participant'], { allowSt
 registrationsRouter.get('/waitlist-access', requireWaitlistCaptain, async (c) => {
   const user = c.get('user');
   c.header('Cache-Control', 'private, no-store');
-  if (user.impersonation) return c.json({ success: true, allowed: false });
+  if (user.impersonation) return c.json({ success: true, allowed: false, waitlist: { status: 'account_preview' } });
   const edition = c.env.EDITION_SLUG || '2026';
   const db = new DatabaseService(c.env);
   try {

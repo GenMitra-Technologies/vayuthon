@@ -71,7 +71,7 @@ for (const { limit, confirmed, remaining, message } of [
   });
 }
 
-for (const existingEntry of [true, false, 'created-in-another-tab', 'missing-status']) {
+for (const existingEntry of [true, false, 'created-in-another-tab', 'missing-status', 'account-preview']) {
   test(`signed-in waitlist shows queue position and survives reload (already joined: ${existingEntry})`, async ({ page }) => {
     const user = { id: 'fixture-waitlist', email: 'captain@example.test', phone: '9876543210', fullName: 'Fixture Captain', role: 'captain', isSystemToken: true };
     let position = existingEntry === true ? 3 : null;
@@ -95,6 +95,7 @@ for (const existingEntry of [true, false, 'created-in-another-tab', 'missing-sta
       } });
       if (url.pathname === '/api/registrations/waitlist-access') {
         expect(req.headers().authorization).toBe('Bearer test-session');
+        if (existingEntry === 'account-preview') return reply({ allowed: false, waitlist: { status: 'account_preview' } });
         if (missingStatus) return reply({ allowed: false });
         return reply({ allowed: false, waitlist: position ? { status: 'waiting', position } : null });
       }
@@ -111,6 +112,14 @@ for (const existingEntry of [true, false, 'created-in-another-tab', 'missing-sta
     });
     await page.goto(origin + '/dashboard/#register');
     const join = page.getByRole('button', { name: /Join Priority Waitlist/ });
+    if (existingEntry === 'account-preview') {
+      await expect(page.getByRole('heading', { name: 'Waitlist status is unavailable in account preview' })).toBeVisible();
+      await expect(join).toHaveCount(0);
+      await expect(page.getByText(/Queue position: #/)).toHaveCount(0);
+      await expect(page.getByRole('button', { name: 'Retry waitlist status' })).toHaveCount(0);
+      expect(posts).toBe(0);
+      return;
+    }
     if (!existingEntry) await join.click();
     if (existingEntry === 'created-in-another-tab') {
       await expect(join).toBeVisible();

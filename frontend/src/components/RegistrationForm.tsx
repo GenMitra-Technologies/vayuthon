@@ -27,7 +27,7 @@ import './registration/registration.css';
 
 export type { RegistrationFormProps, Participant, SolutionMedium, PaymentProvider };
 
-type OwnWaitlist = { status: 'waiting'; position: number } | { status: 'registered' | 'closed' };
+type OwnWaitlist = { status: 'waiting'; position: number } | { status: 'registered' | 'closed' | 'account_preview' };
 
 type RegistrationDraft = {
   teamName: string;
@@ -206,7 +206,7 @@ export default function RegistrationForm({
         const result = await response.json();
         if (!response.ok || result.success !== true) throw new Error('Waitlist status unavailable');
         const entry = result.waitlist;
-        const valid = entry?.status === 'registered' || entry?.status === 'closed'
+        const valid = entry?.status === 'registered' || entry?.status === 'closed' || entry?.status === 'account_preview'
           || (entry?.status === 'waiting' && Number.isSafeInteger(entry.position) && entry.position > 0);
         // Missing status must not open the signup form. An explicit grant
         // can still open registration if an older API omits queue status.
@@ -815,6 +815,11 @@ export default function RegistrationForm({
           <p>Checking your waitlist status…</p>
         ) : privateWaitlist?.error ? (
           <div role="alert"><p>Couldn’t check your waitlist status.</p><button type="button" className="btn-builder-white" onClick={() => setWaitlistRefresh(value => value + 1)}>Retry waitlist status</button></div>
+        ) : ownWaitlist?.status === 'account_preview' ? (
+          <div className="reg-alert">
+            <h3>Waitlist status is unavailable in account preview</h3>
+            <p>Captains can see their queue position by signing in directly. Staff can check the entry under Admin → Registration Follow-up → Waitlist.</p>
+          </div>
         ) : ownWaitlist ? (
           <div style={{ background: '#F8FAFC', border: '1px solid #CBD5E1', borderRadius: 12, padding: 20, textAlign: 'left' }}>
             {ownWaitlist.status === 'waiting' ? <>
