@@ -1269,7 +1269,7 @@ export default function DashboardApp() {
     setStatusMsg({ type: 'success', text: `${data.participant.name} checked in successfully.` });
     // The scan response confirms arrival. It does not change the registered
     // builder count, and the arrival roster fetches fresh data when opened.
-    return { confirmationStatus: data.participant.confirmation_status };
+    return { confirmationStatus: data.participant.confirmationStatus };
   };
 
   const canManageShowcase = Boolean(!loading && !sessionUnavailable && user?.role === 'super_admin'
