@@ -239,6 +239,21 @@ export function getRegistrationCountdownState(
   };
 }
 
+const postRegistrationStatuses = new Set([
+  'REGISTRATION_CLOSED', 'DEVELOPMENT', 'EVALUATION', 'FINAL_JURY', 'RESULTS_PUBLISHED', 'ARCHIVED',
+]);
+export const NEXT_EDITION_INTEREST_LABEL = 'Register interest for the next edition';
+export const NEXT_EDITION_INTEREST_HREF = '/next-edition/';
+
+export function isPublicRegistrationClosed(config?: Pick<EventConfigData, 'status' | 'registrationOpenAt' | 'registrationCloseAt'>, now = Date.now()) {
+  if (!config?.status) return false;
+  const clock = getRegistrationCountdownState(config.status, config.registrationOpenAt, config.registrationCloseAt, now);
+  if (clock.mode === 'opens-on') return false;
+  return postRegistrationStatuses.has(config.status) || (
+    config.status === 'REGISTRATION_OPEN' && clock.mode === 'closed'
+  );
+}
+
 /**
  * Format date display safely using IST calendar formatter without timezone shift
  */
@@ -416,6 +431,7 @@ export function applyConfigToDOM(
     registrationClock.mode === 'closing' || registrationClock.mode === 'open-no-deadline';
   const capacityFull = registrationWindowOpen && cfg.registrationCapacity?.full === true;
   const registrationAvailable = registrationWindowOpen && !capacityFull;
+  const nextEditionInterest = isPublicRegistrationClosed(cfg);
   const regStatus = formatRegistrationStatus(
     registrationAvailable ? 'REGISTRATION_OPEN' : undefined,
     cfg.minTeamSize,
@@ -439,8 +455,27 @@ export function applyConfigToDOM(
     ? 'Joining the waitlist does not reserve a spot.'
     : registrationAvailable ? 'Complete payment to confirm your team’s spot.' : '');
 
+  const nextEditionText = (link: HTMLAnchorElement) => link.querySelector?.<HTMLElement>('[data-next-edition-label]');
+  targetDoc.querySelectorAll<HTMLElement>('[data-next-edition-closed-only]').forEach(element => {
+    if (nextEditionInterest) element.removeAttribute('hidden');
+    else element.setAttribute('hidden', '');
+  });
+  targetDoc.querySelectorAll<HTMLElement>('[data-next-edition-not-yet]').forEach(element => {
+    if (nextEditionInterest) element.setAttribute('hidden', '');
+    else element.removeAttribute('hidden');
+  });
+
   for (const selector of ['[data-cfg="reg-cta"]', '[data-cfg="final-reg-cta"]', '[data-cfg="carousel-reg-cta"]']) {
     targetDoc.querySelectorAll<HTMLAnchorElement>(selector).forEach((link) => {
+      if (nextEditionInterest && link.getAttribute('data-next-edition-replacement') != null) {
+        const original = link.getAttribute('href');
+        if (original && original !== NEXT_EDITION_INTEREST_HREF) link.setAttribute('data-registration-href', original);
+        link.setAttribute('href', NEXT_EDITION_INTEREST_HREF);
+        link.setAttribute('aria-disabled', 'false');
+        const label = nextEditionText(link);
+        if (label) label.textContent = NEXT_EDITION_INTEREST_LABEL;
+        return;
+      }
       link.setAttribute('aria-disabled', registrationWindowOpen ? 'false' : 'true');
       if (selector === '[data-cfg="carousel-reg-cta"]') link.setAttribute('aria-label', ctaText);
       if (registrationWindowOpen) {
@@ -448,7 +483,7 @@ export function applyConfigToDOM(
         if (href) link.setAttribute('href', href);
       } else {
         const href = link.getAttribute('href');
-        if (href) link.setAttribute('data-registration-href', href);
+        if (href && href !== NEXT_EDITION_INTEREST_HREF) link.setAttribute('data-registration-href', href);
         link.removeAttribute('href');
       }
     });
@@ -462,13 +497,23 @@ export function applyConfigToDOM(
   ];
   signupLinks.forEach((link) => {
     if (!link.dataset || typeof link.hasAttribute !== 'function') return;
+    if (nextEditionInterest && link.getAttribute('data-next-edition-replacement') != null) {
+      const original = link.getAttribute('href');
+      if (original && original !== NEXT_EDITION_INTEREST_HREF) link.dataset.originalHref = original;
+      link.setAttribute('href', NEXT_EDITION_INTEREST_HREF);
+      link.removeAttribute('aria-disabled');
+      link.removeAttribute('tabindex');
+      link.textContent = NEXT_EDITION_INTEREST_LABEL;
+      return;
+    }
     const isPlan = Boolean(link.dataset.registrationPlanLink);
     const disabledLabel = signupClosed ? 'Registration Closed'
       : isPlan && capacityFull ? 'Registration Full'
       : link.dataset.registrationPlanLink === 'team_pass_meals' && mealsPlanSoldOut ? 'Sold out'
       : null;
     if (disabledLabel) {
-      if (link.hasAttribute('href')) link.dataset.originalHref = link.getAttribute('href') || '';
+      const original = link.getAttribute('href');
+      if (original && original !== NEXT_EDITION_INTEREST_HREF) link.dataset.originalHref = original;
       link.removeAttribute('href');
       link.setAttribute('aria-disabled', 'true');
       link.setAttribute('tabindex', '-1');

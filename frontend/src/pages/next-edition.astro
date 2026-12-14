@@ -13,7 +13,11 @@ import Layout from '../layouts/Layout.astro';
       <p class="page-hero-desc">Leave your email for news about next-edition registration. This doesn’t reserve a spot or join the current edition’s waitlist.</p>
     </div>
   </section>
-  <section class="container interest-section" aria-label="Next-edition interest form">
+  <section class="container interest-section" data-next-edition-not-yet>
+    <p>Interest signup becomes available after registration for the 2026 edition closes.</p>
+    <a href="/" class="btn-builder-white">See 2026 registration status</a>
+  </section>
+  <section class="container interest-section" aria-label="Next-edition interest form" data-next-edition-closed-only hidden>
     <noscript><p>Enable JavaScript to register interest.</p></noscript>
     <form id="next-edition-interest-form" class="neo-card interest-form" method="post">
       <label for="interest-email">Your email address</label>

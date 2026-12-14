@@ -61,13 +61,12 @@ const initialSeconds = String(Math.floor((diffMs % (1000 * 60)) / 1000)).padStar
   </div>
 
   <div class="enroll-col-actions">
-    <a href="/dashboard?action=register" class="btn-builder" data-cfg="reg-cta" style="padding: 13px 22px; font-size: 13.5px;">
+    <a href="/dashboard?action=register" class="btn-builder" data-cfg="reg-cta" data-next-edition-replacement style="padding: 13px 22px; font-size: 13.5px;">
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
-      <span data-cfg="reg-cta-text">Register Squad</span>
+      <span data-cfg="reg-cta-text" data-next-edition-label>Register Squad</span>
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
     </a>
     <p class="enroll-payment-note" data-cfg="enroll-payment-note">Complete payment to confirm your team’s spot.</p>
-    <a class="enroll-next-edition" href="/next-edition/">Next-edition interest</a>
   </div>
 
   <!-- Hidden hooks to retain full runtime-config compatibility -->
@@ -116,8 +115,6 @@ const initialSeconds = String(Math.floor((diffMs % (1000 * 60)) / 1000)).padStar
   .enroll-heading-event {
     margin-bottom: 4px;
   }
-
-  .enroll-next-edition { color: #334155; font-weight: 700; text-decoration: underline; }
 
   .enroll-team-size,
   .enroll-payment-note {

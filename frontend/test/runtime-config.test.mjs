@@ -6,6 +6,7 @@ import {
   formatFeeDisplay,
   formatRegistrationStatus,
   getRegistrationCountdownState,
+  isPublicRegistrationClosed,
   formatEventDateDisplay,
   formatDurationDisplay,
   formatTimeAnnouncement,
@@ -609,4 +610,17 @@ it('uses live availability for every pass button on the plans page', async () =>
     assert.equal(link.getAttribute('href'), '/dashboard?action=register&plan=' + link.dataset.registrationPlanLink);
     assert.equal(link.textContent, link.dataset.defaultLabel);
   }
+});
+
+it('shows next-edition interest only after a verified registration close', () => {
+  const cutoff = '2026-12-15T18:29:00Z';
+  const time = Date.parse(cutoff);
+  const config = { status: 'REGISTRATION_OPEN', registrationCloseAt: cutoff };
+  assert.equal(isPublicRegistrationClosed(config, time - 1), false);
+  assert.equal(isPublicRegistrationClosed(config, time), true);
+  assert.equal(isPublicRegistrationClosed({ status: 'REGISTRATION_CLOSED' }, time), true);
+  assert.equal(isPublicRegistrationClosed({ status: 'REGISTRATION_CLOSED', registrationOpenAt: '2099-01-01T00:00:00Z' }, time), false);
+  assert.equal(isPublicRegistrationClosed({ status: 'DRAFT' }, time), false);
+  assert.equal(isPublicRegistrationClosed({ status: 'REGISTRATION_OPEN', registrationCloseAt: 'invalid' }, time), false);
+  assert.equal(isPublicRegistrationClosed(undefined, time), false);
 });
