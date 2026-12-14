@@ -203,6 +203,8 @@ test('the Worker denies a verified token when its provider session ends', async 
   let outage = false;
   let verified = true;
   let lookups = 0;
+  let profileReads = 0;
+  let role = 'admin';
   const service = new AccountsService({
     isLive: true,
     assertCanExecute() {},
@@ -210,6 +212,19 @@ test('the Worker denies a verified token when its provider session ends', async 
       auth: { getUser: async () => verified
         ? { data: { user: { id: userId, email: 'user@example.test' } } }
         : { data: { user: null }, error: { status: 401 } } },
+      from: table => {
+        assert.equal(table, 'profiles');
+        return { select: fields => {
+          assert.equal(fields, 'full_name,role');
+          return { eq: (field, value) => {
+            assert.deepEqual([field, value], ['id', userId]);
+            return { maybeSingle: async () => {
+              profileReads++;
+              return { data: { full_name: 'Staff', role }, error: null };
+            } };
+          } };
+        } };
+      },
       rpc: async (name, args) => {
         assert.equal(name, 'is_auth_session_active');
         assert.deepEqual(args, { p_session_id: sessionId, p_user_id: userId });
@@ -217,18 +232,19 @@ test('the Worker denies a verified token when its provider session ends', async 
         return outage ? { data: null, error: { message: 'database unavailable' } } : { data: active };
       },
     },
-  }, {
-    getProfile: async () => ({ full_name: 'Staff', role: 'admin' }),
-  });
+  }, {});
 
   assert.equal((await service.getUserByToken(makeToken(userId))).role, 'admin');
+  role = 'participant';
+  assert.equal((await service.getUserByToken(makeToken(userId), { restoreProfile: false })).role, 'participant');
   active = false;
   assert.equal(await service.getUserByToken(makeToken(userId)), null);
   assert.equal(await service.getUserByToken(makeToken('wrong-user')), null);
-  assert.equal(lookups, 2);
+  assert.equal(lookups, 3);
   verified = false;
   assert.equal(await service.getUserByToken(makeToken(userId)), null);
-  assert.equal(lookups, 2);
+  assert.equal(lookups, 3);
+  assert.equal(profileReads, 2);
   verified = true;
   outage = true;
   await assert.rejects(service.getUserByToken(makeToken(userId)), /Unable to verify active authentication session/);

@@ -20,6 +20,8 @@ function allocateTestPhone(seed: string, profiles: Array<Record<string, unknown>
   throw new Error('Unable to allocate a unique test mobile number.');
 }
 
+const AUTH_IDENTITY_COLUMNS = 'full_name,role';
+
 export class AccountsService {
   private readonly connection: Pick<DatabaseConnection, 'allowMock' | 'assertCanExecute' | 'client' | 'environment' | 'isLive' | 'publicSiteUrl' | 'serviceRoleKey' | 'supabaseAnonKey' | 'supabaseUrl'>;
   private readonly db: Pick<
@@ -492,7 +494,7 @@ export class AccountsService {
       const { data: { user }, error } = await this.connection.client.auth.getUser(token);
       if (error && (!error.status || error.status === 429 || error.status >= 500)) throw error;
       if (!error && user && await this.isProviderSessionActive(token, user.id)) {
-        const profile = restoreProfile ? await this.getOrRestoreProfile(user) : await this.db.getProfile(user.id);
+        const profile = restoreProfile ? await this.getOrRestoreProfile(user) : await this.getAuthProfile(user.id);
         return {
           id: user.id,
           email: user.email || '',
@@ -565,11 +567,22 @@ export class AccountsService {
    * A missing profile must not invalidate an otherwise valid session: it is
    * repaired when possible and otherwise receives the least-privileged role.
    */
+  private async getAuthProfile(userId: string) {
+    if (!this.connection.client) return null;
+    const { data, error } = await this.connection.client
+      .from('profiles')
+      .select(AUTH_IDENTITY_COLUMNS)
+      .eq('id', userId)
+      .maybeSingle();
+    if (error) throw new Error(`Database error fetching profile: ${error.message}`);
+    return data;
+  }
+
   private async getOrRestoreProfile(user: any) {
     if (!this.connection.client || !user?.id) return null;
 
     try {
-      const profile = await this.db.getProfile(user.id);
+      const profile = await this.getAuthProfile(user.id);
       if (profile) return profile;
     } catch (error: any) {
       console.error('[SupabaseService] Profile lookup after authentication failed:', error?.message || error);
@@ -595,7 +608,7 @@ export class AccountsService {
         },
         { onConflict: 'id', ignoreDuplicates: true }
       )
-      .select('*')
+      .select(AUTH_IDENTITY_COLUMNS)
       .maybeSingle();
 
     if (error) {
