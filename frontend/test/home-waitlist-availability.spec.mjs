@@ -71,13 +71,14 @@ for (const { limit, confirmed, remaining, message } of [
   });
 }
 
-for (const existingEntry of [true, false]) {
+for (const existingEntry of [true, false, 'created-in-another-tab', 'missing-status']) {
   test(`signed-in waitlist shows queue position and survives reload (already joined: ${existingEntry})`, async ({ page }) => {
     const user = { id: 'fixture-waitlist', email: 'captain@example.test', phone: '9876543210', fullName: 'Fixture Captain', role: 'captain', isSystemToken: true };
-    let position = existingEntry ? 3 : null;
+    let position = existingEntry === true ? 3 : null;
+    let missingStatus = existingEntry === 'missing-status';
     let posts = 0;
     await page.setViewportSize({ width: existingEntry ? 1280 : 375, height: 667 });
-    await page.clock.setFixedTime(new Date('2026-12-13T12:00:00Z'));
+    await page.clock.install({ time: new Date('2026-12-13T12:00:00Z') });
     await page.addInitScript(user => {
       localStorage.setItem('vayuthon_token', 'test-session');
       localStorage.setItem('vayuthon_user', JSON.stringify(user));
@@ -94,10 +95,12 @@ for (const existingEntry of [true, false]) {
       } });
       if (url.pathname === '/api/registrations/waitlist-access') {
         expect(req.headers().authorization).toBe('Bearer test-session');
+        if (missingStatus) return reply({ allowed: false });
         return reply({ allowed: false, waitlist: position ? { status: 'waiting', position } : null });
       }
       if (url.pathname === '/api/registrations/waitlist') {
         expect(req.method()).toBe('POST');
+        expect(req.headers().authorization).toBe('Bearer test-session');
         expect(req.postDataJSON().email).toBe(user.email);
         posts++;
         position = 3;
@@ -109,6 +112,19 @@ for (const existingEntry of [true, false]) {
     await page.goto(origin + '/dashboard/#register');
     const join = page.getByRole('button', { name: /Join Priority Waitlist/ });
     if (!existingEntry) await join.click();
+    if (existingEntry === 'created-in-another-tab') {
+      await expect(join).toBeVisible();
+      position = 3;
+      await page.clock.fastForward(6000);
+      await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+    }
+    if (existingEntry === 'missing-status') {
+      await expect(page.getByText('Couldn’t check your waitlist status.')).toBeVisible();
+      await expect(join).toHaveCount(0);
+      missingStatus = false;
+      position = 3;
+      await page.getByRole('button', { name: 'Retry waitlist status' }).click();
+    }
     await expect(page.getByText('Queue position: #3', { exact: true })).toBeVisible();
     await expect(join).toHaveCount(0);
     position = 2;
