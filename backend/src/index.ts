@@ -9,6 +9,7 @@ import { privacyRouter } from './routes/privacy.ts';
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { bodyLimit } from 'hono/body-limit';
+import { nextEditionInterestRouter } from './routes/next-edition-interest.ts';
 import { configRouter } from './routes/config.ts';
 import { registrationsRouter } from './routes/registrations.ts';
 import { paymentsRouter } from './routes/payments.ts';
@@ -91,12 +92,14 @@ const requestLimit = (kilobytes: number) => bodyLimit({
   }, 413),
 });
 const standardLimit = requestLimit(100);
+const interestLimit = requestLimit(2);
 const badgeDesignLimit = requestLimit(3700);
 app.use('*', (c, next) => {
   const uploadsArtwork = (c.req.method === 'PUT' && (c.req.path === '/api/admin/badges/design'
     || /^\/api\/admin\/badges\/design-versions\/[^/]+$/.test(c.req.path)))
     || (c.req.method === 'POST' && (c.req.path === '/api/admin/badges/batches' || c.req.path === '/api/admin/badges/design-versions'));
-  return (uploadsArtwork ? badgeDesignLimit : standardLimit)(c, next);
+  const savesInterest = c.req.method === 'POST' && c.req.path === '/api/next-edition-interest';
+  return (uploadsArtwork ? badgeDesignLimit : savesInterest ? interestLimit : standardLimit)(c, next);
 });
 
 // 3. Restricted CORS Origin Policy
@@ -121,6 +124,7 @@ app.use(
 // Rate limiters are registered BEFORE CSRF so staging/production binding failures (500)
 // take precedence over CSRF checks (403).
 app.use('/api/registrations', rateLimiter({ limit: 30, windowSeconds: 60 }));
+app.use('/api/next-edition-interest', rateLimiter({ limit: 5, windowSeconds: 60 }));
 app.use('/api/registrations/waitlist', rateLimiter({ limit: 15, windowSeconds: 60 }));
 app.use('/api/registrations/waitlist-access', rateLimiter({ limit: 20, windowSeconds: 60 }));
 app.use('/api/registrations/feedback', rateLimiter({ limit: 30, windowSeconds: 60 }));
@@ -228,6 +232,7 @@ app.get('/api/health', (c) => {
 // Mount Routes
 app.route('/api/config', configRouter);
 app.route('/api/registrations', registrationsRouter);
+app.route('/api/next-edition-interest', nextEditionInterestRouter);
 app.route('/api/payments', paymentsRouter);
 app.route('/api/admin/showcase', showcaseManagementRouter);
 app.route('/api/showcase/presentation', showcasePresentationRouter);

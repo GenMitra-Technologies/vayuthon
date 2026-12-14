@@ -868,6 +868,7 @@ export default function RegistrationForm({
           </form>
         )}
 
+        <p><a href="/next-edition/">Register interest in the next edition</a></p>
         <div style={{ marginTop: '20px', display: 'flex', gap: '12px', justifyContent: 'center' }}>
           {onCancel && <button type="button" className="btn-builder-white" onClick={onCancel}>Back to dashboard</button>}
         </div>
