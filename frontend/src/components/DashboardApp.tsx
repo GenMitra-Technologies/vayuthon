@@ -1267,8 +1267,8 @@ export default function DashboardApp() {
       throw err;
     }
     setStatusMsg({ type: 'success', text: `${data.participant.name} checked in successfully.` });
-    fetchVolunteerSummary(token);
-    if (activeTab === 'volunteerRoster') fetchVolunteerRoster(token);
+    // The scan response confirms arrival. It does not change the registered
+    // builder count, and the arrival roster fetches fresh data when opened.
     return { confirmationStatus: data.participant.confirmation_status };
   };
 
