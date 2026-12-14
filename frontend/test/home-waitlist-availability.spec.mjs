@@ -4,7 +4,7 @@ const origin = 'http://127.0.0.1:4321';
 const destination = '/dashboard?action=register';
 
 for (const viewport of [{ width: 375, height: 667 }, { width: 1280, height: 800 }]) {
-  test(`homepage actions switch from waitlist to closed at the cutoff at ${viewport.width}px`, async ({ page }) => {
+  test(`homepage primary actions switch from waitlist to next-edition interest at the cutoff at ${viewport.width}px`, async ({ page }) => {
     await page.setViewportSize(viewport);
     await page.clock.install({ time: new Date('2026-12-15T18:28:20Z') });
     const config = {
@@ -32,10 +32,12 @@ for (const viewport of [{ width: 375, height: 667 }, { width: 1280, height: 800 
 
     // The server response still says full and open; the current page must close on time.
     await page.clock.fastForward(45_000);
-    for (const action of [hero, final, carousel]) {
-      await expect(action).toContainText('Registration Closed');
-      await expect(action).not.toHaveAttribute('href');
+    for (const action of [hero, final]) {
+      await expect(action).toContainText('Register interest for the next edition');
+      await expect(action).toHaveAttribute('href', '/next-edition/');
     }
+    await expect(carousel).toContainText('Registration Closed');
+    await expect(carousel).not.toHaveAttribute('href');
     await expect(page.locator('#registrationCountdownLabel')).toHaveText('Registration closed');
     await expect(page.locator('[data-registration-capacity]')).toBeHidden();
     await expect(page.locator('#registration-alert')).toBeHidden();
