@@ -401,7 +401,7 @@ export default function AdminPanel({
     credentials: {
       tag: 'CERTIFICATES & BADGES',
       title: 'Certificates',
-      subtitle: 'Issue verifiable winner and participation certificates and manage their designs.',
+      subtitle: 'Preview and issue independent participation, winner, and special award certificates.',
       showExport: false,
     },
     referrals: {

@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { mockStorage } from '../src/services/database/mock-storage.ts';
 import { NOTICE_VERSION } from '../src/services/consent.ts';
 import { CredentialsService } from '../src/services/database/credentials.ts';
 
@@ -20,7 +21,7 @@ function fixture({ failingPage = false } = {}) {
       ranking_data: [{ teamId: 'team-1000', rank: 1 }],
       prize_mappings: [{ teamId: 'team-1000', rank: 1, prizeId: 'prize' }],
     }],
-    prizes: [{ id: 'prize', rank_or_title: 'Fixture award' }],
+    prizes: [{ id: 'prize', rank_or_title: 'Fixture award' }, { id: 'special', rank_or_title: 'Best Hardware', category: 'special_award', is_active: true }],
     verifiable_credentials: [],
   };
   const writes = [];
@@ -44,7 +45,13 @@ function fixture({ failingPage = false } = {}) {
         return { data: pool.slice(from, Math.min(to + 1, from + 180)), count: pool.length, error: null };
       },
       delete() { deleting = true; return query; },
-      async upsert(value) { writes.push(['upsert', value]); return { error: null }; },
+      upsert(values, options) {
+        assert.deepEqual(options, { onConflict: 'id', ignoreDuplicates: true });
+        const inserted = values.filter(value => !pool.some(row => row.id === value.id));
+        pool.push(...inserted);
+        writes.push(...inserted.map(value => ['upsert', value]));
+        return { select: async () => ({ data: inserted.map(row => ({ id: row.id })), error: null }) };
+      },
       then(resolve) {
         if (deleting) writes.push(['delete']);
         return Promise.resolve({ data: pool.slice(0, 1000), count: null, error: null }).then(resolve);
@@ -62,18 +69,53 @@ function fixture({ failingPage = false } = {}) {
   }) };
 }
 
-test('certificate generation includes a confirmed winner past the database row cap', async () => {
+test('three independent certificates can be issued to a winner past the database row cap', async () => {
   const { service, writes } = fixture();
-  const result = await service.generateVerifiableCredentials(edition);
-  assert.equal(result.issuedCount, 1);
-  assert.equal(result.winnerCount, 1);
-  assert.equal(writes.length, 2);
+  for (const scope of [
+    { kind: 'participant' }, { kind: 'winner' }, { kind: 'special_award', teamId: 'team-1000', prizeId: 'special' },
+  ]) {
+    const preview = await service.previewCertificates(edition, scope);
+    assert.equal(preview.recipients.length, 1);
+    assert.equal(preview.recipients[0].status, 'eligible');
+    assert.ok(!JSON.stringify(preview).includes('@example.test'));
+    const result = await service.generateVerifiableCredentials(edition, scope, preview.digest, [preview.recipients[0].id], 'staff');
+    assert.equal(result.issuedCount, 1);
+    await assert.rejects(service.generateVerifiableCredentials(edition, scope, preview.digest, undefined, 'staff'), /preview changed/);
+    const rerun = await service.previewCertificates(edition, scope);
+    assert.equal(rerun.recipients[0].status, 'issued');
+    assert.equal((await service.generateVerifiableCredentials(edition, scope, rerun.digest, undefined, 'staff')).issuedCount, 0);
+  }
+  assert.equal(writes.length, 3);
+  assert.equal(new Set(writes.map(([, row]) => row.id)).size, 3);
+  assert.deepEqual(writes.map(([, row]) => row.metadata.certificate_type), ['participant', 'winner', 'special_award']);
   assert.equal(writes[1][1].recipient_email, 'builder-1000@example.test');
   assert.match(writes[1][1].award_title, /Fixture award/);
+  assert.match(writes[2][1].award_title, /Best Hardware/);
 });
 
 test('an unreadable final participant page stops issuance before any writes', async () => {
   const { service, writes } = fixture({ failingPage: true });
-  await assert.rejects(service.generateVerifiableCredentials(edition), /Fixture later page unavailable/);
+  await assert.rejects(service.previewCertificates(edition, { kind: 'participant' }), /Fixture later page unavailable/);
   assert.deepEqual(writes, []);
+});
+
+test('legacy verification stays valid and revocation affects only the selected certificate', async () => {
+  const a = { edition_slug: edition, id: 'VAYU-OLD-P', role: 'participant', recipient_email: 'person@example.test', recipient_name: 'Original Name', metadata: {} };
+  const b = { ...a, id: 'VAYU-NEW-W', role: 'winner', metadata: { certificate_type: 'winner', issued_by: 'private-staff-id' } };
+  mockStorage.verifiableCredentials.push(a, b);
+  try {
+    const service = new CredentialsService({ client: null, assertCanExecute() {} }, {});
+    assert.equal((await service.getVerifiableCredentialById(a.id)).valid, true);
+    await service.updateCertificate(edition, a.id, 'correct', 'Corrected Name', 'admin');
+    assert.equal((await service.getVerifiableCredentialById(a.id)).recipient_name, 'Corrected Name');
+    await service.updateCertificate(edition, a.id, 'revoke', 'Revoked fixture for testing', 'admin');
+    assert.equal(await service.getVerifiableCredentialById(a.id), null);
+    assert.equal((await service.getVerifiableCredentialById(b.id)).recipient_name, 'Original Name');
+    const visible = await service.getParticipantCredentials(a.recipient_email, edition);
+    assert.deepEqual(visible.map(row => row.id), [b.id]);
+    assert.ok(!JSON.stringify(visible).includes('private-staff-id'));
+    assert.ok(!JSON.stringify(visible).includes(a.recipient_email));
+  } finally {
+    mockStorage.verifiableCredentials.splice(-2);
+  }
 });

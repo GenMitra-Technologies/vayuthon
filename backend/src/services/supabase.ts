@@ -1263,8 +1263,20 @@ export class DatabaseService {
     return this.showcaseService.castCommunityVote(editionSlug, voterToken, squadId, voterRole);
   }
 
-  async generateVerifiableCredentials(editionSlug: string, overwrite = false) {
-    return this.credentialsService.generateVerifiableCredentials(editionSlug, overwrite);
+  async getCertificateOptions(editionSlug: string) {
+    return this.credentialsService.getCertificateOptions(editionSlug);
+  }
+
+  async previewCertificates(...args: Parameters<CredentialsService['previewCertificates']>) {
+    return this.credentialsService.previewCertificates(...args);
+  }
+
+  async generateVerifiableCredentials(...args: Parameters<CredentialsService['generateVerifiableCredentials']>) {
+    return this.credentialsService.generateVerifiableCredentials(...args);
+  }
+
+  async updateCertificate(...args: Parameters<CredentialsService['updateCertificate']>) {
+    return this.credentialsService.updateCertificate(...args);
   }
 
   async getVerifiableCredentialById(certId: string) {

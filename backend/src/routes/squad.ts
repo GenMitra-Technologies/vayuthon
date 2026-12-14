@@ -1190,6 +1190,7 @@ squadRouter.get('/redemptions', async (c) => {
  * Returns issued verifiable credentials for this participant
  */
 squadRouter.get('/credentials', async (c) => {
+  c.header('Cache-Control', 'private, no-store');
   const user = c.get('user');
   const db = new DatabaseService(c.env);
   const editionSlug = c.env.EDITION_SLUG || '2026';

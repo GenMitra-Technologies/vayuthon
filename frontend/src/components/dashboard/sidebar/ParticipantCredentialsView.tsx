@@ -192,6 +192,7 @@ export default function ParticipantCredentialsView({ apiBase, team, user, token 
               }}>
                 {cred.id}
               </span>
+              {['participant', 'winner', 'special_award'].includes(cred.certificate_type || cred.role) && <p style={{ margin: '8px 0 0', fontSize: 12, color: '#475569', fontWeight: 800 }}>{cred.certificate_type === 'special_award' ? 'Special Award' : cred.role === 'winner' ? 'Winner' : 'Participation'}</p>}
               <h3 style={{ margin: '10px 0 4px', fontFamily: "'Space Grotesk', sans-serif", fontSize: '20px', fontWeight: 800, color: '#0B0F19' }}>
                 {cred.recipient_name}
               </h3>

@@ -16,6 +16,7 @@ export function publicCredential(c: any) {
     recipient_name: c.recipient_name,
     award_title: c.award_title,
     role: c.role,
+    ...(['participant', 'winner', 'special_award'].includes(c.metadata?.certificate_type) ? { certificate_type: c.metadata.certificate_type } : {}),
     track: c.track,
     edition_slug: c.edition_slug,
     issued_at: c.issued_at,
