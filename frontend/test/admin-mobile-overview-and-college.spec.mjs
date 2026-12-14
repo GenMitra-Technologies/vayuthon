@@ -20,6 +20,11 @@ async function openDashboard(page, subview) {
       success: true, teams: [{ id: 'team', teamName: 'LongFixtureSquadNameWithoutSpaces', medium: 'deeptech_other',
         status: 'pending_payment', participantCount: 2, captain: { name: 'Fixture Captain with a long name' } }],
       summary: { totalSquads: 1, totalBuilders: 2, hardwareHybridCount: 0, softwareCount: 0, confirmedCount: 0 },
+      requestCounts: { accommodationPending: 0, ambassadorPending: 0, waitlistActive: 1 },
+    } });
+    if (url.pathname === '/api/admin/unpaid-registrations') return route.fulfill({ json: {
+      success: true, counts: { confirmed: 1, unpaid: 0, pendingSquad: 0, waitlisted: 1 }, pendingSquads: [], unpaid: [],
+      waitlist: [{ id: 'waiting', name: 'Fixture waitlist captain', email: 'waiting@example.test', status: 'waiting', queue: 'active' }],
     } });
     return route.fulfill({ json: { success: true, user, users: [], totalUsers: 0 } });
   });
@@ -56,4 +61,15 @@ test('college cards retain their names and compact accessible actions on a phone
   await expect(dialog.getByRole('button', { name: 'Save changes' })).toBeInViewport();
   await dialog.getByRole('button', { name: 'Cancel' }).click();
   await expect(edit).toBeFocused();
+});
+
+test('Needs attention shows the active waitlist count and opens the queue on a phone', async ({ page }) => {
+  await openDashboard(page, 'dashboard');
+  const attention = page.getByRole('region', { name: 'Needs attention' });
+  const waitlist = attention.getByRole('link', { name: 'Waitlist: 1 waiting' });
+  await expect(waitlist).toHaveText('Waitlist · 1');
+  await waitlist.click();
+  await expect(page).toHaveURL(/#admin\/registrationFollowUp\?tab=waitlist$/);
+  await expect(page.getByRole('button', { name: /Waitlist Currently waiting for a spot 1/ })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByText('Fixture waitlist captain', { exact: true })).toBeVisible();
 });

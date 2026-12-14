@@ -298,3 +298,9 @@ export interface AdminRegistrationSummary {
   softwareCount: number;
   confirmedCount: number;
 }
+
+export interface AdminOverviewRequestCounts {
+  accommodationPending: number | null;
+  ambassadorPending: number | null;
+  waitlistActive?: number | null;
+}

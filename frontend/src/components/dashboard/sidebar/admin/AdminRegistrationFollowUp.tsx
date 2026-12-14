@@ -61,7 +61,7 @@ interface FollowUpData {
 type BulkAudience = { scope: 'all' } | { scope: 'selected'; ids: string[] };
 type BulkPreview = { audience: BulkAudience; requestId: string; count: number; digest: string; subject: string; message: string; link: string };
 
-export default function AdminRegistrationFollowUp({ apiBase, token, refreshVersion = 0 }: { apiBase: string; token: string; refreshVersion?: number }) {
+export default function AdminRegistrationFollowUp({ apiBase, token, refreshVersion = 0, initialWaitlist = false }: { apiBase: string; token: string; refreshVersion?: number; initialWaitlist?: boolean }) {
   const [data, setData] = useState<FollowUpData | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
@@ -80,7 +80,7 @@ export default function AdminRegistrationFollowUp({ apiBase, token, refreshVersi
   const [bulkPreviewOpen, setBulkPreviewOpen] = useState(false);
   const [bulkUncertain, setBulkUncertain] = useState(false);
   const sending = Boolean(sendingId || sendingAccountId || bulkBusy);
-  const [selectedQueue, setSelectedQueue] = useState<'pendingSquad' | 'squadCreated' | 'pendingPayment' | 'waitlist'>('pendingSquad');
+  const [selectedQueue, setSelectedQueue] = useState<'pendingSquad' | 'squadCreated' | 'pendingPayment' | 'waitlist'>(initialWaitlist ? 'waitlist' : 'pendingSquad');
   const [waitlistView, setWaitlistView] = useState<WaitlistView>('active');
   const [notice, setNotice] = useState<{ error: boolean; text: string }>();
 

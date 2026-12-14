@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { AdminRegistrationSummary, AdminSubView } from '../../types';
+import type { AdminRegistrationSummary, AdminSubView, AdminOverviewRequestCounts } from '../../types';
 import { mediumColors, roleColors } from './admin-record-colors';
 import './admin-mobile-cards.css';
 
@@ -156,7 +156,7 @@ export function AdminRegistrationStats({
 interface AdminOverviewProps extends RegistrationStatsProps {
   apiBase: string;
   token?: string | null;
-  requestCounts?: { accommodationPending: number | null; ambassadorPending: number | null };
+  requestCounts?: AdminOverviewRequestCounts;
   adminUsers: { id: string; role: string; fullName?: string; email?: string }[];
   setActiveSubView: (view: AdminSubView) => void;
   onPendingRegistrations: () => void;
@@ -177,12 +177,14 @@ export default function AdminOverview({
   const totalSquads = registrationSummary?.totalSquads ?? adminRegistrations.length;
   const confirmedCount = registrationSummary?.confirmedCount ?? adminRegistrations.filter(isConfirmed).length;
   const [pendingAccommodation, setPendingAccommodation] = useState<number | null>(requestCounts?.accommodationPending ?? null);
+  const [activeWaitlist, setActiveWaitlist] = useState<number | null>(requestCounts?.waitlistActive ?? null);
   const [pendingAmbassadors, setPendingAmbassadors] = useState<number | null>(requestCounts?.ambassadorPending ?? null);
 
   useEffect(() => {
     if (!requestCounts) return;
     setPendingAccommodation(requestCounts.accommodationPending);
     setPendingAmbassadors(requestCounts.ambassadorPending);
+    setActiveWaitlist(requestCounts.waitlistActive ?? null);
   }, [requestCounts]);
 
   useEffect(() => {
@@ -202,6 +204,7 @@ export default function AdminOverview({
         if (controller.signal.aborted || !data.requestCounts) return;
         setPendingAccommodation(data.requestCounts.accommodationPending ?? null);
         setPendingAmbassadors(data.requestCounts.ambassadorPending ?? null);
+        setActiveWaitlist(data.requestCounts.waitlistActive ?? null);
       } catch {
         // Keep the last known counts visible if a refresh is temporarily unavailable.
       } finally {
@@ -224,6 +227,13 @@ export default function AdminOverview({
           <button type="button" className="btn-builder-white" onClick={onPendingRegistrations}>Registrations</button>
           <button type="button" className="btn-builder-white" onClick={() => setActiveSubView('submissions')}>Submissions</button>
           <a className="btn-builder-white" href="#admin/complaints?tab=incidents">Incidents</a>
+          {token && <a className="btn-builder-white admin-overview-alerts__request" href="#admin/registrationFollowUp?tab=waitlist"
+            aria-label={`Waitlist: ${activeWaitlist === null ? 'count unavailable' : `${activeWaitlist} waiting`}`}
+            style={activeWaitlist ? { borderColor: '#F97316', background: '#FFF7ED' } : undefined}>
+            Waitlist · <span aria-live="polite" style={activeWaitlist ? { color: '#C2410C', fontWeight: 800 } : undefined}>
+              {activeWaitlist === null ? '…' : activeWaitlist}
+            </span>
+          </a>}
           <button type="button" className="btn-builder-white admin-overview-alerts__request" aria-label={`Accommodation requests: ${pendingAccommodation === null ? 'count unavailable' : `${pendingAccommodation} pending`}`} style={pendingAccommodation ? { borderColor: '#F97316', background: '#FFF7ED' } : undefined} onClick={() => setActiveSubView('accommodation')}>
             Stay · <span aria-live="polite" style={pendingAccommodation ? { color: '#C2410C', fontWeight: 800 } : undefined}>
               {pendingAccommodation === null ? '…' : pendingAccommodation}

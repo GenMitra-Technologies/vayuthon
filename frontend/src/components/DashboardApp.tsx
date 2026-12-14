@@ -25,6 +25,7 @@ import type {
   StatusNotification,
   MentorTeam,
   VolunteerParticipant,
+  AdminOverviewRequestCounts,
 } from './dashboard/types';
 import DashboardSidebar from './dashboard/DashboardSidebar';
 import DashboardResponsiveNavigation from './dashboard/DashboardResponsiveNavigation';
@@ -153,7 +154,7 @@ export default function DashboardApp() {
     teams: typeof adminRegistrations;
     users: typeof adminUsers;
     summary: AdminRegistrationSummary;
-    requestCounts?: { accommodationPending: number | null; ambassadorPending: number | null };
+    requestCounts?: AdminOverviewRequestCounts;
     totalUsers: number;
   } | null>(null);
   const adminReadScope = JSON.stringify([apiBase, token, user?.id, user?.role]);
