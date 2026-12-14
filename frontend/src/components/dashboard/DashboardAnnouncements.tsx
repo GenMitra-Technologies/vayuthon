@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { readDashboardAnnouncements } from '../../utils/dashboard-announcements';
 import ActionDialog from './ActionDialog';
 import { announcementLink, announcementSeverity } from '../../utils/announcement-display';
 
@@ -19,14 +20,13 @@ export default function DashboardAnnouncements({ apiBase, token }: { apiBase: st
   useEffect(() => {
     const controller = new AbortController();
     let loading = false;
+    let lastAttempt = -Infinity;
     async function load() {
-      if (loading) return;
+      if (loading || document.hidden || performance.now() - lastAttempt < 5000) return;
+      lastAttempt = performance.now();
       loading = true;
       try {
-        const response = await fetch(`${apiBase}/api/content/dashboard-announcements`, {
-          headers: { Authorization: `Bearer ${token}` },
-          signal: controller.signal,
-        });
+        const response = await readDashboardAnnouncements(apiBase, token);
         const data = response.ok ? await response.json() : null;
         if (!controller.signal.aborted && Array.isArray(data?.announcements)) setNotices(data.announcements);
         if (response.status === 401 && !controller.signal.aborted) setNotices([]);
@@ -38,9 +38,11 @@ export default function DashboardAnnouncements({ apiBase, token }: { apiBase: st
     }
     void load();
     const interval = setInterval(load, 45000);
+    document.addEventListener('visibilitychange', load);
     return () => {
       controller.abort();
       clearInterval(interval);
+      document.removeEventListener('visibilitychange', load);
     };
   }, [apiBase, token]);
 
