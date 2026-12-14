@@ -149,7 +149,7 @@ const handleUpdateEventConfig = async (c: any) => {
         }
         const storedTemplate = val as Record<string, any>;
         const templates = storedTemplate.participant && storedTemplate.winner
-          ? [storedTemplate.participant, storedTemplate.winner]
+          ? [storedTemplate.participant, storedTemplate.winner, ...('special_award' in storedTemplate ? [storedTemplate.special_award] : [])]
           : [storedTemplate];
         for (const template of templates) {
         if (['primary', 'accent', 'paper'].some(color => typeof template[color] !== 'string' || !/^#[0-9a-f]{6}$/i.test(template[color]))) {

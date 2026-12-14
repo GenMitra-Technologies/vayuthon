@@ -59,14 +59,14 @@ export default function ParticipantCredentialsView({ apiBase, team, user, token 
   }, [apiBase, designAttempt]);
 
   const handleDownloadSVG = (cred: any) => {
-    if (design.status !== 'ready') return;
+    if (design.status !== 'ready' && !(cred.certificate_type === 'custom' && cred.program_design)) return;
     const verifyUrl = new URL(`/verify?id=${encodeURIComponent(cred.id)}`, window.location.origin).toString();
     const svgData = createCertificateSvg({
       ...cred,
       recipient_name: cred.recipient_name || user?.fullName,
       squad_name: cred.squad_name || team?.teamName,
       track: cred.track || team?.solutionMedium?.toUpperCase(),
-    }, verifyUrl, design.template);
+    }, verifyUrl, design.status === 'ready' ? design.template : undefined);
     const blob = new Blob([svgData], { type: 'image/svg+xml' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -192,6 +192,7 @@ export default function ParticipantCredentialsView({ apiBase, team, user, token 
               }}>
                 {cred.id}
               </span>
+              {['participant', 'winner', 'special_award'].includes(cred.certificate_type || cred.role) && <p style={{ margin: '8px 0 0', fontSize: 12, color: '#475569', fontWeight: 800 }}>{cred.certificate_type === 'special_award' ? 'Special Award' : cred.role === 'winner' ? 'Winner' : 'Participation'}</p>}
               <h3 style={{ margin: '10px 0 4px', fontFamily: "'Space Grotesk', sans-serif", fontSize: '20px', fontWeight: 800, color: '#0B0F19' }}>
                 {cred.recipient_name}
               </h3>
@@ -204,7 +205,7 @@ export default function ParticipantCredentialsView({ apiBase, team, user, token 
               <button
                 type="button"
                 onClick={() => handleDownloadSVG(cred)}
-                disabled={design.status !== 'ready'}
+                disabled={design.status !== 'ready' && !(cred.certificate_type === 'custom' && cred.program_design)}
                 className="btn-builder"
                 style={{
                   padding: '9px 16px',

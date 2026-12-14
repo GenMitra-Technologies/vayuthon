@@ -1,10 +1,10 @@
+import { CertificateBatchError } from '../services/database/credentials.ts';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { DatabaseService } from '../services/supabase.ts';
 import {
   AutoAssignJudgesSchema,
   CertifyDeliberationSchema,
-  GenerateCredentialsSchema,
   InitDeliberationSchema,
   LockPodiumSchema,
   UpdateJudgeExpertiseSchema,
@@ -324,26 +324,73 @@ adminJudgingRouter.post('/event/release-feedback', async (c) => {
   }
 });
 
-/**
- * POST /api/admin/credentials/generate
- * Generates verifiable digital credentials for participants and winners
- */
-adminJudgingRouter.post('/credentials/generate', async (c) => {
-  const editionSlug = c.env.EDITION_SLUG || '2026';
-  const db = new DatabaseService(c.env);
+const certificateScope = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('participant') }).strict(),
+  z.object({ kind: z.literal('winner') }).strict(),
+  z.object({ kind: z.literal('special_award'), teamId: z.string().uuid(), prizeId: z.string().uuid() }).strict(),
+]);
+const certificateBatchRequest = z.object({
+  scope: certificateScope,
+  digest: z.string().regex(/^[a-f0-9]{64}$/),
+  selected: z.array(z.string().min(1).max(120)).min(1).max(2000).optional(),
+}).strict();
 
+adminJudgingRouter.get('/credentials/options', async (c) => {
+  c.header('Cache-Control', 'private, no-store');
   try {
-    const body = await c.req.json().catch(() => ({}));
-    const parsed = GenerateCredentialsSchema.safeParse(body);
-    const overwrite = parsed.success ? parsed.data.overwrite : false;
+    const options = await new DatabaseService(c.env).getCertificateOptions(c.env.EDITION_SLUG || '2026');
+    return c.json({ success: true, ...options });
+  } catch (error) {
+    if (error instanceof CertificateBatchError) return c.json({ success: false, error: error.message }, 409);
+    return c.json({ success: false, error: 'Could not load certificate options.' }, 503);
+  }
+});
 
-    const result = await db.generateVerifiableCredentials(editionSlug, overwrite);
-    return c.json({
-      ...result,
-      message: `Issued ${result.issuedCount} certificates: ${result.winnerCount || 0} winner and ${result.participantCount || 0} participation.`,
-    });
-  } catch (err: any) {
-    return c.json({ success: false, error: err.message }, 500);
+adminJudgingRouter.post('/credentials/preview', async (c) => {
+  c.header('Cache-Control', 'private, no-store');
+  const scope = certificateScope.safeParse(await c.req.json().catch(() => null));
+  if (!scope.success) return c.json({ success: false, error: 'Select a valid certificate type and award.' }, 400);
+  try {
+    const batch = await new DatabaseService(c.env).previewCertificates(c.env.EDITION_SLUG || '2026', scope.data);
+    return c.json({ success: true, ...batch });
+  } catch (error) {
+    if (error instanceof CertificateBatchError) return c.json({ success: false, error: error.message }, 409);
+    return c.json({ success: false, error: 'Could not verify certificate eligibility. Retry the preview.' }, 503);
+  }
+});
+
+adminJudgingRouter.post('/credentials/generate', async (c) => {
+  c.header('Cache-Control', 'private, no-store');
+  const actor = c.get('user');
+  if (actor.impersonation) return c.json({ success: false, error: 'Use your administrator account to issue certificates.' }, 403);
+  const input = certificateBatchRequest.safeParse(await c.req.json().catch(() => null));
+  if (!input.success) return c.json({ success: false, error: 'Preview the certificate batch before issuing.' }, 400);
+  try {
+    const result = await new DatabaseService(c.env).generateVerifiableCredentials(
+      c.env.EDITION_SLUG || '2026', input.data.scope, input.data.digest, input.data.selected, actor.id);
+    return c.json({ success: true, ...result });
+  } catch (error) {
+    if (error instanceof CertificateBatchError) return c.json({ success: false, error: error.message }, 409);
+    return c.json({ success: false, error: 'Could not confirm issuance. Preview again before retrying.' }, 503);
+  }
+});
+
+adminJudgingRouter.patch('/credentials/:id', async (c) => {
+  c.header('Cache-Control', 'private, no-store');
+  const actor = c.get('user');
+  if (actor.impersonation) return c.json({ success: false, error: 'Use your administrator account to edit certificates.' }, 403);
+  const id = z.string().min(1).max(120).safeParse(c.req.param('id'));
+  const input = z.discriminatedUnion('action', [
+    z.object({ action: z.literal('correct'), value: z.string().trim().min(2).max(120) }).strict(),
+    z.object({ action: z.literal('revoke'), value: z.string().trim().min(8).max(500) }).strict(),
+  ]).safeParse(await c.req.json().catch(() => null));
+  if (!id.success || !input.success) return c.json({ success: false, error: 'Enter a valid corrected name or revocation reason.' }, 400);
+  try {
+    await new DatabaseService(c.env).updateCertificate(c.env.EDITION_SLUG || '2026', id.data, input.data.action, input.data.value, actor.id);
+    return c.json({ success: true });
+  } catch (error) {
+    if (error instanceof CertificateBatchError) return c.json({ success: false, error: error.message }, 409);
+    return c.json({ success: false, error: 'Could not confirm the certificate change. Reload before retrying.' }, 503);
   }
 });
 

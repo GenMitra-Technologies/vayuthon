@@ -20,6 +20,7 @@ import { Hono } from 'hono';
 import { adminRosterRouter } from './admin-roster.ts';
 import { adminCoordinatorOperationsRouter } from './admin-coordinator-operations.ts';
 import { adminRegistrationFollowUpRouter } from './admin-registration-follow-up.ts';
+import { adminCertificateProgramsRouter } from './admin-certificate-programs.ts';
 import { adminFeedbackRouter } from './event-feedback.ts';
 import { requireAuth } from '../middleware/auth.ts';
 
@@ -36,6 +37,7 @@ adminRouter.route('/', adminContentRouter);
 adminRouter.route('/', adminAccommodationRouter);
 adminRouter.route('/', adminPresentationRouter);
 adminRouter.route('/', adminJudgingRouter);
+adminRouter.route('/certificate-programs', adminCertificateProgramsRouter);
 adminRouter.route('/', adminCollegeRankingsRouter);
 adminRouter.route('/', adminReferralsRouter);
 adminRouter.route('/', adminEventSettingsRouter);

@@ -1,5 +1,13 @@
 import QRCode from 'qrcode';
 
+export interface ProgramCertificateDesign {
+  title: string;
+  subtitle: string;
+  description: string;
+  theme: 'classic' | 'academic' | 'professional';
+  reference?: string;
+}
+
 export interface CertificateData {
   id: string;
   recipient_name?: string | null;
@@ -9,6 +17,8 @@ export interface CertificateData {
   edition_slug?: string | null;
   issued_at?: string | null;
   role?: 'winner' | 'participant' | string | null;
+  certificate_type?: 'participant' | 'winner' | 'special_award' | 'custom';
+  program_design?: ProgramCertificateDesign;
 }
 
 export interface CertificateTemplate {
@@ -33,6 +43,7 @@ export interface CertificateTemplate {
 export interface CertificateTemplateSet {
   participant: CertificateTemplate;
   winner: CertificateTemplate;
+  special_award?: CertificateTemplate;
 }
 
 // The built-in design is appropriate only when the server confirms no custom design.
@@ -59,7 +70,11 @@ export interface CertificateExportOptions {
 
 export function resolveCertificateTemplate(template: CertificateTemplate | CertificateTemplateSet | undefined, role?: string | null): CertificateTemplate | undefined {
   if (!template) return undefined;
-  if ('participant' in template && 'winner' in template) return template[role === 'winner' ? 'winner' : 'participant'];
+  if ('participant' in template && 'winner' in template) {
+    if (role === 'special_award') return template.special_award ?? specialAwardTemplate(template.winner);
+    return template[role === 'winner' ? 'winner' : 'participant'];
+  }
+  if (role === 'special_award') return specialAwardTemplate(template);
   if (role === 'winner') return {
     ...template,
     title: 'Certificate of Achievement',
@@ -90,6 +105,32 @@ export const defaultCertificateTemplate: CertificateTemplate = {
     { key: 'verify', text: 'Verify this certificate at {{verifyUrl}}', x: 600, y: 779, size: 10, width: 1100, height: 26, align: 'middle' },
   ],
 };
+
+export function specialAwardTemplate(base: CertificateTemplate): CertificateTemplate {
+  const copy: Record<string, string> = {
+    title: 'Certificate of Special Recognition',
+    subtitle: 'AWARDED FOR A SPECIAL ACHIEVEMENT',
+    description: 'In recognition of a special award earned at VAYUTHON.',
+  };
+  return { ...base, title: copy.title, subtitle: copy.subtitle, description: copy.description,
+    elements: base.elements.map(item => item.key in copy ? { ...item, text: copy[item.key] } : item) };
+}
+
+export function programCertificateTemplate(design: ProgramCertificateDesign): CertificateTemplate {
+  const palettes = {
+    classic: { primary: '#14243a', accent: '#a9823e', paper: '#fffefa', frame: '#101d30' },
+    academic: { primary: '#163d33', accent: '#2c786c', paper: '#f7fcfa', frame: '#163d33' },
+    professional: { primary: '#182a49', accent: '#365fa7', paper: '#f7faff', frame: '#182a49' },
+  } as const;
+  const values: Record<string, string> = {
+    brand: 'GENMITRA', edition: design.reference || 'OFFICIAL PROGRAMME CERTIFICATE',
+    title: design.title, subtitle: design.subtitle, description: design.description,
+  };
+  return { ...defaultCertificateTemplate, ...(palettes[design.theme] ?? palettes.classic),
+    title: design.title, subtitle: design.subtitle, description: design.description,
+    elements: defaultCertificateTemplate.elements.map(item => Object.hasOwn(values, item.key) ? { ...item, text: values[item.key] } : item),
+  };
+}
 
 const xmlEntities: Record<string, string> = {
   '<': '&lt;',
@@ -181,7 +222,12 @@ export function svgWithCmykColors(svg: string) {
 }
 
 export function createCertificateSvg(credential: CertificateData, verifyUrl: string, template?: CertificateTemplate | CertificateTemplateSet, exportOptions?: CertificateExportOptions) {
-  template = resolveCertificateTemplate(template, credential.role);
+  const kind = credential.certificate_type ?? credential.role;
+  template = kind === 'custom' && credential.program_design ? programCertificateTemplate(credential.program_design)
+    : resolveCertificateTemplate(template || (credential.certificate_type ? defaultCertificateTemplate : undefined), kind);
+  if (template && credential.certificate_type && !template.qrCode?.enabled) {
+    template = { ...template, qrCode: { enabled: true, x: 1036, y: 654, size: 76, color: '#0B0F19', background: '#FFFFFF', caption: false } };
+  }
   const edition = credential.edition_slug || '2026';
   const name = credential.recipient_name || 'VAYUTHON Builder';
   const award = credential.award_title || 'Official Participant & Solution Builder';

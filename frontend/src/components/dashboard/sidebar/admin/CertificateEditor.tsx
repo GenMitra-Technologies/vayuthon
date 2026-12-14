@@ -1,10 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { certificateLayerBox, createCertificateSvg, defaultCertificateTemplate, type CertificateTemplate } from '../../../../utils/certificate-svg';
+import { certificateLayerBox, createCertificateSvg, defaultCertificateTemplate, specialAwardTemplate, type CertificateTemplate } from '../../../../utils/certificate-svg';
 import './certificate-editor.css';
 import { designFonts as fontOptions, designThemes as certificateThemes } from './design-presets';
 
 const defaultsByKey = Object.fromEntries(defaultCertificateTemplate.elements.map(element => [element.key, element]));
-type CertificateRole = 'participant' | 'winner';
+type CertificateRole = 'participant' | 'winner' | 'special_award';
 const winnerVariant = (base: CertificateTemplate): CertificateTemplate => ({
   ...base,
   title: 'Certificate of Achievement',
@@ -22,7 +22,7 @@ export default function CertificateEditor({ apiBase, token }: { apiBase: string;
   const [template, setTemplate] = useState<CertificateTemplate>(defaultCertificateTemplate);
   const templateRef = useRef(template);
   const [activeRole, setActiveRole] = useState<CertificateRole>('participant');
-  const variantsRef = useRef<Record<CertificateRole, CertificateTemplate>>({ participant: defaultCertificateTemplate, winner: winnerVariant(defaultCertificateTemplate) });
+  const variantsRef = useRef<Record<CertificateRole, CertificateTemplate>>({ participant: defaultCertificateTemplate, winner: winnerVariant(defaultCertificateTemplate), special_award: specialAwardTemplate(defaultCertificateTemplate) });
   const undoStack = useRef<CertificateTemplate[]>([]);
   const redoStack = useRef<CertificateTemplate[]>([]);
   const draggingRef = useRef(false);
@@ -59,8 +59,8 @@ export default function CertificateEditor({ apiBase, token }: { apiBase: string;
         const isVariantSet = saved.participant && saved.winner;
         const legacy = normalize(saved);
         const nextVariants = isVariantSet
-          ? { participant: normalize(saved.participant), winner: normalize(saved.winner) }
-          : { participant: legacy, winner: winnerVariant(legacy) };
+          ? { participant: normalize(saved.participant), winner: normalize(saved.winner), special_award: saved.special_award ? normalize(saved.special_award) : specialAwardTemplate(normalize(saved.winner)) }
+          : { participant: legacy, winner: winnerVariant(legacy), special_award: specialAwardTemplate(legacy) };
         variantsRef.current = nextVariants;
         const next = nextVariants.participant;
         templateRef.current = next; setTemplate(next);
@@ -128,7 +128,7 @@ export default function CertificateEditor({ apiBase, token }: { apiBase: string;
     try {
       const response = await fetch(`${apiBase}/api/admin/config`, {
         method: 'PATCH', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ certificate_template: { participant: variantsRef.current.participant, winner: variantsRef.current.winner } }),
+        body: JSON.stringify({ certificate_template: { ...variantsRef.current } }),
       });
       const data = await response.json();
       if (!response.ok || !data.success) throw new Error(data.error || 'Unable to save template.');
@@ -250,6 +250,8 @@ export default function CertificateEditor({ apiBase, token }: { apiBase: string;
   const currentOrigin = typeof window !== 'undefined' ? window.location.origin : 'https://vayuthon.in';
   const previewCredential = activeRole === 'winner'
     ? { id: 'VAYU-2026-W1-DEMO', recipient_name: 'Aarav Kumar', award_title: '1st Place Winner · Grand Prize', track: 'Open Innovation', squad_name: 'The Builders', role: 'winner' }
+    : activeRole === 'special_award'
+      ? { id: 'VAYU-2026-SA-DEMO', recipient_name: 'Aarav Kumar', award_title: 'Best Hardware', track: 'Open Innovation', squad_name: 'The Builders', role: 'special_award' }
     : { id: 'VAYU-2026-DEMO', recipient_name: 'Aarav Kumar', award_title: 'Official Participant & Solution Builder', track: 'Open Innovation', squad_name: 'The Builders', role: 'participant' };
   const preview = useMemo(() => createCertificateSvg(previewCredential, new URL(`/verify?id=${previewCredential.id}`, currentOrigin).toString(), template), [template, currentOrigin, activeRole]);
   const createPrintSvg = (colorMode: 'rgb' | 'cmyk' = 'rgb') => createCertificateSvg(
@@ -334,16 +336,19 @@ export default function CertificateEditor({ apiBase, token }: { apiBase: string;
 
   return <section className="certificate-editor">
     <header className="certificate-editor__header">
-      <div><div className="certificate-editor__eyebrow">// CERTIFICATE DESIGN STUDIO</div><h3>Certificate of Achievement &amp; Participation</h3><p>Create the participant and winner designs here. Choose a certificate type, then arrange and style its content directly on the canvas.</p></div>
+      <div><div className="certificate-editor__eyebrow">// CERTIFICATE DESIGN STUDIO</div><h3>Certificate templates</h3><p>Create designs for participation, podium winners, and special awards. Choose a certificate type, then arrange and style its content directly on the canvas.</p></div>
       <button className="certificate-editor__save" type="button" disabled={saving} onClick={save}>{saving ? 'Saving…' : 'Save design'}</button>
     </header>
 
     <div className="certificate-editor__role-tabs" role="tablist" aria-label="Certificate type">
       <button type="button" role="tab" aria-selected={activeRole === 'participant'} onClick={() => selectRole('participant')}>
-        <span className="certificate-editor__role-icon" aria-hidden="true">◎</span><span className="certificate-editor__role-copy"><strong>Participation</strong><small>For eligible builders who are not on the official podium.</small></span><span className="certificate-editor__role-check" aria-hidden="true">{activeRole === 'participant' ? '✓' : ''}</span>
+        <span className="certificate-editor__role-icon" aria-hidden="true">◎</span><span className="certificate-editor__role-copy"><strong>Participation</strong><small>For every eligible builder, including podium winners.</small></span><span className="certificate-editor__role-check" aria-hidden="true">{activeRole === 'participant' ? '✓' : ''}</span>
       </button>
       <button type="button" role="tab" aria-selected={activeRole === 'winner'} onClick={() => selectRole('winner')}>
         <span className="certificate-editor__role-icon" aria-hidden="true">★</span><span className="certificate-editor__role-copy"><strong>Achievement</strong><small>For published podium winners; includes their rank and prize.</small></span><span className="certificate-editor__role-check" aria-hidden="true">{activeRole === 'winner' ? '✓' : ''}</span>
+      </button>
+      <button type="button" role="tab" aria-selected={activeRole === 'special_award'} onClick={() => selectRole('special_award')}>
+        <span className="certificate-editor__role-icon" aria-hidden="true">✦</span><span className="certificate-editor__role-copy"><strong>Special Award</strong><small>For approved teams receiving a special award.</small></span><span className="certificate-editor__role-check" aria-hidden="true">{activeRole === 'special_award' ? '✓' : ''}</span>
       </button>
     </div>
 

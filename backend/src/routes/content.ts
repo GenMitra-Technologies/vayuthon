@@ -304,6 +304,7 @@ contentRouter.post('/showcase/vote', async (c) => {
  * Public verification endpoint for digital credentials
  */
 contentRouter.get('/verify/:id', async (c) => {
+  c.header('Cache-Control', 'no-store');
   const certId = c.req.param('id').trim();
   const db = new DatabaseService(c.env);
 

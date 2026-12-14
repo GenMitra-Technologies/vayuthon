@@ -87,6 +87,9 @@ test('New Features: Full Lifecycle Suite', async (t) => {
       name: 'Rohan Sharma',
       email: 'rohan@aerodrone.io',
       team_id: squadId,
+      edition_slug: '2026',
+      confirmation_status: 'confirmed',
+      age_category: 'adult',
       check_in_token: participantToken,
       checked_in: true,
       token: participantToken,
@@ -202,14 +205,20 @@ test('New Features: Full Lifecycle Suite', async (t) => {
     t.after(() => {
       mockStorage.podiumLocks = mockStorage.podiumLocks.filter((lock) => lock !== publishedPodium);
     });
-    const genResult = await db.generateVerifiableCredentials('2026', true);
-    assert.equal(genResult.success, true);
-    assert.ok(genResult.issuedCount >= 1);
+    for (const kind of ['participant', 'winner']) {
+      const scope = { kind };
+      const preview = await db.previewCertificates('2026', scope);
+      assert.ok(preview.recipients.some(recipient => recipient.name === 'Rohan Sharma'));
+      const genResult = await db.generateVerifiableCredentials('2026', scope, preview.digest, undefined, 'system_admin');
+      assert.ok(genResult.issuedCount >= 1);
+    }
 
-    const cred = genResult.credentials.find((c) => c.recipient_email === 'rohan@aerodrone.io');
-    assert.ok(cred);
+    const personal = await db.getParticipantCredentials('rohan@aerodrone.io', '2026');
+    assert.deepEqual(personal.map(credential => credential.role).sort(), ['participant', 'winner']);
+    const cred = personal.find(credential => credential.role === 'winner');
     assert.ok(cred.id.startsWith('VAYU-2026-'));
-    assert.ok(cred.verification_hash.startsWith('0x'));
+    const stored = mockStorage.verifiableCredentials.find(credential => credential.id === cred.id);
+    assert.match(stored.verification_hash, /^[0-9a-f]{64}$/);
 
     // Public verification by ID
     const verified = await db.getVerifiableCredentialById(cred.id);
@@ -312,9 +321,9 @@ test('New Features: Full Lifecycle Suite', async (t) => {
     // In DEVELOPMENT, digital credentials generation must be locked
     await assert.rejects(
       async () => {
-        await db.generateVerifiableCredentials('2026');
+        await db.previewCertificates('2026', { kind: 'participant' });
       },
-      /Digital credentials cannot be generated during/
+      /Publish the official event results/
     );
 
     // In DEVELOPMENT, evaluation is still locked

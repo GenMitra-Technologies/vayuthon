@@ -1263,8 +1263,69 @@ export class DatabaseService {
     return this.showcaseService.castCommunityVote(editionSlug, voterToken, squadId, voterRole);
   }
 
-  async generateVerifiableCredentials(editionSlug: string, overwrite = false) {
-    return this.credentialsService.generateVerifiableCredentials(editionSlug, overwrite);
+  private certificateProgramClient() {
+    this.assertCanExecute();
+    if (!this.client) throw new Error('Certificate programs storage is unavailable.');
+    return this.client;
+  }
+
+  async listCertificatePrograms(edition: string, offset: number, pageSize: number) {
+    const { data, count, error } = await this.certificateProgramClient().from('certificate_programs')
+      .select('id,name,title,subtitle,description,theme,is_active,revision', { count: 'exact' })
+      .eq('edition_slug', edition).order('name').order('id').range(offset, offset + pageSize - 1);
+    if (error || !data) throw new Error('Could not load certificate types.');
+    return { programs: data, total: count ?? data.length };
+  }
+
+  async saveCertificateProgram(edition: string, fields: {
+    name: string; title: string; subtitle: string; description: string; theme: string; is_active: boolean;
+  }, actor: string, existing?: { id: string; revision: number }) {
+    const base = this.certificateProgramClient().from('certificate_programs');
+    const values = { ...fields, updated_by: actor, updated_at: new Date().toISOString() };
+    const request = existing
+      ? base.update({ ...values, revision: existing.revision + 1 }).eq('id', existing.id).eq('edition_slug', edition).eq('revision', existing.revision)
+      : base.insert({ ...values, edition_slug: edition });
+    const response = await request.select('id,name,title,subtitle,description,theme,is_active,revision').maybeSingle();
+    if (response.error?.code === '23505') return { conflict: 'A certificate type with this name already exists.' };
+    if (response.error) throw new Error('Could not save the certificate type.');
+    if (!response.data) return { conflict: 'The certificate type changed. Reload it before editing.' };
+    return { program: response.data };
+  }
+
+  async getProgramCertificateHistory(edition: string, program: string, offset: number, pageSize: number) {
+    const { data, count, error } = await this.certificateProgramClient().from('verifiable_credentials')
+      .select('id,recipient_name,issued_at,metadata', { count: 'exact' })
+      .eq('edition_slug', edition).eq('certificate_program_id', program)
+      .order('issued_at', { ascending: false }).order('id').range(offset, offset + pageSize - 1);
+    if (error || !data) throw new Error('Could not load certificate history.');
+    return { certificates: data.map(row => ({ id: row.id, name: row.recipient_name, issuedAt: row.issued_at,
+      reference: row.metadata?.program_design?.reference ?? '', revoked: Boolean(row.metadata?.revoked_at) })), total: count ?? data.length };
+  }
+
+  async issueProgramCertificate(edition: string, program: string, revision: number, recipient: { name: string; email: string; reference: string }, actor: string) {
+    const { data, error } = await this.certificateProgramClient().rpc('issue_program_certificate', {
+      p_edition: edition, p_program: program, p_revision: revision, p_name: recipient.name,
+      p_email: recipient.email, p_reference: recipient.reference, p_actor: actor,
+    });
+    if (error?.code === 'P0001') return { conflict: 'The certificate type changed or is archived. Reload before assigning.' };
+    if (error || typeof data?.id !== 'string' || typeof data.alreadyIssued !== 'boolean') throw new Error('Could not confirm certificate assignment.');
+    return { certificate: data };
+  }
+
+  async getCertificateOptions(editionSlug: string) {
+    return this.credentialsService.getCertificateOptions(editionSlug);
+  }
+
+  async previewCertificates(...args: Parameters<CredentialsService['previewCertificates']>) {
+    return this.credentialsService.previewCertificates(...args);
+  }
+
+  async generateVerifiableCredentials(...args: Parameters<CredentialsService['generateVerifiableCredentials']>) {
+    return this.credentialsService.generateVerifiableCredentials(...args);
+  }
+
+  async updateCertificate(...args: Parameters<CredentialsService['updateCertificate']>) {
+    return this.credentialsService.updateCertificate(...args);
   }
 
   async getVerifiableCredentialById(certId: string) {

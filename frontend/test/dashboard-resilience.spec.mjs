@@ -334,11 +334,19 @@ test('certificates use published judging results and issue independently of stag
       floor: standings, final: standings, legacy: standings,
       podiumLock: published ? { is_published: true, prize_mappings: [] } : null,
     } });
+    if (url.pathname === '/api/config') return route.fulfill({ json: { success: true, config: { certificateTemplate: null } } });
+    if (url.pathname === '/api/admin/credentials/options') return published
+      ? route.fulfill({ json: { success: true, teams: [], awards: [] } })
+      : route.fulfill({ status: 409, json: { success: false, error: 'Publish the official podium before issuing certificates.' } });
+    if (url.pathname === '/api/admin/credentials/preview') return route.fulfill({ json: {
+      success: true, digest: 'fixture-preview',
+      recipients: [{ id: 'cert-1', name: 'Example Winner', squad: 'Example Squad', award: 'Winner',
+        status: issued.length ? 'issued' : 'eligible', certificateId: issued.length ? 'cert-1' : null }],
+    } });
     if (url.pathname === '/api/admin/credentials/generate') {
       issued.push(route.request().postDataJSON());
       return route.fulfill({ json: {
-        success: true, issuedCount: 1, winnerCount: 1, participantCount: 0,
-        credentials: [{ id: 'cert-1', recipient_name: 'Example Winner' }],
+        success: true, issuedCount: 1,
       } });
     }
     if (url.pathname.startsWith('/api/admin/presentation') || url.pathname === '/api/admin/stages') {
@@ -349,25 +357,30 @@ test('certificates use published judging results and issue independently of stag
 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`${origin}/dashboard/#admin/credentials`);
-  const issue = page.getByRole('button', { name: 'Issue official certificates' });
-  await expect(page.getByText('Publish the official podium in Final Judging & Results to enable issuance.')).toBeVisible();
-  await expect(issue).toBeDisabled();
+  const preview = page.getByRole('button', { name: 'Preview recipients' });
+  await expect(page.getByRole('alert').filter({ hasText: 'Publish the official podium before issuing certificates.' })).toBeVisible();
+  await expect(preview).toHaveCount(0);
   await page.getByRole('button', { name: 'Certificate design' }).click();
-  await expect(page.getByRole('heading', { name: 'Certificate of Achievement & Participation' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Certificate templates' })).toBeVisible();
   await page.getByRole('button', { name: 'Issue certificates', exact: true }).click();
   await page.getByRole('button', { name: 'Check results again' }).click();
-  await expect(issue).toBeDisabled();
+  await expect(preview).toHaveCount(0);
 
   published = true;
   await page.getByRole('link', { name: 'Final Judging & Results' }).click();
   await expect(page).toHaveURL(/#admin\/deliberation\?tab=winners$/);
   await expect(page.getByRole('tab', { name: 'Winners & publishing', selected: true })).toBeVisible();
   await page.getByRole('link', { name: 'Open Certificates' }).click();
-  await expect(issue).toBeEnabled();
-  await issue.click();
-  await expect(page.getByRole('status').filter({ hasText: 'Issued 1 certificate (1 winner, 0 participation).' })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Verify certificate for Example Winner (cert-1)' })).toHaveAttribute('href', '/verify?id=cert-1');
-  expect(issued).toEqual([{ overwrite: true }]);
+  await page.getByLabel('Certificate type', { exact: true }).selectOption('winner');
+  await expect(preview).toBeEnabled();
+  await preview.click();
+  await page.getByRole('button', { name: 'Issue all eligible (1)' }).click();
+  expect(issued).toEqual([]);
+  await page.getByRole('dialog', { name: 'Confirm certificate issuance' }).getByRole('button', { name: 'Confirm and issue' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Issued 1 Winner' })).toBeVisible();
+  await preview.click();
+  await expect(page.getByRole('link', { name: 'Verify', exact: true })).toHaveAttribute('href', '/verify?id=cert-1');
+  expect(issued).toEqual([{ scope: { kind: 'winner' }, digest: 'fixture-preview' }]);
   expect(presentationRequests).toEqual([]);
 });
 
