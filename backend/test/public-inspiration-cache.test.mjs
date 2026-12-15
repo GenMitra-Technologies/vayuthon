@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readPublicInspiration } from '../src/services/public-inspiration-cache.ts';
+import { readPublicInspiration, readPublicProjection } from '../src/services/public-inspiration-cache.ts';
 
 test('reuses public cards on warm requests, isolates origins and editions, and never caches failures', async t => {
   const entries = new Map();
@@ -32,4 +32,32 @@ test('reuses public cards on warm requests, isolates origins and editions, and n
   assert.equal(loads, 3);
   await readPublicInspiration(origin, '2026', load);
   assert.equal(loads, 4);
+});
+
+test('stream metadata uses its own short cache without altering full configuration', async t => {
+  const entries = new Map();
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'caches');
+  Object.defineProperty(globalThis, 'caches', { configurable: true, value: {
+    default: {
+      async match(key) { return entries.get(key)?.clone(); },
+      async put(key, response) { entries.set(key, response.clone()); },
+    },
+  }});
+  t.after(() => previous ? Object.defineProperty(globalThis, 'caches', previous) : delete globalThis.caches);
+  const origin = 'https://api.example.test/api/config/stream';
+  const deferred = [];
+  const defer = p => deferred.push(p);
+  const expected = { live_stream_url: 'a-public-stream', live_stream_status: 'live' };
+  let reads = 0;
+  const load = async () => { reads++; return expected; };
+  await assert.rejects(readPublicProjection(origin, '2026', 'stream', 15, async () => { throw Error('offline'); }, defer));
+  assert.equal(entries.size, 0);
+  await readPublicProjection(origin, '2026', 'stream', 15, load, defer);
+  await Promise.all(deferred);
+  const burst = await Promise.all(Array.from({ length: 40 }, () => readPublicProjection(origin, '2026', 'stream', 15, load, defer)));
+  assert.ok(burst.every(row => row.live_stream_status === 'live'));
+  assert.equal(reads, 1);
+  assert.equal([...entries.values()][0].headers.get('Cache-Control'), 'public, max-age=15');
+  await readPublicInspiration(origin, '2026', async () => [], defer);
+  assert.equal(entries.size, 2);
 });

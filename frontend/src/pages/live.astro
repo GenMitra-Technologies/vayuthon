@@ -385,7 +385,7 @@ import Layout from '../layouts/Layout.astro';
     // Fetch dynamic event config to configure stream URL and status
     async function initLiveStreamConfig() {
       try {
-        const data = await fetchPublicData('/api/config');
+        const data = await fetchPublicData('/api/config/stream');
         if (!data.config || typeof data.config !== 'object') throw new Error('Missing event config');
         const cfg = data.config || {};
         if (connectionStatus) connectionStatus.textContent = '';
@@ -406,6 +406,7 @@ import Layout from '../layouts/Layout.astro';
         }
 
         const embedUrl = youtubeEmbedUrl(rawUrl);
+        window.dispatchEvent(new CustomEvent('vayuthon:stream-status', { detail: status === 'live' && Boolean(embedUrl) }));
 
         if (status === 'live' && embedUrl) {
           // LIVE ON AIR

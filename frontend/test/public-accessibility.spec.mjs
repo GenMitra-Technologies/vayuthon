@@ -35,7 +35,7 @@ for (const width of [320, 1280]) {
     await page.route('**/*', (route) => {
       const url = new URL(route.request().url());
       const headers = { 'Access-Control-Allow-Origin': '*' };
-      if (url.pathname === '/api/config') {
+      if (url.pathname === '/api/config/stream') {
         return route.fulfill({ headers, json: { success: true, config: {
           live_stream_status: broadcasting ? 'live' : 'standby',
           live_stream_url: 'https://www.youtube.com/watch?v=abcdefghijk',
@@ -266,7 +266,7 @@ test('live playback accepts only a recognized YouTube source', async ({ page }) 
   let streamUrl = 'https://youtube.com.example.test/watch?v=dQw4w9WgXcQ';
   await page.route('**/*', route => {
     const url = new URL(route.request().url());
-    if (url.pathname === '/api/config') {
+    if (url.pathname === '/api/config/stream') {
       return route.fulfill({ json: { success: true, config: {
         live_stream_status: 'live', live_stream_url: streamUrl, live_stream_title: 'Demo stream',
       } } });

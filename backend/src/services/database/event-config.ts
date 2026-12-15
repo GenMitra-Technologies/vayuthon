@@ -29,6 +29,18 @@ export class EventConfigService {
     return mockStorage.config;
   }
 
+  async getPublicBroadcast(editionSlug: string) {
+    this.connection.assertCanExecute();
+    if (this.connection.isLive && this.connection.client) {
+      const { data, error } = await this.connection.client.from('event_config')
+        .select('live_stream_url,live_stream_title,live_stream_status,live_stream_description,venue_name')
+        .eq('edition_slug', editionSlug).maybeSingle();
+      if (error || !data) throw new Error('Broadcast status unavailable');
+      return data;
+    }
+    return mockStorage.config;
+  }
+
   async getInspirationAreas(editionSlug: string) {
     this.connection.assertCanExecute();
     if (this.connection.isLive && this.connection.client) {
