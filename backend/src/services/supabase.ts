@@ -240,6 +240,10 @@ export class DatabaseService {
     return this.judgingService.juryAction(edition, actor, action, payload);
   }
 
+  async getPublicBroadcast(editionSlug: string) {
+    return this.eventConfigService.getPublicBroadcast(editionSlug);
+  }
+
   async getEventConfig(editionSlug: string) {
     return this.eventConfigService.getEventConfig(editionSlug);
   }

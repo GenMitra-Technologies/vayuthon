@@ -5,7 +5,7 @@ const headers = { 'Access-Control-Allow-Origin': '*' };
 const schedule = (title) => ({ success: true, schedule: [{ title, time_slot: '09:00 AM' }] });
 
 test.beforeEach(async ({ page }) => {
-  await page.route('**/api/config', route => route.fulfill({
+  await page.route('**/api/config/stream', route => route.fulfill({
     headers, json: { success: true, config: { live_stream_status: 'standby' } },
   }));
   await page.route('**/api/content/announcements', route => route.fulfill({

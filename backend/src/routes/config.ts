@@ -1,4 +1,4 @@
-import { readPublicInspiration } from '../services/public-inspiration-cache.ts';
+import { readPublicInspiration, readPublicProjection } from '../services/public-inspiration-cache.ts';
 import { getSpotRegistrationPlans } from '../../../shared/registration-plans.ts';
 import { Hono } from 'hono';
 import { DatabaseService } from '../services/supabase.ts';
@@ -9,6 +9,31 @@ import {
 } from '../utils/timezone.ts';
 
 export const configRouter = new Hono<{ Bindings: Record<string, string> }>();
+
+configRouter.get('/stream', async (c) => {
+  c.header('Cache-Control', 'no-store');
+  const edition = c.env.EDITION_SLUG || '2026';
+  let defer: ((work: Promise<unknown>) => void) | undefined;
+  try {
+    const ctx = c.executionCtx;
+    defer = work => ctx.waitUntil(work);
+  } catch { /* Non-Workers runtimes may not have an execution context. */ }
+  try {
+    const config = await readPublicProjection(c.req.url, edition, 'stream', 15, async () => {
+      const broadcast = await new DatabaseService(c.env).getPublicBroadcast(edition);
+      return {
+        live_stream_url: broadcast.live_stream_url || '',
+        live_stream_title: broadcast.live_stream_title || '',
+        live_stream_status: broadcast.live_stream_status || 'standby',
+        live_stream_description: broadcast.live_stream_description || '',
+        venue_name: broadcast.venue_name || '',
+      };
+    }, defer);
+    return c.json({ success: true, config });
+  } catch {
+    return c.json({ success: false, error: 'Could not check broadcast status.' }, 503);
+  }
+});
 
 configRouter.get('/', async (c) => {
   c.header('Cache-Control', 'no-store');

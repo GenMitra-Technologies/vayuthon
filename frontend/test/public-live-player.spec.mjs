@@ -6,9 +6,15 @@ const broadcastUrl = 'https://www.youtube.com/watch?v=abcdefghijk';
 const config = (status) => ({ live_stream_status: status, live_stream_url: broadcastUrl });
 
 async function mockPublicPage(page, getConfig = () => config('live')) {
+  const reads = { full: 0, stream: 0 };
   await page.route('**/*', route => {
     const { origin: requestOrigin, pathname } = new URL(route.request().url());
     if (pathname === '/api/config') {
+      reads.full++;
+      return route.fulfill({ headers, json: { success: true, config: { status: 'REGISTRATION_CLOSED' } } });
+    }
+    if (pathname === '/api/config/stream') {
+      reads.stream++;
       const payload = getConfig();
       return payload
         ? route.fulfill({ headers, json: { success: true, config: payload } })
@@ -20,13 +26,14 @@ async function mockPublicPage(page, getConfig = () => config('live')) {
     }
     return requestOrigin === origin ? route.continue() : route.abort();
   });
+  return reads;
 }
 
 for (const viewport of [{ width: 320, height: 568 }, { width: 568, height: 320 }]) {
   test(`live standby and status recovery remain usable at ${viewport.width}×${viewport.height} with larger text`, async ({ page }) => {
     await page.setViewportSize(viewport);
     let state = 'standby';
-    await mockPublicPage(page, () => state === 'error' ? null : config(state));
+    const reads = await mockPublicPage(page, () => state === 'error' ? null : config(state));
     await page.goto(origin + '/live/');
     await expect(page.locator('#liveFeedTitle')).toHaveText('Grand Finale & Main Dais Live Stream');
     await page.addStyleTag({ content: `
@@ -58,6 +65,8 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 568, height: 320 }
     state = 'offline';
     await refresh.click();
     await verifyControls('No Active Broadcast');
+    expect(reads.full).toBe(1);
+    expect(reads.stream).toBeGreaterThanOrEqual(3);
     await schedule.click();
     await expect(page).toHaveURL(origin + '/schedule/');
   });

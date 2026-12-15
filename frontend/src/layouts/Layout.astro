@@ -836,7 +836,7 @@ const structuredData = {
     import { clearBrowserSession, signOutAndOpenLogin, renewBrowserSession, upgradeLegacyBrowserSession } from '../utils/browser-session';
     import { resolveApiBase } from '../utils/api-base';
     import { subscribeToLiveConfig } from '../utils/live-config';
-    import { applyConfigToDOM, type EventConfigData } from '../utils/runtime-config';
+    import { applyConfigToDOM, parseEventConfig, type EventConfigData } from '../utils/runtime-config';
 
     // 1. Supabase Auth Hash & Notice Handler (loaded dynamically on auth callbacks)
     try {
@@ -1378,15 +1378,37 @@ const structuredData = {
 
       const apiBase = resolveApiBase();
       updateLiveVisibility(false);
-      subscribeToLiveConfig(apiBase, (data) => {
-        const cfg = data?.config;
-        if (!cfg) return;
-        applyConfigToDOM(data);
-        const status = String(cfg.live_stream_status || cfg.liveStreamStatus || '').toLowerCase().trim();
-        const url = String(cfg.live_stream_url || cfg.liveStreamUrl || '').trim();
-        updateLiveVisibility(status === 'live' && url.length > 0);
-        updateRegistrationAction(cfg);
-      });
+      if (window.location.pathname.replace(/\/$/, '') === '/live') {
+        // The player already polls broadcast status. Load the general
+        // configuration only once for navigation on this page.
+        window.addEventListener('vayuthon:stream-status', event => {
+          updateLiveVisibility((event as CustomEvent<boolean>).detail === true);
+        });
+        void fetch(`${apiBase.replace(/\/+$/, '')}/api/config`, {
+          cache: 'no-cache', signal: AbortSignal.timeout(8000),
+        }).then(async response => {
+          if (!response.ok) return;
+          const data = parseEventConfig(await response.json());
+          if (!data?.config) return;
+          applyConfigToDOM(data);
+          updateRegistrationAction(data.config);
+          const closes = Date.parse(data.config.registrationCloseAt || '');
+          const delay = closes - Date.now();
+          if (delay > 0 && delay <= 2_147_483_647) {
+            window.setTimeout(() => updateRegistrationAction(data.config!), delay);
+          }
+        }).catch(() => {});
+      } else {
+        subscribeToLiveConfig(apiBase, (data) => {
+          const cfg = data?.config;
+          if (!cfg) return;
+          applyConfigToDOM(data);
+          const status = String(cfg.live_stream_status || cfg.liveStreamStatus || '').toLowerCase().trim();
+          const url = String(cfg.live_stream_url || cfg.liveStreamUrl || '').trim();
+          updateLiveVisibility(status === 'live' && url.length > 0);
+          updateRegistrationAction(cfg);
+        });
+      }
     } catch (e) {
       // safe fallback
     }
