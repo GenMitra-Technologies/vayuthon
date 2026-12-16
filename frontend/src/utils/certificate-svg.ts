@@ -63,8 +63,10 @@ export async function loadCertificateTemplate(url: string, signal?: AbortSignal)
 
 export interface CertificateExportOptions {
   printReady?: boolean;
-  /** A preprinted sheet uses a separate immutable QR/ID strip and no recipient fields. */
+  /** Shared preprint artwork without per-sheet or recipient fields. */
   blankPrint?: boolean;
+  /** Transparent QR/ID layer for one unassigned sheet, in artwork coordinates. */
+  printOverlay?: boolean;
   bleed?: boolean;
   cropMarks?: boolean;
   colorMode?: 'rgb' | 'cmyk';
@@ -227,9 +229,10 @@ export function createCertificateSvg(credential: CertificateData, verifyUrl: str
   const kind = credential.certificate_type ?? credential.role;
   template = kind === 'custom' && credential.program_design ? programCertificateTemplate(credential.program_design)
     : resolveCertificateTemplate(template || (credential.certificate_type ? defaultCertificateTemplate : undefined), kind);
-  const blankPrint = exportOptions?.blankPrint === true;
-  if (template && blankPrint) template = { ...template, qrCode: undefined };
-  if (template && !blankPrint && credential.certificate_type && !template.qrCode?.enabled) {
+  const printOverlay = exportOptions?.printOverlay === true;
+  const blankPrint = exportOptions?.blankPrint === true || printOverlay;
+  if (template && blankPrint && !printOverlay) template = { ...template, qrCode: undefined };
+  if (template && (!blankPrint || printOverlay) && credential.certificate_type && !template.qrCode?.enabled) {
     template = { ...template, qrCode: { enabled: true, x: 1036, y: 654, size: 76, color: '#0B0F19', background: '#FFFFFF', caption: false } };
   }
   const edition = credential.edition_slug || '2026';
@@ -250,17 +253,30 @@ export function createCertificateSvg(credential: CertificateData, verifyUrl: str
   try { resolvedVerifyUrl = new URL(verifyUrl, baseOrigin).toString(); } catch { /* Keep the supplied URL if it cannot be normalized. */ }
 
   if (template) {
-    const layout = template.elements?.length ? template.elements : defaultCertificateTemplate.elements;
+    const sourceLayout = template.elements?.length ? template.elements : defaultCertificateTemplate.elements;
+    const hasPrintId = (item: CertificateTemplate['elements'][number]) =>
+      /\{\{\s*id\s*\}\}/i.test(item.text ?? (item.key === 'id' ? '{{id}}' : ''));
+    const layout = printOverlay
+      ? sourceLayout.filter(item => hasPrintId(item) && (item.opacity ?? 1) > 0).flatMap(item => {
+        // Printed codes are longer than preview IDs. Fit the complete visible code, not an ellipsis.
+        const box = certificateLayerBox(item);
+        const text = (item.text ?? '{{id}}').replace(/\{\{\s*id\s*\}\}/gi, credential.id);
+        if (text.includes('\n') || !text.length) return [];
+        const size = Math.min(item.size, Math.floor(box.width / (text.length * 0.64 + 1)),
+          Math.floor(box.height / 1.2));
+        return size >= 8 ? [{ ...item, text, fontFamily: 'Courier New', size, letterSpacing: 0, lineHeight: size * 1.2 }] : [];
+      })
+      : blankPrint ? sourceLayout.filter(item => !hasPrintId(item)) : sourceLayout;
     const values: Record<string, string> = {
       brand: 'VAYUTHON', edition,
       title: template.title || 'Certificate of Participation', subtitle: template.subtitle || 'PROUDLY PRESENTED TO',
       name, award, description: template.description || '', issuer: template.issuer || '',
       id: credential.id, verify: resolvedVerifyUrl,
     };
-    const resolveLayerText = (item: CertificateTemplate['elements'][number]) => (blankPrint && ['name', 'award', 'track', 'squad', 'id', 'verify'].includes(item.key) ? '' : item.text ?? values[item.key] ?? '').replace(/\{\{\s*(name|award|track|squad|id|date|edition|verifyUrl)\s*\}\}/gi, (token) => {
+    const resolveLayerText = (item: CertificateTemplate['elements'][number]) => (blankPrint && !printOverlay && ['name', 'award', 'track', 'squad', 'id', 'verify'].includes(item.key) ? '' : item.text ?? values[item.key] ?? '').replace(/\{\{\s*(name|award|track|squad|id|date|edition|verifyUrl)\s*\}\}/gi, (token) => {
       const field = token.replace(/[{}\s]/g, '').toLowerCase();
       const placeholders: Record<string, string> = { name, award, track, squad: squad || '', id: credential.id, date: issuedDate, edition, verifyurl: resolvedVerifyUrl };
-      return blankPrint && (field === 'id' || field === 'verifyurl') ? '' : placeholders[field] || '';
+      return blankPrint && !printOverlay && (field === 'id' || field === 'verifyurl') ? '' : placeholders[field] || '';
     });
     const elements = layout.map((item) => {
       const key = item.key;
@@ -307,6 +323,13 @@ export function createCertificateSvg(credential: CertificateData, verifyUrl: str
         if (qr.modules.get(row, col)) path += `M${template.qrCode.x + (col + quietZone) * unit} ${template.qrCode.y + (row + quietZone) * unit}h${unit}v${unit}h-${unit}z`;
       }
       qrElement = `<g aria-label="QR code for certificate verification"><rect x="${template.qrCode.x}" y="${template.qrCode.y}" width="${template.qrCode.size}" height="${template.qrCode.size}" rx="2" fill="${escapeXml(template.qrCode.background)}"/><path d="${path}" fill="${escapeXml(template.qrCode.color)}"/>${template.qrCode.caption ? `<text x="${template.qrCode.x + template.qrCode.size / 2}" y="${template.qrCode.y + template.qrCode.size + 18}" text-anchor="middle" font-family="Arial, sans-serif" font-size="11" font-weight="700" fill="${escapeXml(template.qrCode.color)}">SCAN TO VERIFY</text>` : ''}</g>`;
+    }
+    if (printOverlay) {
+      const qr = template.qrCode;
+      const x = qr && qr.y + qr.size + (qr.caption ? 22 : 0) >= 784 && qr.x < 740 && qr.x + qr.size > 460
+        ? (qr.x > 310 ? 175 : 1010) : 600;
+      const fallback = layout.length ? '' : `<rect x="${x - 126}" y="785" width="252" height="25" rx="3" fill="#fff"/><text x="${x}" y="802" text-anchor="middle" font-family="Courier New" font-size="12" font-weight="700" fill="#101d30">${escapeXml(credential.id)}</text>`;
+      return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="850" viewBox="0 0 1200 850" role="img"><defs>${textClips}</defs>${qrElement}${elements}${fallback}</svg>`;
     }
     const frame = template.frame || '#101d30';
     const border = template.borderStyle === 'minimal'
