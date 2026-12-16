@@ -382,9 +382,6 @@ export default function CertificateEditor({ apiBase, token }: { apiBase: string;
         <button className="certificate-editor__save" type="button" disabled={saving || importing} onClick={save}>{saving ? 'Saving…' : 'Save design'}</button>
       </div>
     </header>
-    <CertificateDesignLibrary key={activeRole} apiBase={apiBase} token={token} kind={activeRole} template={template}
-      ready={configReady && !saving && !importing} onLoad={loadNamedDesign} />
-
     <div className="certificate-editor__role-tabs" role="tablist" aria-label="Certificate type">
       <button type="button" role="tab" aria-selected={activeRole === 'participant'} disabled={importing} onClick={() => selectRole('participant')}>
         <span className="certificate-editor__role-icon" aria-hidden="true">◎</span><span className="certificate-editor__role-copy"><strong>Participation</strong><small>For every eligible builder, including podium winners.</small></span><span className="certificate-editor__role-check" aria-hidden="true">{activeRole === 'participant' ? '✓' : ''}</span>
@@ -396,6 +393,9 @@ export default function CertificateEditor({ apiBase, token }: { apiBase: string;
         <span className="certificate-editor__role-icon" aria-hidden="true">✦</span><span className="certificate-editor__role-copy"><strong>Special Award</strong><small>For approved teams receiving a special award.</small></span><span className="certificate-editor__role-check" aria-hidden="true">{activeRole === 'special_award' ? '✓' : ''}</span>
       </button>
     </div>
+
+    <CertificateDesignLibrary apiBase={apiBase} token={token} kind={activeRole} template={template}
+      ready={configReady && !saving && !importing} onLoad={loadNamedDesign} />
 
     <div className="certificate-editor__print-tools" aria-label="Print setup">
       <strong>PRINT SETUP</strong>
