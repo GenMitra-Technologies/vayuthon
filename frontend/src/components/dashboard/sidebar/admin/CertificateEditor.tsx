@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { certificateLayerBox, createCertificateSvg, defaultCertificateTemplate, specialAwardTemplate, type CertificateTemplate } from '../../../../utils/certificate-svg';
 import './certificate-editor.css';
+import { CertificateImageCrop } from './CertificateImageCrop';
 import { designFonts as fontOptions, designThemes as certificateThemes } from './design-presets';
 
 const defaultsByKey = Object.fromEntries(defaultCertificateTemplate.elements.map(element => [element.key, element]));
@@ -29,6 +30,7 @@ export default function CertificateEditor({ apiBase, token }: { apiBase: string;
   const [historyCount, setHistoryCount] = useState({ undo: 0, redo: 0 });
   const [message, setMessage] = useState('');
   const [saving, setSaving] = useState(false);
+  const [crop, setCrop] = useState<{ source: string; label: string; imageKey?: string } | null>(null);
   const [selectedKey, setSelectedKey] = useState('text:name');
   const [inspectorCollapsed, setInspectorCollapsed] = useState(false);
   const [showSafeArea, setShowSafeArea] = useState(true);
@@ -326,7 +328,7 @@ export default function CertificateEditor({ apiBase, token }: { apiBase: string;
     const onKeyDown = (event: KeyboardEvent) => {
       if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== 'z') return;
       const target = event.target as HTMLElement | null;
-      if (target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return;
+      if (target && (['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName) || target.closest('dialog'))) return;
       event.preventDefault();
       if (event.shiftKey) redo(); else undo();
     };
@@ -437,6 +439,10 @@ export default function CertificateEditor({ apiBase, token }: { apiBase: string;
           {selectedImage && <>
             <div className="certificate-editor__image-label">{selectedImage.kind === 'sponsor' ? 'Sponsor mark' : selectedImage.kind === 'signature' ? 'Signature' : 'Organization logo'}</div>
             {selectedImage.kind === 'signature' && <div className="certificate-editor__hint">Transparent PNG works best for handwritten signatures. Drag or resize it on the canvas, or set exact position and size below.</div>}
+            <button type="button" className="certificate-editor__text-button" onClick={() => setCrop({
+              source: selectedImage.src, imageKey: selectedImage.key,
+              label: selectedImage.kind === 'sponsor' ? 'sponsor mark' : selectedImage.kind === 'signature' ? 'signature' : 'logo',
+            })}>Crop image</button>
             <label className="certificate-editor__field">Name<input value={selectedImage.label} maxLength={100} onChange={e => updateImage({ label: e.target.value })} /></label>
             <div className="certificate-editor__field-grid">{(['x', 'y', 'width', 'height', 'opacity'] as const).map(key => <label key={key} className="certificate-editor__field">{key === 'width' ? 'Width' : key === 'height' ? 'Height' : key.toUpperCase()}<input type="number" min="0" max={key === 'opacity' ? 1 : key === 'y' || key === 'height' ? 850 : 1200} step={key === 'opacity' ? .05 : 1} value={selectedImage[key]} onChange={e => updateImage({ [key]: Number(e.target.value) })} /></label>)}</div>
           </>}
@@ -452,11 +458,32 @@ export default function CertificateEditor({ apiBase, token }: { apiBase: string;
           {template.backgroundImage && <>
             <label className="certificate-editor__expand-option"><input type="checkbox" checked={template.backgroundMode === 'template'} onChange={e => patch({ backgroundMode: e.target.checked ? 'template' : 'overlay', backgroundImageRect: e.target.checked ? { x: 0, y: 0, width: 1200, height: 850, opacity: 1 } : { x: 25, y: 25, width: 1150, height: 800, opacity: .32 } })} /><span><strong>Use as full certificate template</strong><small>Place editable names, awards, logos, sponsors, and QR code over this artwork.</small></span></label>
             <div className="certificate-editor__field-grid">{(['x', 'y', 'width', 'height', 'opacity'] as const).map(key => <label key={key} className="certificate-editor__field">Artwork {key}<input type="number" min="0" max={key === 'opacity' ? 1 : 1200} step={key === 'opacity' ? .05 : 1} value={template.backgroundImageRect?.[key] ?? (template.backgroundMode === 'template' ? ({ x: 0, y: 0, width: 1200, height: 850, opacity: 1 }[key]) : ({ x: 25, y: 25, width: 1150, height: 800, opacity: .32 }[key]))} onChange={e => setBackgroundRect(key, Number(e.target.value))} /></label>)}</div>
+            <button type="button" className="certificate-editor__text-button" onClick={() => setCrop({
+              source: template.backgroundImage!, label: 'background artwork',
+            })}>Crop artwork</button>
             <button type="button" className="certificate-editor__text-button" onClick={() => patch({ backgroundImage: '', backgroundImageRect: undefined, backgroundMode: undefined })}>Remove imported design</button>
           </>}
           <div className="certificate-editor__hint">Export your design from Canva, Figma, Illustrator, or another editor as a PNG or JPEG. Upload it here, then position dynamic fields over the artwork.</div>
         </div>}</section>
       </aside>}
     </div>
+    {crop && <CertificateImageCrop source={crop.source} label={crop.label}
+      maxBytes={Math.min(crop.imageKey ? 750_000 : 1_000_000, 3_600_000 -
+        ((crop.imageKey ? template.backgroundImage?.length || 0 : 0) +
+          (template.images || []).reduce((sum, item) => sum + (item.key === crop.imageKey ? 0 : item.src.length), 0)) * .75)}
+      onDismiss={() => setCrop(null)}
+      onApply={source => {
+        const current = templateRef.current;
+        const update = crop.imageKey
+          ? current.images?.some(item => item.key === crop.imageKey && item.src === crop.source)
+            ? { images: current.images.map(item => item.key === crop.imageKey ? { ...item, src: source } : item) }
+            : null
+          : current.backgroundImage === crop.source ? { backgroundImage: source } : null;
+        if (!update) return 'This image changed while the crop was open. Cancel and try again.';
+        const variants = { ...variantsRef.current, [activeRole]: { ...current, ...update } };
+        if (JSON.stringify(variants).length > 5_000_000) return 'The saved designs would exceed 5 MB. Trim more or use a smaller image.';
+        patch(update);
+        setCrop(null);
+      }} />}
   </section>;
 }
