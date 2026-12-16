@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 
-type Entry = { email: string; joinedAt: string; afterEdition: string };
+type Entry = { email: string; mobileNumber: string | null; joinedAt: string; afterEdition: string };
 type Page = { entries: Entry[]; hasMore: boolean };
 const timestamp = new Intl.DateTimeFormat('en-IN', {
   dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kolkata',
@@ -31,16 +31,17 @@ export default function NextEditionInterestList({ apiBase, token }: { apiBase: s
 
   return <div>
     <div className="registration-follow-up-list-heading">
-      <div><h2>Next-edition interest</h2><p>Email opt-ins, not squad registrations or current waitlist entries. Addresses are self-reported and unverified.</p></div>
+      <div><h2>Next-edition interest</h2><p>Contact opt-ins, not squad registrations or current waitlist entries. Contact details are self-reported and unverified.</p></div>
       <button className="btn-builder-white" type="button" onClick={() => setAttempt(value => value + 1)}>Refresh interest list</button>
     </div>
     {failed ? <p role="alert">Couldn’t load next-edition interest. Refresh to try again.</p>
       : !result ? <p role="status">Loading next-edition interest…</p>
       : result.entries.length === 0 ? <p>No interest entries on this page.</p>
-      : <ul className="dashboard-list" aria-label="Next-edition email opt-ins" style={{ padding: 0 }}>
+      : <ul className="dashboard-list" aria-label="Next-edition contact opt-ins" style={{ padding: 0 }}>
         {result.entries.map(entry => <li className="dashboard-list-card" key={entry.afterEdition + ':' + entry.email}>
           <div className="dashboard-list-card-copy">
             <strong style={{ overflowWrap: 'anywhere' }}>{entry.email}</strong>
+            <div>Mobile: {entry.mobileNumber || 'Not provided'}</div>
             <div>Edition after {entry.afterEdition}</div>
             <div>{Number.isFinite(Date.parse(entry.joinedAt)) ? timestamp.format(new Date(entry.joinedAt)) + ' IST' : 'Date unavailable'}</div>
           </div>

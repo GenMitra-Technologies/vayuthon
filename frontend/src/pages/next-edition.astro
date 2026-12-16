@@ -10,7 +10,7 @@ import Layout from '../layouts/Layout.astro';
     <div class="container">
       <div class="page-hero-eyebrow"><span>// VAYUTHON NEXT EDITION</span></div>
       <h1 class="page-hero-title">Interested in the next VAYUTHON?</h1>
-      <p class="page-hero-desc">Leave your email for news about next-edition registration. This doesn’t reserve a spot or join the current edition’s waitlist.</p>
+      <p class="page-hero-desc">Leave your email and mobile number for news about next-edition registration. This doesn’t reserve a spot or join the current edition’s waitlist.</p>
     </div>
   </section>
   <section class="container interest-section" data-next-edition-not-yet>
@@ -22,12 +22,17 @@ import Layout from '../layouts/Layout.astro';
     <form id="next-edition-interest-form" class="neo-card interest-form" method="post">
       <label for="interest-email">Your email address</label>
       <input id="interest-email" name="email" type="email" autocomplete="email" required maxlength="254" />
+      <div class="interest-field">
+        <label for="interest-mobile">Your mobile number</label>
+        <input id="interest-mobile" name="mobileNumber" type="tel" autocomplete="tel" required maxlength="32" aria-describedby="interest-mobile-hint" />
+        <small id="interest-mobile-hint">Use a 10-digit Indian mobile number, or include + and the country code.</small>
+      </div>
       <label class="interest-opt-in">
         <input name="consent" type="checkbox" required />
-        <span>I agree that VAYUTHON can email me about registration for the next edition. I’m using my own email address.</span>
+        <span>I agree that VAYUTHON can contact me by email or mobile about registration for the next edition. I’m using my own contact details.</span>
       </label>
       <p>To withdraw your interest, use the grievance contact in our <a href="/privacy/#your-choices">privacy notice</a>.</p>
-      <button type="submit" class="btn-builder-orange">Register interest</button>
+      <button type="submit" class="btn-builder-orange" disabled>Register interest</button>
       <p id="interest-status" role="status"></p>
       <p id="interest-error" role="alert"></p>
     </form>
@@ -36,6 +41,7 @@ import Layout from '../layouts/Layout.astro';
 
 <script>
   import { resolveApiBase } from '../utils/api-base';
+  import { normalizeNextEditionMobile } from '../../../shared/next-edition-mobile';
   const form = document.querySelector<HTMLFormElement>('#next-edition-interest-form');
   const status = document.querySelector('#interest-status');
   const error = document.querySelector('#interest-error');
@@ -48,17 +54,27 @@ import Layout from '../layouts/Layout.astro';
     status.textContent = '';
     error.textContent = '';
     const data = new FormData(form);
+    const mobileNumber = normalizeNextEditionMobile(data.get('mobileNumber'));
+    const mobileInput = form.querySelector<HTMLInputElement>('#interest-mobile');
+    if (!mobileNumber) {
+      error.textContent = 'Enter a valid mobile number. For a number outside India, include + and the country code.';
+      mobileInput?.setAttribute('aria-invalid', 'true');
+      mobileInput?.focus();
+      button.disabled = false;
+      return;
+    }
+    mobileInput?.removeAttribute('aria-invalid');
     try {
       const response = await fetch(resolveApiBase() + '/api/next-edition-interest', {
         method: 'POST',
         credentials: 'omit',
         headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
-        body: JSON.stringify({ email: data.get('email'), consentToContact: data.has('consent') }),
+        body: JSON.stringify({ email: data.get('email'), mobileNumber, consentToContact: data.has('consent') }),
         signal: AbortSignal.timeout(10000),
       });
       const result = await response.json().catch(() => null);
       if (!response.ok || result?.success !== true) {
-        error.textContent = response.status === 400 ? 'Check your email address and consent, then try again.'
+        error.textContent = response.status === 400 ? 'Check your email address, mobile number and consent, then try again.'
           : response.status === 429 ? 'Too many attempts. Wait a minute and try again.'
             : 'We couldn’t save your interest right now. Try again later.';
         return;
@@ -71,12 +87,16 @@ import Layout from '../layouts/Layout.astro';
       button.disabled = false;
     }
   });
+
+  // Do not allow a native form submission before the handler is ready.
+  if (form && button && status && error) button.disabled = false;
 </script>
 
 <style>
   .interest-section { padding-top: 32px; padding-bottom: 56px; }
   .interest-form { display: grid; gap: 12px; max-width: 560px; margin-inline: auto; }
-  .interest-form input[type="email"] { width: 100%; min-width: 0; padding: 10px; font: inherit; border: 1px solid #64748b; border-radius: 6px; }
+  .interest-field { display: grid; gap: 6px; }
+  .interest-form :is(input[type="email"], input[type="tel"]) { width: 100%; min-width: 0; padding: 10px; font: inherit; border: 1px solid #64748b; border-radius: 6px; }
   .interest-opt-in { display: flex; align-items: flex-start; gap: 10px; }
   .interest-opt-in input { margin-top: 5px; }
   .interest-form a { text-decoration: underline; }

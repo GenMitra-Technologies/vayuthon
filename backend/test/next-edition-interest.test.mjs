@@ -11,7 +11,7 @@ const env = {
 };
 const path = '/api/next-edition-interest';
 const adminPath = '/api/admin/next-edition-interest';
-const base = { email: '  Builder@Example.Test  ', consentToContact: true };
+const base = { email: '  Builder@Example.Test  ', mobileNumber: ' 98765 43210 ', consentToContact: true };
 const post = (input, afterEdition = '2026') => app.request(path, {
   method: 'POST',
   headers: { 'Content-Type': 'application/json' },
@@ -32,6 +32,8 @@ test('public interest accepts the opt-in only, scopes it server-side, and does n
   });
   assert.equal((await post({ ...base, consentToContact: false })).status, 400);
   assert.equal((await post({ ...base, email: 'bad address' })).status, 400);
+  assert.equal((await post({ ...base, mobileNumber: undefined })).status, 400);
+  assert.equal((await post({ ...base, mobileNumber: 'not-a-number' })).status, 400);
   assert.equal((await post({ ...base, afterEdition: '2027' })).status, 400);
   assert.equal((await app.request(path, { method: 'GET' }, env)).status, 404);
   assert.equal(writes.length, 0);
@@ -47,7 +49,8 @@ test('public interest accepts the opt-in only, scopes it server-side, and does n
     assert.deepEqual(row, {
       after_edition_slug: row.after_edition_slug,
       email: 'builder@example.test',
-      consent_notice_version: 'next-edition-registration-v1',
+      mobile_number: '+919876543210',
+      consent_notice_version: 'next-edition-registration-v2',
     });
   }
 });
@@ -66,10 +69,10 @@ test('only a directly signed-in administrator can read the private list', async 
     const url = new URL(input instanceof Request ? input.url : input);
     assert.equal(url.pathname, '/rest/v1/next_edition_interest');
     assert.equal(init.method, 'GET');
-    assert.match(url.searchParams.get('select'), /after_edition_slug,email,created_at/);
+    assert.match(url.searchParams.get('select'), /after_edition_slug,email,mobile_number,created_at/);
     assert.equal(url.searchParams.get('offset'), '25');
     assert.equal(url.searchParams.get('limit'), '26');
-    return Response.json([{ email: 'private@example.test', after_edition_slug: '2026', created_at: '2026-12-14T17:00:00Z' }]);
+    return Response.json([{ email: 'private@example.test', mobile_number: '+919876543210', after_edition_slug: '2026', created_at: '2026-12-14T17:00:00Z' }]);
   });
   const testEnv = { ...env, ADMIN_API_TOKEN: breakGlass, EDITION_SLUG: '2027' };
   const read = (token, suffix = '?page=2') => app.request(adminPath + suffix, {
@@ -85,7 +88,7 @@ test('only a directly signed-in administrator can read the private list', async 
   assert.equal(res.headers.get('Cache-Control'), 'private, no-store');
   assert.deepEqual(await res.json(), {
     success: true,
-    entries: [{ email: 'private@example.test', afterEdition: '2026', joinedAt: '2026-12-14T17:00:00Z' }],
+    entries: [{ email: 'private@example.test', mobileNumber: '+919876543210', afterEdition: '2026', joinedAt: '2026-12-14T17:00:00Z' }],
     hasMore: false,
   });
 });
