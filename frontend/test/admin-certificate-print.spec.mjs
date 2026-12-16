@@ -99,7 +99,22 @@ test('print saved certificate blanks with actual separate QR IDs and confirm lat
     expect(sheet.verify).toBe(`${origin}/verify?id=${sheet.code}`);
     expect(sheet.text).toContain(sheet.code);
     expect(sheet.text).toMatch(/Recipient: _+/);
-    expect(sheet.qr).toBe(await QRCode.toDataURL(sheet.verify, { errorCorrectionLevel: 'M', margin: 4, scale: 5 }));
+    const expectedQr = await QRCode.toDataURL(sheet.verify, { errorCorrectionLevel: 'M', margin: 4, scale: 5 });
+    // Browser and Node encode PNG differently; compare the QR pixels, not compressed bytes.
+    expect(await page.evaluate(async ([actual, expected]) => {
+      const pixels = async src => {
+        const img = new Image();
+        img.src = src;
+        await img.decode();
+        const canvas = document.createElement('canvas');
+        canvas.width = img.naturalWidth; canvas.height = img.naturalHeight;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0);
+        return ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+      };
+      const [left, right] = await Promise.all([pixels(actual), pixels(expected)]);
+      return left.length === right.length && left.every((byte, index) => byte === right[index]);
+    }, [sheet.qr, expectedQr])).toBe(true);
   }
   expect(printed.sheets[0].qr).not.toBe(printed.sheets[1].qr);
 

@@ -175,10 +175,10 @@ export default function CertificatePrintBatches({ apiBase, token }: { apiBase: s
       <p className="dashboard-panel-copy">Print blank certificates before the event. Each sheet has a unique ID and QR code. It will not verify until you assign it to an issued certificate.</p>
       <form className="dashboard-workspace" style={{ gap: 12 }} onSubmit={event => { event.preventDefault(); void createBatch(); }}>
         <label className="dashboard-field">Batch name<input className="dashboard-control" required maxLength={100} disabled={creating} value={name} onChange={event => setName(event.target.value)} /></label>
-        <label className="dashboard-field">Certificate type<select className="dashboard-control" disabled={creating} value={kind} onChange={event => {
+        <label className="dashboard-field">Certificate type<select aria-label="Certificate type" className="dashboard-control" disabled={creating} value={kind} onChange={event => {
           setKind(event.target.value as CertificatePrintKind); setDesignId(''); setDesigns([]);
         }}>{Object.entries(certificatePrintKinds).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
-        <label className="dashboard-field">Design<select className="dashboard-control" disabled={creating} value={designId} onChange={event => setDesignId(event.target.value)}>
+        <label className="dashboard-field">Design<select aria-label="Design" className="dashboard-control" disabled={creating} value={designId} onChange={event => setDesignId(event.target.value)}>
           <option value="">Current published design</option>
           {designs.map(design => <option key={design.id} value={design.id}>{design.name}</option>)}
         </select></label>
@@ -194,7 +194,7 @@ export default function CertificatePrintBatches({ apiBase, token }: { apiBase: s
       {!listLoading && !listError && batches.length === 0 && <p>No print batches found.</p>}
       {!listLoading && !listError && batches.length > 0 && <ul className="certificate-print-list">{batches.map(batch => <li key={batch.id}>
         <span><strong>{batch.name}</strong> · {certificatePrintKinds[batch.kind]} · {batch.quantity} blanks · {formatDateTimeIST(batch.created_at)}</span>
-        <button className="btn-builder-white" type="button" disabled={disableNav} aria-pressed={selected === batch.id} onClick={() => selectBatch(batch.id)}>Open batch <span className="sr-only">{batch.name}</span></button>
+        <button className="btn-builder-white" type="button" disabled={disableNav} aria-pressed={selected === batch.id} aria-label={`Open batch ${batch.name}`} onClick={() => selectBatch(batch.id)}>Open batch</button>
       </li>)}</ul>}
       {(page > 1 || (total ?? 0) > batchPageSize) && <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
         <button className="btn-builder-white" type="button" disabled={listLoading || page <= 1} onClick={() => setPage(value => value - 1)}>Previous batches</button>
@@ -214,8 +214,8 @@ export default function CertificatePrintBatches({ apiBase, token }: { apiBase: s
         <span style={{ overflowWrap: 'anywhere', minWidth: 0 }}><strong>{row.code}</strong> · {row.credential_id ? 'Assigned' : 'Unassigned'}</span>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
           {row.credential_id ? <a className="btn-builder-white" href={printedCertificateVerifyUrl(row.code, window.location.origin)} target="_blank" rel="noopener noreferrer">Verify {row.code}</a> : <>
-            <button type="button" className="btn-builder-white" disabled={disableNav} onClick={() => void print(row)}>Print one<span className="sr-only"> {row.code}</span></button>
-            <button type="button" className="btn-builder-white" disabled={disableNav} onClick={() => openAssign(row)}>Assign<span className="sr-only"> {row.code}</span></button>
+            <button type="button" className="btn-builder-white" disabled={disableNav} aria-label={`Print one ${row.code}`} onClick={() => void print(row)}>Print one</button>
+            <button type="button" className="btn-builder-white" disabled={disableNav} aria-label={`Assign ${row.code}`} onClick={() => openAssign(row)}>Assign</button>
           </>}
         </div>
       </li>)}</ul>
