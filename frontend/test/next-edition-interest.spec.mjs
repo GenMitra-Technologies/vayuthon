@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 
 const origin = 'http://127.0.0.1:4321';
 
-test('closed registration replaces the homepage button and saves only email and consent', async ({ page }) => {
+test('closed registration replaces the homepage button and requires and saves a mobile number with consent', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 680 });
   const submitted = [];
   await page.route('**/*', async route => {
@@ -32,17 +32,27 @@ test('closed registration replaces the homepage button and saves only email and 
   await expect(page.getByRole('heading', { name: 'Interested in the next VAYUTHON?' })).toBeVisible();
   await expect(page.getByText(/doesn’t reserve a spot or join the current edition’s waitlist/)).toBeVisible();
   const email = page.getByLabel('Your email address');
+  const mobile = page.getByLabel('Your mobile number');
   const submit = page.getByRole('button', { name: 'Register interest' });
   await email.fill('builder@example.test');
   await submit.click();
   expect(submitted).toEqual([]);
   await page.getByRole('checkbox', { name: /I agree that VAYUTHON/ }).check();
   await submit.click();
+  expect(submitted).toEqual([]);
+  await expect(mobile).toBeFocused();
+  await mobile.fill('not-a-number');
+  await submit.click();
+  await expect(page.getByRole('alert').filter({ hasText: 'Enter a valid mobile number' })).toBeVisible();
+  expect(submitted).toEqual([]);
+  await mobile.fill('98765 43210');
+  await submit.click();
   await expect(page.getByRole('alert').filter({ hasText: 'We couldn’t save' })).toBeVisible();
   await expect(email).toHaveValue('builder@example.test');
+  await expect(mobile).toHaveValue('98765 43210');
   await submit.click();
   await expect(page.getByRole('status').filter({ hasText: 'Your interest is recorded' })).toBeVisible();
-  expect(submitted).toEqual(Array(2).fill({ email: 'builder@example.test', consentToContact: true }));
+  expect(submitted).toEqual(Array(2).fill({ email: 'builder@example.test', mobileNumber: '+919876543210', consentToContact: true }));
 });
 
 test('administrator opens a separate paginated list without changing the current waitlist', async ({ page }) => {
@@ -63,7 +73,7 @@ test('administrator opens a separate paginated list without changing the current
       const current = url.searchParams.get('page');
       listReads.push(current);
       return route.fulfill({ json: { success: true,
-        entries: [{ email: current === '1' ? 'interest@example.test' : 'second@example.test', joinedAt: '2026-12-14T17:00:00Z', afterEdition: '2026' }],
+        entries: [{ email: current === '1' ? 'interest@example.test' : 'second@example.test', mobileNumber: current === '1' ? '+919876543210' : null, joinedAt: '2026-12-14T17:00:00Z', afterEdition: '2026' }],
         hasMore: current === '1',
       } });
     }
@@ -76,9 +86,11 @@ test('administrator opens a separate paginated list without changing the current
   const toggle = page.getByRole('button', { name: 'Next-edition interest' });
   await toggle.click();
   await expect(page.getByText('interest@example.test', { exact: true })).toBeVisible();
+  await expect(page.getByText('Mobile: +919876543210', { exact: true })).toBeVisible();
   await expect(page.getByText('Edition after 2026', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Next', exact: true }).click();
   await expect(page.getByText('second@example.test', { exact: true })).toBeVisible();
+  await expect(page.getByText('Mobile: Not provided', { exact: true })).toBeVisible();
   expect(listReads).toEqual(['1', '2']);
   await toggle.click();
   await expect(page.getByRole('button', { name: /Waitlist.*1/ })).toBeVisible();
