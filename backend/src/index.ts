@@ -95,6 +95,8 @@ const standardLimit = requestLimit(100);
 const interestLimit = requestLimit(2);
 const badgeDesignLimit = requestLimit(3700);
 app.use('*', (c, next) => {
+  // The authenticated Saved designs route applies its own bounded artwork limit.
+  if (c.req.method === 'POST' && c.req.path === '/api/admin/certificate-designs') return next();
   const uploadsArtwork = (c.req.method === 'PUT' && (c.req.path === '/api/admin/badges/design'
     || /^\/api\/admin\/badges\/design-versions\/[^/]+$/.test(c.req.path)))
     || (c.req.method === 'POST' && (c.req.path === '/api/admin/badges/batches' || c.req.path === '/api/admin/badges/design-versions'));
