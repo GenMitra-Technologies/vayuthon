@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { certificateLayerBox, createCertificateSvg, defaultCertificateTemplate, specialAwardTemplate, type CertificateTemplate } from '../../../../utils/certificate-svg';
 import './certificate-editor.css';
+import { parseCertificateDraft } from '../../../../utils/certificate-draft';
 import { CertificateImageCrop } from './CertificateImageCrop';
 import { designFonts as fontOptions, designThemes as certificateThemes } from './design-presets';
 
@@ -30,6 +31,8 @@ export default function CertificateEditor({ apiBase, token }: { apiBase: string;
   const [historyCount, setHistoryCount] = useState({ undo: 0, redo: 0 });
   const [message, setMessage] = useState('');
   const [saving, setSaving] = useState(false);
+  const [configReady, setConfigReady] = useState(false);
+  const [importing, setImporting] = useState(false);
   const [crop, setCrop] = useState<{ source: string; label: string; imageKey?: string } | null>(null);
   const [selectedKey, setSelectedKey] = useState('text:name');
   const [inspectorCollapsed, setInspectorCollapsed] = useState(false);
@@ -44,7 +47,12 @@ export default function CertificateEditor({ apiBase, token }: { apiBase: string;
 
   useEffect(() => {
     fetch(`${apiBase}/api/admin/config`, { headers: { Authorization: `Bearer ${token}` } })
-      .then(response => response.json()).then(data => {
+      .then(async response => {
+        const data = await response.json();
+        if (!response.ok || data.success !== true) throw new Error();
+        return data;
+      }).then(data => {
+        setConfigReady(true);
         const saved = data.config?.certificate_template;
         if (!saved) return;
         const normalize = (value: any): CertificateTemplate => {
@@ -124,6 +132,22 @@ export default function CertificateEditor({ apiBase, token }: { apiBase: string;
     setSelectedKey('text:name');
     undoStack.current = []; redoStack.current = [];
     setHistoryCount({ undo: 0, redo: 0 });
+  };
+  const loadDraft = async (file?: File) => {
+    if (!file || !configReady || importing || saving) return;
+    if (file.size > 5_000_000) { setMessage('Choose a certificate draft under 5 MB.'); return; }
+    setImporting(true);
+    try {
+      const draft = parseCertificateDraft(await file.text());
+      if (JSON.stringify({ ...variantsRef.current, [activeRole]: draft }).length > 5_000_000) {
+        throw new Error('This draft would put all saved designs over 5 MB.');
+      }
+      patch(draft);
+      setSelectedKey('text:name');
+      setMessage('Draft loaded for this certificate type. Review it before selecting Save design.');
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'Could not open this certificate draft.');
+    } finally { setImporting(false); }
   };
   const save = async () => {
     setSaving(true); setMessage('');
@@ -339,17 +363,23 @@ export default function CertificateEditor({ apiBase, token }: { apiBase: string;
   return <section className="certificate-editor">
     <header className="certificate-editor__header">
       <div><div className="certificate-editor__eyebrow">// CERTIFICATE DESIGN STUDIO</div><h3>Certificate templates</h3><p>Create designs for participation, podium winners, and special awards. Choose a certificate type, then arrange and style its content directly on the canvas.</p></div>
-      <button className="certificate-editor__save" type="button" disabled={saving} onClick={save}>{saving ? 'Saving…' : 'Save design'}</button>
+      <div className="badge-actions">
+        <label className="certificate-editor__field">Import editable draft
+          <input type="file" accept=".json,application/json" disabled={!configReady || saving || importing}
+            onChange={event => { const file = event.currentTarget.files?.[0]; event.currentTarget.value = ''; void loadDraft(file); }} />
+        </label>
+        <button className="certificate-editor__save" type="button" disabled={saving || importing} onClick={save}>{saving ? 'Saving…' : 'Save design'}</button>
+      </div>
     </header>
 
     <div className="certificate-editor__role-tabs" role="tablist" aria-label="Certificate type">
-      <button type="button" role="tab" aria-selected={activeRole === 'participant'} onClick={() => selectRole('participant')}>
+      <button type="button" role="tab" aria-selected={activeRole === 'participant'} disabled={importing} onClick={() => selectRole('participant')}>
         <span className="certificate-editor__role-icon" aria-hidden="true">◎</span><span className="certificate-editor__role-copy"><strong>Participation</strong><small>For every eligible builder, including podium winners.</small></span><span className="certificate-editor__role-check" aria-hidden="true">{activeRole === 'participant' ? '✓' : ''}</span>
       </button>
-      <button type="button" role="tab" aria-selected={activeRole === 'winner'} onClick={() => selectRole('winner')}>
+      <button type="button" role="tab" aria-selected={activeRole === 'winner'} disabled={importing} onClick={() => selectRole('winner')}>
         <span className="certificate-editor__role-icon" aria-hidden="true">★</span><span className="certificate-editor__role-copy"><strong>Achievement</strong><small>For published podium winners; includes their rank and prize.</small></span><span className="certificate-editor__role-check" aria-hidden="true">{activeRole === 'winner' ? '✓' : ''}</span>
       </button>
-      <button type="button" role="tab" aria-selected={activeRole === 'special_award'} onClick={() => selectRole('special_award')}>
+      <button type="button" role="tab" aria-selected={activeRole === 'special_award'} disabled={importing} onClick={() => selectRole('special_award')}>
         <span className="certificate-editor__role-icon" aria-hidden="true">✦</span><span className="certificate-editor__role-copy"><strong>Special Award</strong><small>For approved teams receiving a special award.</small></span><span className="certificate-editor__role-check" aria-hidden="true">{activeRole === 'special_award' ? '✓' : ''}</span>
       </button>
     </div>
