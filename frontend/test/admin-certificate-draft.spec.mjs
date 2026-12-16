@@ -39,7 +39,7 @@ test('imports an editable certificate draft without saving or changing other var
   expect(writes).toBe(0);
   const layer = page.locator('#certificate-editor-inspector select').first();
   await layer.selectOption('text:custom-title');
-  await page.getByLabel('Text', { exact: true }).fill('Corrected heading');
+  await page.locator('#certificate-editor-inspector textarea').fill('Corrected heading');
   await expect(layer.locator('option[value="image:logo-one"]')).toHaveText('Logo · Editable logo');
   await page.getByRole('button', { name: 'Save design' }).click();
   await expect(page.getByText(/Template saved/)).toBeVisible();
