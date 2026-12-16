@@ -32,7 +32,7 @@ import Layout from '../layouts/Layout.astro';
         <span>I agree that VAYUTHON can contact me by email or mobile about registration for the next edition. I’m using my own contact details.</span>
       </label>
       <p>To withdraw your interest, use the grievance contact in our <a href="/privacy/#your-choices">privacy notice</a>.</p>
-      <button type="submit" class="btn-builder-orange">Register interest</button>
+      <button type="submit" class="btn-builder-orange" disabled>Register interest</button>
       <p id="interest-status" role="status"></p>
       <p id="interest-error" role="alert"></p>
     </form>
@@ -87,6 +87,9 @@ import Layout from '../layouts/Layout.astro';
       button.disabled = false;
     }
   });
+
+  // Do not allow a native form submission before the handler is ready.
+  if (form && button && status && error) button.disabled = false;
 </script>
 
 <style>
