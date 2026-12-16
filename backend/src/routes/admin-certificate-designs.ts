@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import { Hono } from 'hono';
+import { bodyLimit } from 'hono/body-limit';
 import { z } from 'zod/v4';
 import { certificateTemplateError } from '../services/certificate-template-validation.ts';
 
@@ -42,7 +43,13 @@ adminCertificateDesignsRouter.get('/:id', async (c) => {
   return c.json({ success: true, design: data });
 });
 
-adminCertificateDesignsRouter.post('/', async (c) => {
+// Allow space for the 5 MB design plus its JSON wrapper; leave other API limits unchanged.
+const savedDesignBodyLimit = bodyLimit({
+  maxSize: 5_120_000,
+  onError: c => c.json({ success: false, error: 'This design is too large to save. Reduce the background or logo image size and try again.' }, 413),
+});
+
+adminCertificateDesignsRouter.post('/', savedDesignBodyLimit, async (c) => {
   const parsed = input.safeParse(await c.req.json().catch(() => null));
   if (!parsed.success) return c.json({ success: false, error: 'Enter a name and choose a valid certificate type.' }, 400);
   const validationError = certificateTemplateError(parsed.data.design, { single: true });
