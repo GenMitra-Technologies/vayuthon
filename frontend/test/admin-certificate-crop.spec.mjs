@@ -57,7 +57,7 @@ for (const viewport of [{ width: 375, height: 520 }, { width: 1440, height: 900 
       await expect(dialog).toHaveCount(0);
     };
     await apply(background);
-    await page.getByRole('button', { name: 'Undo', exact: true }).click();
+    await page.getByTitle(/^Undo/).click();
     await background.click();
     await expect(dialog.getByRole('img')).toHaveAttribute('src', 'data:image/png;base64,' + image);
     await page.keyboard.press('Escape');
