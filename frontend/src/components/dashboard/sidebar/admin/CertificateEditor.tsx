@@ -1,3 +1,4 @@
+import CertificateDesignLibrary from './CertificateDesignLibrary';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { certificateLayerBox, createCertificateSvg, defaultCertificateTemplate, specialAwardTemplate, type CertificateTemplate } from '../../../../utils/certificate-svg';
 import './certificate-editor.css';
@@ -77,11 +78,11 @@ export default function CertificateEditor({ apiBase, token }: { apiBase: string;
       }).catch(() => setMessage('Could not load the saved certificate template.'));
   }, [apiBase, token]);
 
-  const patch = (updates: Partial<CertificateTemplate>) => {
+  const patch = (updates: Partial<CertificateTemplate>, replace = false) => {
     const current = templateRef.current;
     if (!draggingRef.current) undoStack.current = [...undoStack.current, current].slice(-50);
     if (!draggingRef.current) redoStack.current = [];
-    const next = { ...current, ...updates };
+    const next = replace ? updates as CertificateTemplate : { ...current, ...updates };
     templateRef.current = next; variantsRef.current = { ...variantsRef.current, [activeRole]: next }; setTemplate(next);
     setHistoryCount({ undo: undoStack.current.length, redo: redoStack.current.length });
   };
@@ -132,6 +133,16 @@ export default function CertificateEditor({ apiBase, token }: { apiBase: string;
     setSelectedKey('text:name');
     undoStack.current = []; redoStack.current = [];
     setHistoryCount({ undo: 0, redo: 0 });
+  };
+  const loadNamedDesign = (draft: CertificateTemplate) => {
+    if (JSON.stringify({ ...variantsRef.current, [activeRole]: draft }).length > 5_000_000) {
+      setMessage('This draft would put all saved designs over 5 MB.');
+      return false;
+    }
+    patch(draft, true);
+    setSelectedKey(draft.elements.some(element => element.key === 'name') ? 'text:name' : '');
+    setMessage('Saved design loaded as a draft. The live design has not changed.');
+    return true;
   };
   const loadDraft = async (file?: File) => {
     if (!file || !configReady || importing || saving) return;
@@ -371,6 +382,8 @@ export default function CertificateEditor({ apiBase, token }: { apiBase: string;
         <button className="certificate-editor__save" type="button" disabled={saving || importing} onClick={save}>{saving ? 'Saving…' : 'Save design'}</button>
       </div>
     </header>
+    <CertificateDesignLibrary key={activeRole} apiBase={apiBase} token={token} kind={activeRole} template={template}
+      ready={configReady && !saving && !importing} onLoad={loadNamedDesign} />
 
     <div className="certificate-editor__role-tabs" role="tablist" aria-label="Certificate type">
       <button type="button" role="tab" aria-selected={activeRole === 'participant'} disabled={importing} onClick={() => selectRole('participant')}>
