@@ -543,3 +543,52 @@ test('badge changes stay acknowledged when refreshing badge details fails', asyn
   await expect(notice).toBeVisible();
   expect(calls).toEqual([{ action: 'replace', replacement: 'VAY-0002', expected: 'fixture-person' }]);
 });
+
+test('badge editor toolbar deletes draft layers and artwork with undo on mobile', async ({ page }) => {
+  let saved;
+  await page.setViewportSize({ width: 375, height: 670 });
+  await page.addInitScript(user => {
+    localStorage.setItem('vayuthon_token', 'badge-test-session');
+    localStorage.setItem('vayuthon_user', JSON.stringify(user));
+  }, user);
+  await page.route('**/*', route => {
+    const req = route.request();
+    const url = new URL(req.url());
+    if (!url.pathname.startsWith('/api/')) return url.origin === origin ? route.continue() : route.abort();
+    if (url.pathname === '/api/auth/me') return route.fulfill({ json: { success: true, user } });
+    if (url.pathname === '/api/admin/badges/design' && req.method() === 'PUT') saved = req.postDataJSON();
+    return route.fulfill({ json: { success: true, layout: saved ?? null, batches: [] } });
+  });
+  const artwork = {
+    name: 'test-artwork.png', mimeType: 'image/png',
+    buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jnioAAAAASUVORK5CYII=', 'base64'),
+  };
+  await page.goto(`${origin}/dashboard/#admin/badges`);
+  await page.getByRole('button', { name: 'Badge editor', exact: true }).click();
+  const toolbar = page.getByRole('group', { name: 'Badge design tools' });
+  const removeLayer = toolbar.getByRole('button', { name: 'Delete selected layer', exact: true });
+  const removeBackground = toolbar.getByRole('button', { name: 'Remove background', exact: true });
+  const undo = toolbar.getByRole('button', { name: 'Undo', exact: true });
+  await page.getByRole('combobox', { name: 'Layer', exact: true }).selectOption('qr');
+  await expect(removeLayer).toBeDisabled();
+  await toolbar.getByLabel('Import design', { exact: true }).setInputFiles(artwork);
+  await removeBackground.click();
+  await expect(removeBackground).toHaveCount(0);
+  await undo.click();
+  await expect(removeBackground).toBeVisible();
+  await removeBackground.click();
+  for (const label of ['Upload event logo', 'Upload sponsor logo', 'Upload signature']) {
+    await toolbar.getByLabel(label, { exact: true }).setInputFiles(artwork);
+    await removeLayer.click();
+    await expect(removeLayer).toHaveCount(0);
+  }
+  await toolbar.getByRole('button', { name: 'Text', exact: true }).click();
+  await removeLayer.click();
+  expect(saved).toBeUndefined();
+  await page.getByRole('button', { name: 'Save design', exact: true }).click();
+  await expect(page.getByText('Saved the badge design.', { exact: true })).toBeVisible();
+  expect(saved.textLayers).toEqual([]);
+  expect(saved.logos).toEqual([]);
+  expect(saved.artwork?.front).toBeUndefined();
+  expect(saved.layers.qr.size).toBeGreaterThan(0);
+});

@@ -303,6 +303,9 @@ export default function BadgeEditor({ layout, designName, onChange, onSave, onSa
   const hasVisibleLayers = visibleSide === 'front' || Boolean(back.text) || editingSavedBackText
     || layout.textLayers?.some(layer => layer.side === visibleSide) || layout.logos?.some(logo => logo.side === visibleSide);
   const editSelected = editingSavedBackText || activeImage?.side === visibleSide || customText?.side === visibleSide || (visibleSide === 'front' && !!builtIn);
+  const removeLayerLabel = editSelected && builtIn && builtIn !== 'qr'
+    ? position?.hidden ? 'Show selected layer' : 'Hide selected layer'
+    : 'Delete selected layer';
   const layerPeers: BadgeSelection[] = activeImage
     ? (layout.logos ?? []).flatMap((logo, index) => logo.side === visibleSide ? [`image:${index}` as const] : [])
     : customText
@@ -367,6 +370,16 @@ export default function BadgeEditor({ layout, designName, onChange, onSave, onSa
           <button type="button" className="badge-editor__tool-button" disabled={toolsDisabled || !history.current.redo.length} onClick={() => travelHistory('redo')}>
             <span className="badge-editor__tool-icon" aria-hidden="true">↷</span><span>Redo</span>
           </button>
+        </div>
+        <div className="badge-editor__toolbar-group" role="group" aria-label="Remove badge artwork">
+          <button type="button" className="badge-editor__tool-button badge-editor__tool-button--delete"
+            disabled={toolsDisabled || !editSelected || selected === 'qr'} onClick={removeSelected}>
+            <span className="badge-editor__tool-icon" aria-hidden="true">×</span><span>{removeLayerLabel}</span>
+          </button>
+          {background && <button type="button" className="badge-editor__tool-button badge-editor__tool-button--delete"
+            disabled={toolsDisabled} onClick={() => updateBackground()}>
+            <span className="badge-editor__tool-icon" aria-hidden="true">×</span><span>Remove background</span>
+          </button>}
         </div>
         <div className="badge-editor__toolbar-group" role="group" aria-label="Layout controls">
           <button type="button" className="badge-editor__tool-button" disabled={busy || uploading} onClick={reset}>
