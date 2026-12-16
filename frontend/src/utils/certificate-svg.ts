@@ -63,6 +63,8 @@ export async function loadCertificateTemplate(url: string, signal?: AbortSignal)
 
 export interface CertificateExportOptions {
   printReady?: boolean;
+  /** A preprinted sheet uses a separate immutable QR/ID strip and no recipient fields. */
+  blankPrint?: boolean;
   bleed?: boolean;
   cropMarks?: boolean;
   colorMode?: 'rgb' | 'cmyk';
@@ -225,19 +227,21 @@ export function createCertificateSvg(credential: CertificateData, verifyUrl: str
   const kind = credential.certificate_type ?? credential.role;
   template = kind === 'custom' && credential.program_design ? programCertificateTemplate(credential.program_design)
     : resolveCertificateTemplate(template || (credential.certificate_type ? defaultCertificateTemplate : undefined), kind);
-  if (template && credential.certificate_type && !template.qrCode?.enabled) {
+  const blankPrint = exportOptions?.blankPrint === true;
+  if (template && blankPrint) template = { ...template, qrCode: undefined };
+  if (template && !blankPrint && credential.certificate_type && !template.qrCode?.enabled) {
     template = { ...template, qrCode: { enabled: true, x: 1036, y: 654, size: 76, color: '#0B0F19', background: '#FFFFFF', caption: false } };
   }
   const edition = credential.edition_slug || '2026';
-  const name = credential.recipient_name || 'VAYUTHON Builder';
-  const award = credential.award_title || 'Official Participant & Solution Builder';
+  const name = blankPrint ? '' : credential.recipient_name || 'VAYUTHON Builder';
+  const award = blankPrint ? '' : credential.award_title || 'Official Participant & Solution Builder';
   const certificateTitle = credential.role === 'winner' ? 'Certificate of Achievement' : 'Certificate of Participation';
   const certificateDescription = credential.role === 'winner'
     ? 'In recognition of an exceptional solution and a top-place finish at VAYUTHON.'
     : 'For creativity, collaboration, and engineering excellence at the 24-hour build sprint.';
-  const track = credential.track || 'Open Innovation';
+  const track = blankPrint ? '' : credential.track || 'Open Innovation';
   const squad = credential.squad_name;
-  const issuedDate = credential.issued_at
+  const issuedDate = blankPrint ? '' : credential.issued_at
     ? new Date(credential.issued_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' })
     : 'December 2026';
   const groupLine = squad ? `SQUAD  ·  ${squad}     /     TRACK  ·  ${track}` : `TRACK  ·  ${track}`;
@@ -253,10 +257,10 @@ export function createCertificateSvg(credential: CertificateData, verifyUrl: str
       name, award, description: template.description || '', issuer: template.issuer || '',
       id: credential.id, verify: resolvedVerifyUrl,
     };
-    const resolveLayerText = (item: CertificateTemplate['elements'][number]) => (item.text ?? values[item.key] ?? '').replace(/\{\{\s*(name|award|track|squad|id|date|edition|verifyUrl)\s*\}\}/gi, (token) => {
+    const resolveLayerText = (item: CertificateTemplate['elements'][number]) => (blankPrint && ['name', 'award', 'track', 'squad', 'id', 'verify'].includes(item.key) ? '' : item.text ?? values[item.key] ?? '').replace(/\{\{\s*(name|award|track|squad|id|date|edition|verifyUrl)\s*\}\}/gi, (token) => {
       const field = token.replace(/[{}\s]/g, '').toLowerCase();
       const placeholders: Record<string, string> = { name, award, track, squad: squad || '', id: credential.id, date: issuedDate, edition, verifyurl: resolvedVerifyUrl };
-      return placeholders[field] || '';
+      return blankPrint && (field === 'id' || field === 'verifyurl') ? '' : placeholders[field] || '';
     });
     const elements = layout.map((item) => {
       const key = item.key;

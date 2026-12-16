@@ -213,6 +213,16 @@ export class CredentialsService {
   async getVerifiableCredentialById(certId: string) {
     this.connection.assertCanExecute();
     let credential: any;
+    if (/^VAY-P-[0-9A-F]{20}$/i.test(certId)) {
+      const client = this.connection.client;
+      if (!client) return null;
+      const { data, error } = await client.from('certificate_print_cards')
+        .select('credential:verifiable_credentials(recipient_name,award_title,role,track,edition_slug,issued_at,metadata)')
+        .eq('code', certId.toUpperCase()).maybeSingle();
+      if (error) throw new Error('Credential lookup failed.');
+      const match = data?.credential;
+      return match && !revoked(match) ? publicCredential(match) : null;
+    }
     if (this.connection.client) {
       const column = /^(?:0x[a-f0-9]{16}|[a-f0-9]{64})$/i.test(certId) ? 'verification_hash' : 'id';
       const { data, error } = await this.connection.client.from('verifiable_credentials')
