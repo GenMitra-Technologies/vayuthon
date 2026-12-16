@@ -43,6 +43,11 @@ test('closed registration replaces the homepage button and requires and saves a 
   await expect(mobile).toBeFocused();
   await mobile.fill('not-a-number');
   await submit.click();
+  await expect(mobile).toHaveAttribute('aria-invalid', 'true');
+  await expect(page.getByText(/Enter a valid phone number with 7/)).toBeVisible();
+  expect(submitted).toEqual([]);
+  await mobile.fill('1234567890');
+  await submit.click();
   await expect(page.getByRole('alert').filter({ hasText: 'Enter a valid mobile number' })).toBeVisible();
   expect(submitted).toEqual([]);
   await mobile.fill('98765 43210');
