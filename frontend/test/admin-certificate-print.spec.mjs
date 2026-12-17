@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import QRCode from 'qrcode';
 
-test('print saved certificate blanks with actual separate QR IDs and confirm later assignment', async ({ page }) => {
+test('print saved certificate blanks with the QR and ID anchored to the saved design and confirm later assignment', async ({ page }) => {
   const origin = 'http://127.0.0.1:4321';
   const user = { id: 'print-admin', fullName: 'Print Admin', email: 'print@example.test', role: 'admin', isSystemToken: true };
   const designId = 'c0000000-0000-4000-8000-000000000005';
@@ -25,9 +25,15 @@ test('print saved certificate blanks with actual separate QR IDs and confirm lat
           const doc = win.document;
           const art = doc.querySelector('.certificate-sheet__art');
           window.certificatePrint = {
-            sheets: [...doc.querySelectorAll('.certificate-sheet')].map(sheet => ({
-              code: sheet.dataset.code, verify: sheet.dataset.verifyUrl, text: sheet.innerText,
-              qr: sheet.querySelector('.certificate-sheet__qr').src,
+            sheets: await Promise.all([...doc.querySelectorAll('.certificate-sheet')].map(async sheet => {
+              const art = sheet.querySelector('.certificate-sheet__art');
+              const overlay = sheet.querySelector('.certificate-sheet__overlay');
+              return {
+                code: sheet.dataset.code, verify: sheet.dataset.verifyUrl,
+                artworkUrl: art.src,
+                aligned: JSON.stringify(art.getBoundingClientRect()) === JSON.stringify(overlay.getBoundingClientRect()),
+                overlay: await (await win.fetch(overlay.src)).text(),
+              };
             })),
             artwork: await (await win.fetch(art.src)).text(),
             css: doc.head.querySelector('style').textContent,
@@ -59,8 +65,10 @@ test('print saved certificate blanks with actual separate QR IDs and confirm lat
       return reply({ batch: { ...batch, template: {
         title: 'Saved 2026 design', subtitle: '', description: '', issuer: '',
         primary: '#222222', accent: '#444444', paper: '#ffffff',
+        qrCode: { enabled: true, x: 211, y: 508, size: 112, color: '#143322', background: '#fffcf0', caption: true },
         elements: [
           { key: 'name', text: 'VAYUTHON Builder', x: 600, y: 395, size: 32, align: 'middle' },
+          { key: 'id-value', text: '{{id}}', x: 545, y: 782, size: 14, width: 310, align: 'middle' },
           { key: 'title', text: 'VAYUTHON', x: 600, y: 270, size: 32, align: 'middle' },
         ],
       }, template_is_variant: true }, cards });
@@ -95,28 +103,24 @@ test('print saved certificate blanks with actual separate QR IDs and confirm lat
   expect(printed.artwork).toContain('VAYUTHON');
   expect(printed.artwork).not.toMatch(/VAYUTHON Builder|PREVIEW-NOT-VALID|QR code for certificate verification/);
   expect(printed.sheets.map(sheet => sheet.code)).toEqual(codes);
+  expect(new Set(printed.sheets.map(sheet => sheet.artworkUrl)).size).toBe(1);
   for (const sheet of printed.sheets) {
     expect(sheet.verify).toBe(`${origin}/verify?id=${sheet.code}`);
-    expect(sheet.text).toContain(sheet.code);
-    expect(sheet.text).toMatch(/Recipient: _+/);
-    const expectedQr = await QRCode.toDataURL(sheet.verify, { errorCorrectionLevel: 'M', margin: 4, scale: 5 });
-    // Browser and Node encode PNG differently; compare the QR pixels, not compressed bytes.
-    expect(await page.evaluate(async ([actual, expected]) => {
-      const pixels = async src => {
-        const img = new Image();
-        img.src = src;
-        await img.decode();
-        const canvas = document.createElement('canvas');
-        canvas.width = img.naturalWidth; canvas.height = img.naturalHeight;
-        const ctx = canvas.getContext('2d');
-        ctx.drawImage(img, 0, 0);
-        return ctx.getImageData(0, 0, canvas.width, canvas.height).data;
-      };
-      const [left, right] = await Promise.all([pixels(actual), pixels(expected)]);
-      return left.length === right.length && left.every((byte, index) => byte === right[index]);
-    }, [sheet.qr, expectedQr])).toBe(true);
+    expect(sheet.aligned).toBe(true);
+    expect(sheet.overlay).toContain('<rect x="211" y="508" width="112" height="112" rx="2" fill="#fffcf0"');
+    expect(sheet.overlay).toContain('SCAN TO VERIFY');
+    expect(sheet.overlay).toMatch(new RegExp(`<text x="545" y="782"[^>]*>${sheet.code}</text>`));
+    expect(sheet.overlay).not.toMatch(/VAYUTHON Builder|Recipient:|PREVIEW-NOT-VALID|<image/);
+    const expected = QRCode.create(sheet.verify, { errorCorrectionLevel: 'M' }).modules;
+    const path = sheet.overlay.match(/<path d="([^"]+)"/)[1];
+    const unit = 112 / (expected.size + 8);
+    let expectedPath = '';
+    for (let row = 0; row < expected.size; row++) for (let col = 0; col < expected.size; col++) {
+      if (expected.get(row, col)) expectedPath += `M${211 + (col + 4) * unit} ${508 + (row + 4) * unit}h${unit}v${unit}h-${unit}z`;
+    }
+    expect(path).toBe(expectedPath);
   }
-  expect(printed.sheets[0].qr).not.toBe(printed.sheets[1].qr);
+  expect(printed.sheets[0].overlay).not.toBe(printed.sheets[1].overlay);
 
   await page.getByRole('button', { name: `Assign ${codes[0]}` }).click();
   const dialog = page.getByRole('dialog', { name: 'Assign printed certificate' });
