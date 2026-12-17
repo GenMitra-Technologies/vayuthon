@@ -15,9 +15,9 @@ for (const viewport of [{ width: 375, height: 520 }, { width: 1440, height: 900 
       const req = route.request();
       const url = new URL(req.url());
       const reply = data => route.fulfill({ json: { success: true, ...data } });
-      if (url.pathname === '/api/admin/config') {
-        if (req.method() === 'PATCH') saved = req.postDataJSON().certificate_template;
-        return reply({ config: { certificate_template: saved } });
+      if (url.pathname === '/api/admin/certificate-template') {
+        if (req.method() === 'PUT') saved = req.postDataJSON().certificate_template;
+        return reply({ certificate_template: saved });
       }
       if (url.pathname === '/api/admin/credentials/options') return reply({ teams: [], awards: [] });
       if (url.pathname.startsWith('/api/')) return reply({ user, team: null });

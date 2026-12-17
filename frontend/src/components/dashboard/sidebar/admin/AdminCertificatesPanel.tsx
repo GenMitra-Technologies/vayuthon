@@ -48,7 +48,14 @@ export default function AdminCertificatesPanel({ apiBase, token }: { apiBase: st
     setPreview(null);
     setLoadError('');
     void request('options', 'GET', undefined, controller.signal).then(data => {
-      if (!controller.signal.aborted && Array.isArray(data.teams) && Array.isArray(data.awards)) setOptions(data);
+      if (controller.signal.aborted) return;
+      if (typeof data.unavailableReason === 'string' && data.unavailableReason) {
+        setLoadError(data.unavailableReason);
+      } else if (Array.isArray(data.teams) && Array.isArray(data.awards)) {
+        setOptions(data);
+      } else {
+        setLoadError('Could not load certificate options.');
+      }
     }).catch(error => {
       if (!controller.signal.aborted) setLoadError(error instanceof Error ? error.message : 'Could not load certificate options.');
     });

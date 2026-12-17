@@ -341,7 +341,9 @@ adminJudgingRouter.get('/credentials/options', async (c) => {
     const options = await new DatabaseService(c.env).getCertificateOptions(c.env.EDITION_SLUG || '2026');
     return c.json({ success: true, ...options });
   } catch (error) {
-    if (error instanceof CertificateBatchError) return c.json({ success: false, error: error.message }, 409);
+    if (error instanceof CertificateBatchError) {
+      return c.json({ success: true, teams: [], awards: [], unavailableReason: error.message });
+    }
     return c.json({ success: false, error: 'Could not load certificate options.' }, 503);
   }
 });
