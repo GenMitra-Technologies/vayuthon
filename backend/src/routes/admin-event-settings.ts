@@ -2,6 +2,7 @@ import { youtubeVideoId } from '../../../shared/youtube-stream.ts';
 import { MAX_SPOT_REGISTRATION_SURCHARGE, SPOT_SURCHARGE_AMOUNT_KEYS } from '../../../shared/registration-plans.ts';
 import { workflowEmailSettingKeys } from '../../../shared/workflow-email-settings.ts';
 import { Hono } from 'hono';
+import { bodyLimit } from 'hono/body-limit';
 import { certificateTemplateError } from '../services/certificate-template-validation.ts';
 import { adminCertificateDesignsRouter } from './admin-certificate-designs.ts';
 import { emailProviders } from '../../../shared/email-providers.ts';
@@ -15,6 +16,35 @@ import { parseToTimestamptz } from '../utils/timezone.ts';
 export const adminEventSettingsRouter = new Hono<{ Bindings: Record<string, string> }>();
 
 adminEventSettingsRouter.route('/certificate-designs', adminCertificateDesignsRouter);
+
+adminEventSettingsRouter.get('/certificate-template', async (c) => {
+  const cfg = await new DatabaseService(c.env).getEventConfig(c.env.EDITION_SLUG || '2026');
+  c.header('Cache-Control', 'private, no-store');
+  return c.json({ success: true, certificate_template: cfg.certificate_template ?? null });
+});
+
+adminEventSettingsRouter.put('/certificate-template', bodyLimit({
+  maxSize: 5_120_000,
+  onError: c => c.json({ success: false, error: 'The certificate designs are too large. Reduce the background or logo file sizes and try again.' }, 413),
+}), async (c) => {
+  const body: unknown = await c.req.json().catch(() => null);
+  if (!body || typeof body !== 'object' || Array.isArray(body) ||
+      Object.keys(body).length !== 1 || !('certificate_template' in body)) {
+    return c.json({ success: false, error: 'Send only the certificate design in this request.' }, 400);
+  }
+  const certificateTemplate = body.certificate_template;
+  const error = certificateTemplateError(certificateTemplate);
+  if (error) return c.json({ success: false, error }, 400);
+  const db = new DatabaseService(c.env);
+  try {
+    const updated = await db.updateConfig(c.env.EDITION_SLUG || '2026', { certificate_template: certificateTemplate });
+    if (updated?.certificate_template == null) throw new Error('Certificate template missing from update result');
+    return c.json({ success: true });
+  } catch {
+    return c.json({ success: false, error: 'Could not save the certificate design. Your draft is still open; please try again.' }, 500);
+  }
+});
+
 
 adminEventSettingsRouter.get('/config/email-provider', async (c) => {
   const config = await new DatabaseService(c.env).getEventConfig(c.env.EDITION_SLUG || '2026');

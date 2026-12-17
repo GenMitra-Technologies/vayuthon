@@ -18,7 +18,7 @@ for (const width of [375, 1440]) {
       const req = route.request();
       const url = new URL(req.url());
       const reply = data => route.fulfill({ json: { success: true, ...data } });
-      if (url.pathname === '/api/admin/config' && req.method() === 'PATCH') configWrites++;
+      if (['/api/admin/config', '/api/admin/certificate-template'].includes(url.pathname) && req.method() !== 'GET') configWrites++;
       if (url.pathname === '/api/admin/credentials/options') return reply({ teams: [], awards: [] });
       if (url.pathname === '/api/admin/certificate-programs') return reply({ programs: [program], total: 1 });
       if (url.pathname.endsWith('/issued')) return reply({ certificates: [], total: 0 });

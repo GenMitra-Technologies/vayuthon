@@ -16,9 +16,9 @@ for (const width of [375, 1440]) test(`lists, previews and loads named designs w
     const req = route.request();
     const url = new URL(req.url());
     const reply = data => route.fulfill({ json: { success: true, ...data } });
-    if (url.pathname === '/api/admin/config') {
-      if (req.method() === 'PATCH') published++;
-      return reply({ config: {} });
+    if (url.pathname === '/api/admin/certificate-template') {
+      if (req.method() === 'PUT') published++;
+      return reply({ certificate_template: null });
     }
     if (url.pathname === '/api/admin/certificate-designs') {
       if (req.method() === 'POST') {

@@ -28,6 +28,7 @@ export default function CertificateEditor({ apiBase, token, custom }: { apiBase:
   const customRevision = useRef<number | null>(null);
   const [customName, setCustomName] = useState(custom?.name || '');
   const designUrl = `${apiBase}/api/admin/certificate-programs/${customId}/design`;
+  const templateUrl = `${apiBase}/api/admin/certificate-template`;
   const [template, setTemplate] = useState<CertificateTemplate>(defaultCertificateTemplate);
   const templateRef = useRef(template);
   const [activeRole, setActiveRole] = useState<CertificateRole>('participant');
@@ -54,7 +55,7 @@ export default function CertificateEditor({ apiBase, token, custom }: { apiBase:
 
   useEffect(() => {
     const controller = new AbortController();
-    fetch(customId ? designUrl : `${apiBase}/api/admin/config`, {
+    fetch(customId ? designUrl : templateUrl, {
       headers: { Authorization: `Bearer ${token}` }, signal: controller.signal,
     })
       .then(async response => {
@@ -79,7 +80,7 @@ export default function CertificateEditor({ apiBase, token, custom }: { apiBase:
           return;
         }
         setConfigReady(true);
-        const saved = data.config?.certificate_template;
+        const saved = data.certificate_template;
         if (!saved) return;
         const normalize = (value: any): CertificateTemplate => {
         const elements = (value.elements || defaultCertificateTemplate.elements).map((item: any) => {
@@ -102,7 +103,7 @@ export default function CertificateEditor({ apiBase, token, custom }: { apiBase:
         templateRef.current = next; setTemplate(next);
       }).catch(() => { if (!controller.signal.aborted) setMessage('Could not load the saved certificate template.'); });
     return () => controller.abort();
-  }, [apiBase, token, customId, designUrl]);
+  }, [token, customId, designUrl, templateUrl]);
 
   const patch = (updates: Partial<CertificateTemplate>, replace = false) => {
     const current = templateRef.current;
@@ -206,8 +207,8 @@ export default function CertificateEditor({ apiBase, token, custom }: { apiBase:
         setMessage('Design saved for future assignments. Previously issued certificates are unchanged.');
         return;
       }
-      const response = await fetch(`${apiBase}/api/admin/config`, {
-        method: 'PATCH', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      const response = await fetch(templateUrl, {
+        method: 'PUT', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
         body: JSON.stringify({ certificate_template: { ...variantsRef.current } }),
       });
       const data = await response.json();

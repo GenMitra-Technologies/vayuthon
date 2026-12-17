@@ -13,9 +13,9 @@ test('imports an editable certificate draft without saving or changing other var
     const req = route.request();
     const url = new URL(req.url());
     const reply = data => route.fulfill({ json: { success: true, ...data } });
-    if (url.pathname === '/api/admin/config') {
-      if (req.method() === 'PATCH') { writes++; saved = req.postDataJSON().certificate_template; }
-      return reply({ config: { certificate_template: saved } });
+    if (url.pathname === '/api/admin/certificate-template') {
+      if (req.method() === 'PUT') { writes++; saved = req.postDataJSON().certificate_template; }
+      return reply({ certificate_template: saved });
     }
     if (url.pathname === '/api/admin/credentials/options') return reply({ teams: [], awards: [] });
     if (url.pathname.startsWith('/api/')) return reply({ user, team: null });

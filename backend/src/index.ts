@@ -83,29 +83,7 @@ app.use('*', async (c, next) => {
   console.log(JSON.stringify({ method: c.req.method, route: c.req.routePath || 'unmatched', status: c.res.status }));
 });
 
-// Badge designs can include embedded raster logos. Other requests keep the standard limit.
-const requestLimit = (kilobytes: number) => bodyLimit({
-  maxSize: kilobytes * 1024,
-  onError: c => c.json({
-    success: false,
-    error: `Payload Too Large: Maximum allowed request size is ${kilobytes} KB.`,
-  }, 413),
-});
-const standardLimit = requestLimit(100);
-const interestLimit = requestLimit(2);
-const badgeDesignLimit = requestLimit(3700);
-app.use('*', (c, next) => {
-  // The authenticated Saved designs route applies its own bounded artwork limit.
-  if ((c.req.method === 'POST' && c.req.path === '/api/admin/certificate-designs')
-    || (c.req.method === 'PUT' && /^\/api\/admin\/certificate-programs\/[^/]+\/design$/.test(c.req.path))) return next();
-  const uploadsArtwork = (c.req.method === 'PUT' && (c.req.path === '/api/admin/badges/design'
-    || /^\/api\/admin\/badges\/design-versions\/[^/]+$/.test(c.req.path)))
-    || (c.req.method === 'POST' && (c.req.path === '/api/admin/badges/batches' || c.req.path === '/api/admin/badges/design-versions'));
-  const savesInterest = c.req.method === 'POST' && c.req.path === '/api/next-edition-interest';
-  return (uploadsArtwork ? badgeDesignLimit : savesInterest ? interestLimit : standardLimit)(c, next);
-});
-
-// 3. Restricted CORS Origin Policy
+// Apply the restricted CORS policy before request limits so errors remain readable.
 app.use(
   '*',
   cors({
@@ -122,6 +100,29 @@ app.use(
     maxAge: 86400, // Cache preflight for 24 hours
   })
 );
+
+// Badge designs can include embedded raster logos. Other requests keep the standard limit.
+const requestLimit = (kilobytes: number) => bodyLimit({
+  maxSize: kilobytes * 1024,
+  onError: c => c.json({
+    success: false,
+    error: `Payload Too Large: Maximum allowed request size is ${kilobytes} KB.`,
+  }, 413),
+});
+const standardLimit = requestLimit(100);
+const interestLimit = requestLimit(2);
+const badgeDesignLimit = requestLimit(3700);
+app.use('*', (c, next) => {
+  // Authenticated certificate artwork routes apply their own bounded upload limits.
+  if ((c.req.method === 'POST' && c.req.path === '/api/admin/certificate-designs')
+    || (c.req.method === 'PUT' && c.req.path === '/api/admin/certificate-template')
+    || (c.req.method === 'PUT' && /^\/api\/admin\/certificate-programs\/[^/]+\/design$/.test(c.req.path))) return next();
+  const uploadsArtwork = (c.req.method === 'PUT' && (c.req.path === '/api/admin/badges/design'
+    || /^\/api\/admin\/badges\/design-versions\/[^/]+$/.test(c.req.path)))
+    || (c.req.method === 'POST' && (c.req.path === '/api/admin/badges/batches' || c.req.path === '/api/admin/badges/design-versions'));
+  const savesInterest = c.req.method === 'POST' && c.req.path === '/api/next-edition-interest';
+  return (uploadsArtwork ? badgeDesignLimit : savesInterest ? interestLimit : standardLimit)(c, next);
+});
 
 // Rate limits on sensitive API endpoints.
 // Rate limiters are registered BEFORE CSRF so staging/production binding failures (500)

@@ -337,7 +337,7 @@ test('certificates use published judging results and issue independently of stag
     if (url.pathname === '/api/config') return route.fulfill({ json: { success: true, config: { certificateTemplate: null } } });
     if (url.pathname === '/api/admin/credentials/options') return published
       ? route.fulfill({ json: { success: true, teams: [], awards: [] } })
-      : route.fulfill({ status: 409, json: { success: false, error: 'Publish the official podium before issuing certificates.' } });
+      : route.fulfill({ status: 200, json: { success: true, teams: [], awards: [], unavailableReason: 'Publish the official podium before issuing certificates.' } });
     if (url.pathname === '/api/admin/credentials/preview') return route.fulfill({ json: {
       success: true, digest: 'fixture-preview',
       recipients: [{ id: 'cert-1', name: 'Example Winner', squad: 'Example Squad', award: 'Winner',
