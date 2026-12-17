@@ -96,3 +96,29 @@ test('a certificate design outage does not invalidate a verified credential or o
   expect(svg).toContain('Official Event Design');
   expect(lookups).toBe(1);
 });
+
+test('the public page looks up custom certificates and frozen artwork on the API origin', async ({ page }) => {
+  const apiOrigin = 'https://vayuthonapi.genmitra.com';
+  const id = 'CERT-fixture';
+  const requests = [];
+  await page.addInitScript(apiOrigin => { window.PUBLIC_API_URL = apiOrigin; }, apiOrigin);
+  await page.route(`**/api/content/verify/${id}*`, route => {
+    const url = new URL(route.request().url());
+    requests.push(url.origin);
+    const design = { title: 'Internship', subtitle: '', description: '', theme: 'classic', has_layout: true,
+      ...(url.searchParams.has('design') && { layout: {
+        title: 'Internship', primary: '#123456', accent: '#654321', paper: '#ffffff',
+        elements: [{ key: 'custom-layout', text: 'Frozen internship design', x: 600, y: 385, size: 30, align: 'middle' }],
+      } }),
+    };
+    return route.fulfill({ json: { success: true, credential: {
+      ...credential('Sample Learner').credential, role: 'custom', certificate_type: 'custom', program_design: design,
+    } } });
+  });
+  await page.goto(`${origin}/verify/?id=${id}`);
+  await expect(page.getByText('VERIFIED IN OFFICIAL LEDGER')).toBeVisible();
+  const artwork = page.locator('#certificate-artwork');
+  await expect(artwork).toHaveAttribute('src', /^blob:/);
+  expect(await artwork.evaluate(img => fetch(img.src).then(r => r.text()))).toContain('Frozen internship design');
+  expect(requests).toEqual([apiOrigin, apiOrigin]);
+});

@@ -143,6 +143,7 @@ import Layout from '../layouts/Layout.astro';
   </style>
 
   <script>
+    import { resolveApiBase } from '../utils/api-base';
     import { createCertificateSvg, loadCertificateTemplate, loadIssuedProgramDesign } from '../utils/certificate-svg';
 
     function getQueryOrPathId() {
@@ -194,7 +195,8 @@ import Layout from '../layouts/Layout.astro';
       byId('credential-error').style.display = 'none';
 
       try {
-        const response = await fetch(`/api/content/verify/${encodeURIComponent(certId)}`);
+        const apiRoot = `${resolveApiBase()}/api`;
+        const response = await fetch(`${apiRoot}/content/verify/${encodeURIComponent(certId)}`);
         const data = await response.json();
         if (version !== lookupVersion) return;
         byId('credential-loading').style.display = 'none';
@@ -221,10 +223,10 @@ import Layout from '../layouts/Layout.astro';
           designError.hidden = true;
           designLoading.hidden = false;
           try {
-            const template = cred.certificate_type === 'custom' && cred.program_design ? undefined : await loadCertificateTemplate('/api/config');
+            const template = cred.certificate_type === 'custom' && cred.program_design ? undefined : await loadCertificateTemplate(`${apiRoot}/config`);
             if (version !== lookupVersion) return;
             const verificationUrl = new URL(`/verify?id=${encodeURIComponent(certId)}`, window.location.origin).toString();
-            const programDesign = await loadIssuedProgramDesign('/api', certId, cred.program_design);
+            const programDesign = await loadIssuedProgramDesign(apiRoot, certId, cred.program_design);
             if (version !== lookupVersion) return;
             const svgData = createCertificateSvg({ ...cred, id: certId, program_design: programDesign }, verificationUrl, template);
             const imageUrl = URL.createObjectURL(new Blob([svgData], { type: 'image/svg+xml' }));
