@@ -143,7 +143,7 @@ import Layout from '../layouts/Layout.astro';
   </style>
 
   <script>
-    import { createCertificateSvg, loadCertificateTemplate } from '../utils/certificate-svg';
+    import { createCertificateSvg, loadCertificateTemplate, loadIssuedProgramDesign } from '../utils/certificate-svg';
 
     function getQueryOrPathId() {
       const urlParams = new URLSearchParams(window.location.search);
@@ -224,7 +224,9 @@ import Layout from '../layouts/Layout.astro';
             const template = cred.certificate_type === 'custom' && cred.program_design ? undefined : await loadCertificateTemplate('/api/config');
             if (version !== lookupVersion) return;
             const verificationUrl = new URL(`/verify?id=${encodeURIComponent(certId)}`, window.location.origin).toString();
-            const svgData = createCertificateSvg({ ...cred, id: certId }, verificationUrl, template);
+            const programDesign = await loadIssuedProgramDesign('/api', certId, cred.program_design);
+            if (version !== lookupVersion) return;
+            const svgData = createCertificateSvg({ ...cred, id: certId, program_design: programDesign }, verificationUrl, template);
             const imageUrl = URL.createObjectURL(new Blob([svgData], { type: 'image/svg+xml' }));
             artworkUrl = imageUrl;
             artwork.src = imageUrl;

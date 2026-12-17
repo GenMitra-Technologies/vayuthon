@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import CertificateEditor from './CertificateEditor';
 import ActionDialog from '../../ActionDialog';
 import { createCertificateSvg, type ProgramCertificateDesign } from '../../../../utils/certificate-svg';
 
@@ -26,7 +27,8 @@ export default function CustomCertificatePrograms({ apiBase, token }: { apiBase:
   const [active, setActive] = useState<Program | null>(null);
   const [edit, setEdit] = useState<{ program?: Program; fields: Fields } | null>(null);
   const [recipient, setRecipient] = useState(blankRecipient);
-  const [assign, setAssign] = useState(false);
+  const [assign, setAssign] = useState<{ layout?: ProgramCertificateDesign['layout'] } | null>(null);
+  const [designer, setDesigner] = useState<Program | null>(null);
   const [manage, setManage] = useState<{ row: Issued; action: 'revoke' | 'correct'; value: string } | null>(null);
   const [receipt, setReceipt] = useState<{ id: string; alreadyIssued: boolean } | null>(null);
   const [pending, setPending] = useState(false);
@@ -94,6 +96,14 @@ export default function CustomCertificatePrograms({ apiBase, token }: { apiBase:
     ['name', 'Type name', 80], ['title', 'Printed certificate title', 100], ['subtitle', 'Subtitle', 100], ['description', 'Certificate wording', 300],
   ] as const);
 
+  if (designer) return <CertificateEditor key={designer.id} apiBase={apiBase} token={token} custom={{
+    id: designer.id, name: designer.name, onClose: () => setDesigner(null),
+    onSaved: () => {
+      setActive(null);
+      setReload(value => value + 1);
+    },
+  }} />;
+
   return <section className="dashboard-panel" aria-labelledby="custom-programs-title" style={{ overflowWrap: 'anywhere' }}>
     <h3 className="dashboard-panel-title" id="custom-programs-title">Custom certificate types</h3>
     <p className="dashboard-panel-copy">Create reusable certificates for courses, internships, workshops, or other programmes. Assign them individually without changing event results. No emails are sent.</p>
@@ -111,13 +121,22 @@ export default function CustomCertificatePrograms({ apiBase, token }: { apiBase:
             const { id: _id, revision: _revision, ...fields } = program;
             setEdit({ program, fields });
           }}>Edit {program.name}</button>
+          <button type="button" className="btn-builder-white" disabled={pending} aria-label={`Edit design for ${program.name}`} onClick={() => setDesigner(program)}>Edit design</button>
         </div>
       </article>)}
       {pageButtons(programPage, programTotal, setProgramPage, 'Certificate type pages')}
     </div> : <p>No certificate types on this page.</p>}
     {active && <section className="dashboard-workspace" aria-label={`Assignments for ${active.name}`} style={{ gap: 10 }}>
       <h4>{active.name} assignments</h4>
-      {active.is_active ? <form className="dashboard-workspace" style={{ gap: 8 }} onSubmit={event => { event.preventDefault(); setAssign(true); }}>
+      {active.is_active ? <form className="dashboard-workspace" style={{ gap: 8 }} onSubmit={event => { event.preventDefault();
+        void perform(async () => {
+          const data = await fetchAdmin(`certificate-programs/${active.id}/design`);
+          if (data.program?.revision !== active.revision) {
+            setReload(value => value + 1); setActive(null);
+            throw new Error('This type changed. Open it again to preview the current certificate.');
+          }
+          setAssign({ layout: data.design || undefined });
+        }); }}>
         <label className="dashboard-field"><span>Recipient name</span><input className="dashboard-control" required minLength={2} maxLength={120} value={recipient.name} onChange={event => setRecipient({ ...recipient, name: event.target.value })} /></label>
         <label className="dashboard-field"><span>Recipient email</span><input className="dashboard-control" type="email" required maxLength={254} value={recipient.email} onChange={event => setRecipient({ ...recipient, email: event.target.value })} /></label>
         <label className="dashboard-field"><span>Batch or programme reference (optional)</span><input className="dashboard-control" maxLength={100} value={recipient.reference} onChange={event => setRecipient({ ...recipient, reference: event.target.value })} /></label>
@@ -140,7 +159,7 @@ export default function CustomCertificatePrograms({ apiBase, token }: { apiBase:
         </> : <p>No assignments yet.</p>}
     </section>}
     {edit && <ActionDialog title={edit.program ? 'Edit certificate type' : 'New certificate type'} onClose={() => setEdit(null)} busy={pending}
-      description="Choose a template style and wording. Editing this type does not change previously assigned certificates.">
+      description="Choose the starting style and wording. If you saved a visual layout, use Edit design to change what is printed. Existing assignments are unchanged.">
       <form className="dashboard-workspace" style={{ gap: 8 }} onSubmit={event => {
         event.preventDefault();
         void perform(async () => {
@@ -163,14 +182,14 @@ export default function CustomCertificatePrograms({ apiBase, token }: { apiBase:
         <button type="submit" className="btn-builder-orange" disabled={pending}>Save certificate type</button>
       </form>
     </ActionDialog>}
-    {assign && active && <ActionDialog title="Confirm certificate assignment" busy={pending} onClose={() => setAssign(false)}
+    {assign && active && <ActionDialog title="Confirm certificate assignment" busy={pending} onClose={() => setAssign(null)}
       description={`Assign ${active.name} to ${recipient.name} (${recipient.email})? Confirm they earned it. No email will be sent.`}>
-      <img alt="Sample of the certificate being assigned" src={sampleSvg(active, recipient.name, recipient.reference)} style={{ maxWidth: '100%' }} />
+      <img alt="Sample of the certificate being assigned" src={sampleSvg({ ...active, layout: assign.layout }, recipient.name, recipient.reference)} style={{ maxWidth: '100%' }} />
       {notice?.error && <p role="alert">{notice.text}</p>}
       <button type="button" className="btn-builder-orange" disabled={pending} onClick={() => void perform(async () => {
         const data = await fetchAdmin(`certificate-programs/${active.id}/issue`, 'POST', { ...recipient, revision: active.revision, approved: true });
         if (typeof data.id !== 'string' || typeof data.alreadyIssued !== 'boolean') throw new Error('Assignment was not confirmed. Check history before retrying.');
-        setReceipt(data); setAssign(false); setRecipient(blankRecipient); setIssuedPage(1); setHistoryReload(value => value + 1);
+        setReceipt(data); setAssign(null); setRecipient(blankRecipient); setIssuedPage(1); setHistoryReload(value => value + 1);
       })}>Confirm and assign</button>
     </ActionDialog>}
     {manage && <ActionDialog title={manage.action === 'correct' ? 'Correct recipient name' : 'Revoke certificate'} busy={pending} onClose={() => setManage(null)}

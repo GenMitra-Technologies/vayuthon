@@ -21,6 +21,7 @@ export function publicCredential(c: any) {
       title: c.metadata.program_design.title, subtitle: c.metadata.program_design.subtitle,
       description: c.metadata.program_design.description, theme: c.metadata.program_design.theme,
       reference: c.metadata.program_design.reference,
+      ...(c.metadata.program_design_id ? { has_layout: true } : {}),
     } } : {}),
     track: c.track,
     edition_slug: c.edition_slug,

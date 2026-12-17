@@ -1296,6 +1296,29 @@ export class DatabaseService {
     return { program: response.data };
   }
 
+  async getCertificateProgramDesign(edition: string, program: string) {
+    const client = this.certificateProgramClient();
+    const { data, error } = await client.from('certificate_programs')
+      .select('name,title,subtitle,description,theme,revision,design_id')
+      .eq('edition_slug', edition).eq('id', program).maybeSingle();
+    if (error) throw new Error('Could not read the certificate type.');
+    if (!data) return null;
+    const { design_id, ...fields } = data;
+    if (!design_id) return { program: fields, design: null };
+    const layout = await client.from('certificate_program_designs').select('design')
+      .eq('program_id', program).eq('id', design_id).single();
+    if (layout.error || !layout.data) throw new Error('Could not read the certificate design.');
+    return { program: fields, design: layout.data.design };
+  }
+
+  async saveCertificateProgramDesign(edition: string, program: string, revision: number, design: unknown, actor: string) {
+    const { data, error } = await this.certificateProgramClient().rpc('save_certificate_program_design', {
+      p_edition: edition, p_program: program, p_revision: revision, p_design: design, p_actor: actor,
+    });
+    if (error || (data !== null && !Number.isInteger(data))) throw new Error('Could not save the certificate design.');
+    return data as number | null;
+  }
+
   async getProgramCertificateHistory(edition: string, program: string, offset: number, pageSize: number) {
     const { data, count, error } = await this.certificateProgramClient().from('verifiable_credentials')
       .select('id,recipient_name,issued_at,metadata', { count: 'exact' })
@@ -1332,8 +1355,8 @@ export class DatabaseService {
     return this.credentialsService.updateCertificate(...args);
   }
 
-  async getVerifiableCredentialById(certId: string) {
-    return this.credentialsService.getVerifiableCredentialById(certId);
+  async getVerifiableCredentialById(certId: string, includeDesign = false) {
+    return this.credentialsService.getVerifiableCredentialById(certId, includeDesign);
   }
 
   async getParticipantCredentials(email: string, editionSlug: string) {

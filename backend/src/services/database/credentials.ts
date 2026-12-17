@@ -210,7 +210,7 @@ export class CredentialsService {
     } else Object.assign(row, updates);
   }
 
-  async getVerifiableCredentialById(certId: string) {
+  async getVerifiableCredentialById(certId: string, includeDesign = false) {
     this.connection.assertCanExecute();
     let credential: any;
     if (/^VAY-P-[0-9A-F]{20}$/i.test(certId)) {
@@ -226,14 +226,22 @@ export class CredentialsService {
     if (this.connection.client) {
       const column = /^(?:0x[a-f0-9]{16}|[a-f0-9]{64})$/i.test(certId) ? 'verification_hash' : 'id';
       const { data, error } = await this.connection.client.from('verifiable_credentials')
-        .select('recipient_name,award_title,role,track,edition_slug,issued_at,metadata')
+        .select('recipient_name,award_title,role,track,edition_slug,issued_at,metadata,certificate_program_id')
         .eq(column, certId).maybeSingle();
       if (error) throw new Error('Credential lookup failed');
       credential = data;
     } else {
       credential = mockStorage.verifiableCredentials.find((c: any) => c.id === certId || c.verification_hash === certId);
     }
-    return credential && !revoked(credential) ? publicCredential(credential) : null;
+    if (!credential || revoked(credential)) return null;
+    const result = publicCredential(credential);
+    const designId = credential.metadata?.program_design_id;
+    if (!includeDesign || credential.role !== 'custom' || !designId || !result.program_design) return result;
+    if (!this.connection.client) throw new Error('Certificate design unavailable.');
+    const { data, error } = await this.connection.client.from('certificate_program_designs').select('design')
+      .eq('program_id', credential.certificate_program_id).eq('id', designId).single();
+    if (error || !data) throw new Error('Certificate design unavailable.');
+    return { ...result, program_design: { ...result.program_design, layout: data.design } };
   }
 
   async getParticipantCredentials(email: string, editionSlug: string) {

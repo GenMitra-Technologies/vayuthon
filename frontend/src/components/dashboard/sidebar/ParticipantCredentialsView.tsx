@@ -1,7 +1,7 @@
 import DashboardLoader from '../DashboardLoader';
 import { useState, useEffect } from 'react';
 import type { TeamData, AuthUser } from '../types';
-import { createCertificateSvg, loadCertificateTemplate } from '../../../utils/certificate-svg';
+import { createCertificateSvg, loadCertificateTemplate, loadIssuedProgramDesign } from '../../../utils/certificate-svg';
 import type { CertificateTemplate, CertificateTemplateSet } from '../../../utils/certificate-svg';
 
 interface ParticipantCredentialsViewProps {
@@ -58,26 +58,34 @@ export default function ParticipantCredentialsView({ apiBase, team, user, token 
     return () => controller.abort();
   }, [apiBase, designAttempt]);
 
-  const handleDownloadSVG = (cred: any) => {
+  const [downloadError, setDownloadError] = useState('');
+  const [downloading, setDownloading] = useState(false);
+  const handleDownloadSVG = async (cred: any) => {
     if (design.status !== 'ready' && !(cred.certificate_type === 'custom' && cred.program_design)) return;
-    const verifyUrl = new URL(`/verify?id=${encodeURIComponent(cred.id)}`, window.location.origin).toString();
-    const svgData = createCertificateSvg({
-      ...cred,
-      recipient_name: cred.recipient_name || user?.fullName,
-      squad_name: cred.squad_name || team?.teamName,
-      track: cred.track || team?.solutionMedium?.toUpperCase(),
-    }, verifyUrl, design.status === 'ready' ? design.template : undefined);
-    const blob = new Blob([svgData], { type: 'image/svg+xml' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `VAYUTHON-Certificate-${String(cred.id).replace(/[^a-zA-Z0-9._-]/g, '_')}.svg`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    setDownloading(true); setDownloadError('');
+    try {
+      const programDesign = await loadIssuedProgramDesign(`${apiBase}/api`, cred.id, cred.program_design);
+      const verifyUrl = new URL(`/verify?id=${encodeURIComponent(cred.id)}`, window.location.origin).toString();
+      const svgData = createCertificateSvg({
+        ...cred, program_design: programDesign,
+        recipient_name: cred.recipient_name || user?.fullName,
+        squad_name: cred.squad_name || team?.teamName,
+        track: cred.track || team?.solutionMedium?.toUpperCase(),
+      }, verifyUrl, design.status === 'ready' ? design.template : undefined);
+      const blob = new Blob([svgData], { type: 'image/svg+xml' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `VAYUTHON-Certificate-${String(cred.id).replace(/[^a-zA-Z0-9._-]/g, '_')}.svg`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch { setDownloadError('Could not download the certificate. Try again.'); }
+    finally { setDownloading(false); }
   };
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+      {downloadError && <p role="alert">{downloadError}</p>}
       {/* Header Banner */}
       <div style={{
         background: '#FFFFFF',
@@ -205,7 +213,7 @@ export default function ParticipantCredentialsView({ apiBase, team, user, token 
               <button
                 type="button"
                 onClick={() => handleDownloadSVG(cred)}
-                disabled={design.status !== 'ready' && !(cred.certificate_type === 'custom' && cred.program_design)}
+                disabled={downloading || (design.status !== 'ready' && !(cred.certificate_type === 'custom' && cred.program_design))}
                 className="btn-builder"
                 style={{
                   padding: '9px 16px',

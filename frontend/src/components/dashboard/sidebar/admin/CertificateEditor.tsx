@@ -1,6 +1,6 @@
 import CertificateDesignLibrary from './CertificateDesignLibrary';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { certificateLayerBox, createCertificateSvg, defaultCertificateTemplate, specialAwardTemplate, type CertificateTemplate } from '../../../../utils/certificate-svg';
+import { certificateLayerBox, createCertificateSvg, defaultCertificateTemplate, specialAwardTemplate, programCertificateTemplate, type ProgramCertificateDesign, type CertificateTemplate } from '../../../../utils/certificate-svg';
 import './certificate-editor.css';
 import { parseCertificateDraft } from '../../../../utils/certificate-draft';
 import { CertificateImageCrop } from './CertificateImageCrop';
@@ -21,7 +21,13 @@ const winnerVariant = (base: CertificateTemplate): CertificateTemplate => ({
 type ImageLayer = NonNullable<CertificateTemplate['images']>[number];
 type ResizeOrigin = { key: string; handle: string; pointerX: number; pointerY: number; box: { x: number; y: number; width: number; height: number }; align?: 'start' | 'middle' | 'end'; size?: number };
 
-export default function CertificateEditor({ apiBase, token }: { apiBase: string; token: string }) {
+type CustomEditorScope = { id: string; name: string; onClose: () => void; onSaved: (revision: number) => void };
+
+export default function CertificateEditor({ apiBase, token, custom }: { apiBase: string; token: string; custom?: CustomEditorScope }) {
+  const customId = custom?.id;
+  const customRevision = useRef<number | null>(null);
+  const [customName, setCustomName] = useState(custom?.name || '');
+  const designUrl = `${apiBase}/api/admin/certificate-programs/${customId}/design`;
   const [template, setTemplate] = useState<CertificateTemplate>(defaultCertificateTemplate);
   const templateRef = useRef(template);
   const [activeRole, setActiveRole] = useState<CertificateRole>('participant');
@@ -47,12 +53,31 @@ export default function CertificateEditor({ apiBase, token }: { apiBase: string;
   const resizeOrigin = useRef<ResizeOrigin | null>(null);
 
   useEffect(() => {
-    fetch(`${apiBase}/api/admin/config`, { headers: { Authorization: `Bearer ${token}` } })
+    const controller = new AbortController();
+    fetch(customId ? designUrl : `${apiBase}/api/admin/config`, {
+      headers: { Authorization: `Bearer ${token}` }, signal: controller.signal,
+    })
       .then(async response => {
         const data = await response.json();
         if (!response.ok || data.success !== true) throw new Error();
         return data;
       }).then(data => {
+        if (controller.signal.aborted) return;
+        if (customId) {
+          if (!Number.isSafeInteger(data.program?.revision)) throw new Error();
+          const initial = programCertificateTemplate(data.program as ProgramCertificateDesign);
+          const next: CertificateTemplate = data.design || {
+            ...initial,
+            elements: initial.elements.map(item => item.key === 'edition'
+              ? { ...item, text: '{{reference}}' } : item),
+            qrCode: { enabled: true, x: 1036, y: 654, size: 90, color: '#0B0F19', background: '#FFFFFF', caption: false },
+          };
+          customRevision.current = data.program.revision;
+          setCustomName(data.program.name);
+          templateRef.current = next; setTemplate(next);
+          setConfigReady(true);
+          return;
+        }
         setConfigReady(true);
         const saved = data.config?.certificate_template;
         if (!saved) return;
@@ -75,8 +100,9 @@ export default function CertificateEditor({ apiBase, token }: { apiBase: string;
         variantsRef.current = nextVariants;
         const next = nextVariants.participant;
         templateRef.current = next; setTemplate(next);
-      }).catch(() => setMessage('Could not load the saved certificate template.'));
-  }, [apiBase, token]);
+      }).catch(() => { if (!controller.signal.aborted) setMessage('Could not load the saved certificate template.'); });
+    return () => controller.abort();
+  }, [apiBase, token, customId, designUrl]);
 
   const patch = (updates: Partial<CertificateTemplate>, replace = false) => {
     const current = templateRef.current;
@@ -135,7 +161,7 @@ export default function CertificateEditor({ apiBase, token }: { apiBase: string;
     setHistoryCount({ undo: 0, redo: 0 });
   };
   const loadNamedDesign = (draft: CertificateTemplate) => {
-    if (JSON.stringify({ ...variantsRef.current, [activeRole]: draft }).length > 5_000_000) {
+    if (JSON.stringify(customId ? draft : { ...variantsRef.current, [activeRole]: draft }).length > 5_000_000) {
       setMessage('This draft would put all saved designs over 5 MB.');
       return false;
     }
@@ -150,7 +176,7 @@ export default function CertificateEditor({ apiBase, token }: { apiBase: string;
     setImporting(true);
     try {
       const draft = parseCertificateDraft(await file.text());
-      if (JSON.stringify({ ...variantsRef.current, [activeRole]: draft }).length > 5_000_000) {
+      if (JSON.stringify(customId ? draft : { ...variantsRef.current, [activeRole]: draft }).length > 5_000_000) {
         throw new Error('This draft would put all saved designs over 5 MB.');
       }
       patch(draft);
@@ -161,8 +187,25 @@ export default function CertificateEditor({ apiBase, token }: { apiBase: string;
     } finally { setImporting(false); }
   };
   const save = async () => {
+    if (!configReady) return;
     setSaving(true); setMessage('');
     try {
+      if (customId) {
+        const response = await fetch(designUrl, {
+          method: 'PUT', headers: {
+            'Content-Type': 'application/json', Authorization: `Bearer ${token}`, 'X-Requested-With': 'XMLHttpRequest',
+          },
+          body: JSON.stringify({ revision: customRevision.current, design: templateRef.current }),
+        });
+        const data = await response.json();
+        if (!response.ok || data.success !== true || !Number.isSafeInteger(data.revision)) {
+          throw new Error(data.error || 'Unable to save design.');
+        }
+        customRevision.current = data.revision;
+        custom?.onSaved(data.revision);
+        setMessage('Design saved for future assignments. Previously issued certificates are unchanged.');
+        return;
+      }
       const response = await fetch(`${apiBase}/api/admin/config`, {
         method: 'PATCH', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
         body: JSON.stringify({ certificate_template: { ...variantsRef.current } }),
@@ -285,12 +328,18 @@ export default function CertificateEditor({ apiBase, token }: { apiBase: string;
     }); reader.readAsDataURL(file);
   };
   const currentOrigin = typeof window !== 'undefined' ? window.location.origin : 'https://vayuthon.in';
-  const previewCredential = activeRole === 'winner'
+  const previewCredential = customId
+    ? { id: 'PREVIEW-NOT-VALID', recipient_name: 'Aarav Kumar', award_title: customName, role: 'custom',
+      certificate_type: 'custom' as const, program_design: {
+        title: template.title, subtitle: template.subtitle, description: template.description,
+        theme: 'classic' as const, reference: 'Sample programme reference', layout: template,
+      } }
+    : activeRole === 'winner'
     ? { id: 'VAYU-2026-W1-DEMO', recipient_name: 'Aarav Kumar', award_title: '1st Place Winner · Grand Prize', track: 'Open Innovation', squad_name: 'The Builders', role: 'winner' }
     : activeRole === 'special_award'
       ? { id: 'VAYU-2026-SA-DEMO', recipient_name: 'Aarav Kumar', award_title: 'Best Hardware', track: 'Open Innovation', squad_name: 'The Builders', role: 'special_award' }
     : { id: 'VAYU-2026-DEMO', recipient_name: 'Aarav Kumar', award_title: 'Official Participant & Solution Builder', track: 'Open Innovation', squad_name: 'The Builders', role: 'participant' };
-  const preview = useMemo(() => createCertificateSvg(previewCredential, new URL(`/verify?id=${previewCredential.id}`, currentOrigin).toString(), template), [template, currentOrigin, activeRole]);
+  const preview = useMemo(() => createCertificateSvg(previewCredential, new URL(`/verify?id=${previewCredential.id}`, currentOrigin).toString(), template), [template, currentOrigin, activeRole, customId, customName]);
   const createPrintSvg = (colorMode: 'rgb' | 'cmyk' = 'rgb') => createCertificateSvg(
     previewCredential,
     new URL(`/verify?id=${previewCredential.id}`, currentOrigin).toString(),
@@ -348,7 +397,7 @@ export default function CertificateEditor({ apiBase, token }: { apiBase: string;
     popup.setTimeout(() => popup.print(), 250);
   };
   const textBox = (item: CertificateTemplate['elements'][number]) => {
-    const sample = (item.text || '').replace(/\{\{\s*(name|award|track|squad|id|date|edition|verifyUrl)\s*\}\}/gi, (_token, field: string) => ({ name: 'Aarav Kumar', award: 'Official Participant & Solution Builder', track: 'Open Innovation', squad: 'The Builders', id: 'VAYU-2026-DEMO', date: '19 December 2026', edition: '2026', verifyUrl: 'https://vayuthon.in/verify?id=VAYU-2026-DEMO' } as Record<string, string>)[field.toLowerCase()] || '');
+    const sample = (item.text || '').replace(/\{\{\s*(name|award|track|squad|id|date|edition|verifyUrl|reference)\s*\}\}/gi, (_token, field: string) => ({ name: 'Aarav Kumar', award: 'Official Participant & Solution Builder', track: 'Open Innovation', squad: 'The Builders', id: 'VAYU-2026-DEMO', date: '19 December 2026', edition: '2026', reference: 'Sample programme reference', verifyurl: 'https://vayuthon.in/verify?id=VAYU-2026-DEMO' } as Record<string, string>)[field.toLowerCase()] || '');
     return certificateLayerBox(item, sample || defaultsByKey[item.key]?.text || '');
   };
   const selectedBox = selected ? textBox(selected) : selectedImage ? { x: selectedImage.x, y: selectedImage.y, width: selectedImage.width, height: selectedImage.height } : selectedQr ? { x: selectedQr.x, y: selectedQr.y, width: selectedQr.size, height: selectedQr.size } : null;
@@ -373,16 +422,19 @@ export default function CertificateEditor({ apiBase, token }: { apiBase: string;
 
   return <section className="certificate-editor">
     <header className="certificate-editor__header">
-      <div><div className="certificate-editor__eyebrow">// CERTIFICATE DESIGN STUDIO</div><h3>Certificate templates</h3><p>Create designs for participation, podium winners, and special awards. Choose a certificate type, then arrange and style its content directly on the canvas.</p></div>
+      <div><div className="certificate-editor__eyebrow">// CERTIFICATE DESIGN STUDIO</div><h3>{customId ? customName : 'Certificate templates'}</h3><p>{customId
+        ? 'Arrange the certificate on the canvas. Saving applies to future assignments of this type only.'
+        : 'Create designs for participation, podium winners, and special awards. Choose a certificate type, then arrange and style its content directly on the canvas.'}</p></div>
       <div className="badge-actions">
+        {custom && <button type="button" className="btn-builder-white" disabled={saving || importing} onClick={custom.onClose}>Back to custom types</button>}
         <label className="certificate-editor__field">Import editable draft
           <input type="file" accept=".json,application/json" disabled={!configReady || saving || importing}
             onChange={event => { const file = event.currentTarget.files?.[0]; event.currentTarget.value = ''; void loadDraft(file); }} />
         </label>
-        <button className="certificate-editor__save" type="button" disabled={saving || importing} onClick={save}>{saving ? 'Saving…' : 'Save design'}</button>
+        <button className="certificate-editor__save" type="button" disabled={!configReady || saving || importing} onClick={save}>{saving ? 'Saving…' : 'Save design'}</button>
       </div>
     </header>
-    <div className="certificate-editor__role-tabs" role="tablist" aria-label="Certificate type">
+    {!customId && <><div className="certificate-editor__role-tabs" role="tablist" aria-label="Certificate type">
       <button type="button" role="tab" aria-selected={activeRole === 'participant'} disabled={importing} onClick={() => selectRole('participant')}>
         <span className="certificate-editor__role-icon" aria-hidden="true">◎</span><span className="certificate-editor__role-copy"><strong>Participation</strong><small>For every eligible builder, including podium winners.</small></span><span className="certificate-editor__role-check" aria-hidden="true">{activeRole === 'participant' ? '✓' : ''}</span>
       </button>
@@ -395,8 +447,9 @@ export default function CertificateEditor({ apiBase, token }: { apiBase: string;
     </div>
 
     <CertificateDesignLibrary apiBase={apiBase} token={token} kind={activeRole} template={template}
-      ready={configReady && !saving && !importing} onLoad={loadNamedDesign} />
+      ready={configReady && !saving && !importing} onLoad={loadNamedDesign} /></>}
 
+    {customId && !configReady ? <p role={message ? 'alert' : 'status'}>{message || 'Loading certificate design…'}</p> : <>
     <div className="certificate-editor__print-tools" aria-label="Print setup">
       <strong>PRINT SETUP</strong>
       <label><input type="checkbox" checked={showSafeArea} onChange={event => setShowSafeArea(event.target.checked)} /> Show 10 mm safe area</label>
@@ -441,7 +494,7 @@ export default function CertificateEditor({ apiBase, token }: { apiBase: string;
           </svg>
         </div>
         <div className="certificate-editor__canvas-note">Drag a layer to move it. Pull its orange edge or corner handles to resize it, like Canva. Use the settings panel for precise adjustments.</div>
-        {message && <div className={`certificate-editor__notice ${message.startsWith('Template saved') ? 'is-success' : ''}`} role="status">{message}</div>}
+        {message && <div className={`certificate-editor__notice ${/^(Template|Design) saved/.test(message) ? 'is-success' : ''}`} role="status">{message}</div>}
       </div>
 
       {!inspectorCollapsed && <aside id="certificate-editor-inspector" className="certificate-editor__inspector">
@@ -524,9 +577,10 @@ export default function CertificateEditor({ apiBase, token }: { apiBase: string;
           : current.backgroundImage === crop.source ? { backgroundImage: source } : null;
         if (!update) return 'This image changed while the crop was open. Cancel and try again.';
         const variants = { ...variantsRef.current, [activeRole]: { ...current, ...update } };
-        if (JSON.stringify(variants).length > 5_000_000) return 'The saved designs would exceed 5 MB. Trim more or use a smaller image.';
+        if (JSON.stringify(customId ? { ...current, ...update } : variants).length > 5_000_000) return 'The saved designs would exceed 5 MB. Trim more or use a smaller image.';
         patch(update);
         setCrop(null);
       }} />}
+    </>}
   </section>;
 }
