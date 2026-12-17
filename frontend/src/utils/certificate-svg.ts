@@ -6,6 +6,8 @@ export interface ProgramCertificateDesign {
   description: string;
   theme: 'classic' | 'academic' | 'professional';
   reference?: string;
+  layout?: CertificateTemplate;
+  has_layout?: boolean;
 }
 
 export interface CertificateData {
@@ -59,6 +61,18 @@ export async function loadCertificateTemplate(url: string, signal?: AbortSignal)
   const hasElements = (value: any) => value && typeof value === 'object' && Array.isArray(value.elements);
   if (hasElements(template) || (hasElements(template.participant) && hasElements(template.winner))) return template;
   throw new Error('Certificate design unavailable.');
+}
+
+// Keep embedded artwork out of certificate lists and ordinary verification responses.
+export async function loadIssuedProgramDesign(apiRoot: string, id: string, summary?: ProgramCertificateDesign) {
+  if (!summary?.has_layout) return summary;
+  const response = await fetch(`${apiRoot}/content/verify/${encodeURIComponent(id)}?design=1`, { cache: 'no-store' });
+  const data = await response.json();
+  const design = data.credential?.program_design;
+  if (!response.ok || data.success !== true || data.credential?.valid !== true || !Array.isArray(design?.layout?.elements)) {
+    throw new Error('Could not load this certificate design.');
+  }
+  return design as ProgramCertificateDesign;
 }
 
 export interface CertificateExportOptions {
@@ -121,6 +135,7 @@ export function specialAwardTemplate(base: CertificateTemplate): CertificateTemp
 }
 
 export function programCertificateTemplate(design: ProgramCertificateDesign): CertificateTemplate {
+  if (design.layout) return design.layout;
   const palettes = {
     classic: { primary: '#14243a', accent: '#a9823e', paper: '#fffefa', frame: '#101d30' },
     academic: { primary: '#163d33', accent: '#2c786c', paper: '#f7fcfa', frame: '#163d33' },
@@ -273,9 +288,9 @@ export function createCertificateSvg(credential: CertificateData, verifyUrl: str
       name, award, description: template.description || '', issuer: template.issuer || '',
       id: credential.id, verify: resolvedVerifyUrl,
     };
-    const resolveLayerText = (item: CertificateTemplate['elements'][number]) => (blankPrint && !printOverlay && ['name', 'award', 'track', 'squad', 'id', 'verify'].includes(item.key) ? '' : item.text ?? values[item.key] ?? '').replace(/\{\{\s*(name|award|track|squad|id|date|edition|verifyUrl)\s*\}\}/gi, (token) => {
+    const resolveLayerText = (item: CertificateTemplate['elements'][number]) => (blankPrint && !printOverlay && ['name', 'award', 'track', 'squad', 'id', 'verify'].includes(item.key) ? '' : item.text ?? values[item.key] ?? '').replace(/\{\{\s*(name|award|track|squad|id|date|edition|verifyUrl|reference)\s*\}\}/gi, (token) => {
       const field = token.replace(/[{}\s]/g, '').toLowerCase();
-      const placeholders: Record<string, string> = { name, award, track, squad: squad || '', id: credential.id, date: issuedDate, edition, verifyurl: resolvedVerifyUrl };
+      const placeholders: Record<string, string> = { name, award, track, squad: squad || '', id: credential.id, date: issuedDate, edition, reference: credential.program_design?.reference || '', verifyurl: resolvedVerifyUrl };
       return blankPrint && !printOverlay && (field === 'id' || field === 'verifyurl') ? '' : placeholders[field] || '';
     });
     const elements = layout.map((item) => {

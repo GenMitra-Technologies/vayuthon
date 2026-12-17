@@ -23,6 +23,7 @@ test('create a reusable certificate type and assign it only after reviewing the 
       }
       return reply({ programs: program ? [program] : [], total: program ? 1 : 0 });
     }
+    if (url.pathname === '/api/admin/certificate-programs/test-program/design') return reply({ program, design: null });
     if (url.pathname === '/api/admin/certificate-programs/test-program/issued') return reply({
       certificates: assigned ? [{ id: 'CERT-fixture', name: 'Course Learner', reference: 'Batch 1', revoked: false }] : [], total: assigned,
     });

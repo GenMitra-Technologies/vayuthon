@@ -309,7 +309,7 @@ contentRouter.get('/verify/:id', async (c) => {
   const db = new DatabaseService(c.env);
 
   try {
-    const cred = await db.getVerifiableCredentialById(certId);
+    const cred = await db.getVerifiableCredentialById(certId, c.req.query('design') === '1');
     if (!cred) {
       return c.json({ success: false, error: 'Credential not found or invalid.' }, 404);
     }

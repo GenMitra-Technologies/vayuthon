@@ -43,10 +43,32 @@ test('manual certificate programs keep immutable designs, skip duplicates, and r
     assert.throws(() => run('SET ROLE anon; SELECT * FROM public.certificate_programs;'), /permission denied/);
     assert.throws(() => run('SET ROLE authenticated; ' + issue()), /permission denied/);
     assert.throws(() => run('SET ROLE service_role; ' + issue('builder@example.test', 'Cohort C', 'other')), /type changed/);
-    run(`UPDATE public.certificate_programs SET title = 'Revised Title', revision = 1, is_active = false WHERE id = '${program}';`);
-    assert.throws(() => run('SET ROLE service_role; ' + issue('builder@example.test', 'Cohort C', '2026', 1)), /type changed/);
+    run(readFileSync(new URL('../../supabase/migrations/20261217004500_custom_certificate_design_editor.sql', import.meta.url), 'utf8'));
+    const save = (rev, color, edition = '2026') => `SELECT public.save_certificate_program_design(
+      '${edition}', '${program}', ${rev}, '{"primary":"${color}"}', 'admin');`;
+    assert.throws(() => run('SET ROLE authenticated; ' + save(0, '#aabbcc')), /permission denied/);
+    assert.throws(() => run('SET ROLE anon; SELECT design FROM public.certificate_program_designs;'), /permission denied/);
+    assert.equal(run('SET ROLE service_role; ' + save(0, '#aabbcc', 'other')), '');
+    assert.equal(run('SET ROLE service_role; ' + save(0, '#aabbcc')), '1');
+    assert.equal(run('SET ROLE service_role; ' + save(0, '#112233')), '');
+    assert.throws(() => run('SET ROLE service_role; ' + issue('a@example.test', 'New', '2026', 0)), /type changed/);
+    const new1 = JSON.parse(run('SET ROLE service_role; ' + issue('a@example.test', 'New', '2026', 1)));
+    const new2 = JSON.parse(run('SET ROLE service_role; ' + issue('b@example.test', 'New', '2026', 1)));
+    assert.equal(run('SET ROLE service_role; ' + save(1, '#112233')), '2');
+    const new3 = JSON.parse(run('SET ROLE service_role; ' + issue('c@example.test', 'New', '2026', 2)));
+    const layout = id => run(`SELECT d.design->>'primary' FROM public.verifiable_credentials c
+      JOIN public.certificate_program_designs d ON d.id = (c.metadata->>'program_design_id')::uuid
+      WHERE c.id = '${id}';`);
+    assert.equal(layout(first.id), '');
+    assert.equal(layout(new1.id), '#aabbcc');
+    assert.equal(layout(new2.id), '#aabbcc');
+    assert.equal(layout(new3.id), '#112233');
+    assert.equal(run('SELECT count(*) FROM public.certificate_program_designs;'), '2');
+    assert.throws(() => run(`SET ROLE service_role; UPDATE public.certificate_program_designs SET design = '{}';`), /permission denied/);
+    run(`UPDATE public.certificate_programs SET title = 'Revised Title', revision = 3, is_active = false WHERE id = '${program}';`);
+    assert.throws(() => run('SET ROLE service_role; ' + issue('builder@example.test', 'Cohort C', '2026', 3)), /type changed/);
     assert.equal(run(`SELECT metadata->'program_design'->>'title' FROM public.verifiable_credentials WHERE id = '${first.id}';`), 'Internship Completion');
     assert.equal(run("SELECT count(*) FROM public.verifiable_credentials WHERE id = 'VAYU-LEGACY';"), '1');
-    assert.equal(run("SELECT count(*) FROM public.verifiable_credentials WHERE role = 'custom';"), '2');
+    assert.equal(run("SELECT count(*) FROM public.verifiable_credentials WHERE role = 'custom';"), '5');
   } finally { execFileSync('dropdb', ['-h', '/tmp', database], { stdio: 'pipe' }); }
 });
