@@ -146,7 +146,7 @@ memberConsentRouter.get(
     const members = (
       await new DatabaseService(c.env)
         .confirmations()
-        .list(c.req.query("teamId") || undefined)
+        .list(c.req.query("teamId") || undefined, { deskArrival: true })
     ).filter((m) => m.edition === (c.env.EDITION_SLUG || "2026"));
     const minorCounts = {
       minorWaiting: members.filter(m => m.ageCategory === 'minor' && !m.under13FlaggedAt && m.guardianApproval?.outcome !== 'agreed').length,
@@ -156,6 +156,35 @@ memberConsentRouter.get(
       under13Flagged: members.filter(m => Boolean(m.under13FlaggedAt) || m.ageCategory === 'under_13').length,
     };
     return c.json({ success: true, members, minorCounts });
+  },
+);
+memberConsentRouter.post(
+  "/desk/:id/check-in",
+  requireAuth(["onboarder", "coordinator", "admin", "super_admin"], { allowStaffGrants: true }),
+  async (c) => {
+    if (c.get("user").impersonation) return c.json({ success: false, error: "Sign in directly to record arrivals." }, 403);
+    const id = c.req.param("id") || "";
+    const body = await c.req.json().catch(() => null);
+    if (!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id)
+      || body?.photoIdChecked !== true || !["adult", "minor"].includes(body?.verifiedAge)) {
+      return c.json({ success: false, error: "Match the participant’s photo ID and verify their age before check-in." }, 400);
+    }
+    try {
+      const result = await new DatabaseService(c.env)
+        .checkInAtDesk(id, c.env.EDITION_SLUG || "2026", body.verifiedAge);
+      if (!result) return c.json({ success: false, error: "Active participant not found for this edition." }, 404);
+      if (!result.eligible) return c.json({
+        success: false,
+        error: result.error || "Squad is not confirmed. Direct the participant to the onboarding payment desk.",
+      }, 409);
+      return c.json({
+        success: true,
+        checkedInAt: result.participant.checked_in_at,
+        confirmationStatus: result.participant.confirmation_status || "pending",
+      });
+    } catch {
+      return c.json({ success: false, error: "Unable to confirm check-in. Retry before admitting." }, 500);
+    }
   },
 );
 memberConsentRouter.post(

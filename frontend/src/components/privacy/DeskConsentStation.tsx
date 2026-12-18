@@ -51,6 +51,10 @@ export default function DeskConsentStation() {
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
+  const [arrival, setArrival] = useState<{ id: string; name: string; teamName: string; squadCode: string | null } | null>(null);
+  const [arrivalAge, setArrivalAge] = useState("");
+  const [arrivalIdChecked, setArrivalIdChecked] = useState(false);
+  const [arrivalError, setArrivalError] = useState("");
   const [activeAdult, setActiveAdult] = useState<any>(null);
   const [adultError, setAdultError] = useState("");
   const [adultChoices, setAdultChoices] = useState<ConsentChoices>({});
@@ -391,6 +395,31 @@ export default function DeskConsentStation() {
     }
   }
 
+  async function recordArrival() {
+    if (!arrival || !canUpdateConsent || !arrivalIdChecked || !arrivalAge) return;
+    setBusy(true);
+    setArrivalError("");
+    setMessage("");
+    try {
+      const res = await fetch(`${apiBase}/api/consent/desk/${encodeURIComponent(arrival.id)}/check-in`, {
+        method: "POST", headers,
+        body: JSON.stringify({ photoIdChecked: true, verifiedAge: arrivalAge }),
+      });
+      const saved = await res.json();
+      if (!res.ok || saved.success !== true || !saved.checkedInAt) {
+        setArrivalError(saved.error || "Unable to confirm check-in. Retry before admitting.");
+        return;
+      }
+      setMembers((current) => current.map((m) => m.id === arrival.id ? { ...m, checkedInAt: saved.checkedInAt } : m));
+      setArrival(null);
+      setMessage(`Check-in recorded for ${arrival.name}.${saved.confirmationStatus === "confirmed" ? "" : " Consent is still pending; record the participant’s choices separately."}`);
+    } catch {
+      setArrivalError("Could not confirm the result. Retry before admitting; a retry won’t record a second arrival.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   const handleQrScanned = (decodedText: string) => {
     const clean = decodedText.trim();
     setSearch(clean);
@@ -472,6 +501,10 @@ export default function DeskConsentStation() {
     setIdType("signed-form");
     setSelectedMinorId(null);
   };
+
+  const arrivalMatches = s.trim().length >= 2 ? members.filter((m) => !m.withdrawn
+    && ["confirmed", "checked_in"].includes(m.teamStatus)
+    && [m.name, m.email, m.teamName, m.squadCode].some((value) => value?.toLowerCase().includes(s.trim()))) : [];
 
   const adultPending = members.filter(
     (m) =>
@@ -755,6 +788,26 @@ export default function DeskConsentStation() {
         </div>
 
         <QrCameraFrame id="desk-qr-camera" open={camera.open} loading={camera.loading} />
+        {loadedMembers && !membersUnavailable && (
+          <div style={{ display: "grid", gap: "8px", marginTop: "16px" }}>
+            <h2 style={{ margin: 0 }}>Check in without a QR</h2>
+            <p className="dashboard-panel-copy">Search above, then match the builder’s photo ID to their registration before recording arrival.</p>
+            {s.trim().length >= 2 && (arrivalMatches.length ? arrivalMatches.slice(0, 20).map((m) => (
+              <div key={m.id} style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: "8px", borderTop: "1px solid #E2E8F0", padding: "8px 0" }}>
+                <span><strong>{m.name}</strong> · {m.teamName}{m.squadCode ? ` · ${m.squadCode}` : ""}{m.college ? ` · ${m.college}` : ""}</span>
+                {m.checkedInAt ? <span>Already checked in</span> : (
+                  <button type="button" className="btn-builder-white" aria-label={`Check in ${m.name} from ${m.teamName}`} disabled={!canUpdateConsent} onClick={() => {
+                    setArrival(m);
+                    setArrivalAge("");
+                    setArrivalIdChecked(false);
+                    setArrivalError("");
+                  }}>Check in</button>
+                )}
+              </div>
+            )) : <p>No matching participants in confirmed squads. Use the onboarding desk for payment or eligibility issues.</p>)}
+            {arrivalMatches.length > 20 && <p>Showing the first 20 matches. Refine your search to find the right participant.</p>}
+          </div>
+        )}
       </section>
 
       </>}
@@ -1379,6 +1432,23 @@ export default function DeskConsentStation() {
       </section>
 
       )}
+
+      <ModalPortal isOpen={Boolean(arrival)} onClose={() => { if (!busy) setArrival(null); }} ariaLabel="Confirm in-person check-in" maxWidth="480px">
+        <form onSubmit={(event) => { event.preventDefault(); void recordArrival(); }} style={{ display: "grid", gap: "14px", padding: "18px" }}>
+          <h2 style={{ margin: 0 }}>Check in {arrival?.name}</h2>
+          <p>{arrival?.teamName}{arrival?.squadCode ? ` · ${arrival.squadCode}` : ""}</p>
+          <label><input type="checkbox" checked={arrivalIdChecked} onChange={(e) => setArrivalIdChecked(e.target.checked)} disabled={busy} /> I matched the participant’s photo ID to this registration.</label>
+          <label className="form-label">Verified age
+            <select className="form-input" value={arrivalAge} onChange={(e) => setArrivalAge(e.target.value)} disabled={busy}>
+              <option value="">Select age group</option>
+              <option value="adult">18 or older</option>
+              <option value="minor">13–17 (guardian approval required)</option>
+            </select>
+          </label>
+          {arrivalError && <p role="alert">{arrivalError}</p>}
+          <button className="btn-builder" type="submit" disabled={!arrivalIdChecked || !arrivalAge || !canUpdateConsent}>{busy ? "Recording…" : "Confirm check-in"}</button>
+        </form>
+      </ModalPortal>
 
       <ModalPortal isOpen={Boolean(activeAdult)} onClose={closeAdultConsent} ariaLabel="Record in-person consent" maxWidth="720px">
         <div className="privacy-modal__header">
