@@ -106,18 +106,31 @@ export class CheckInService {
   }
 
   async checkInWithToken(token: string) {
+    return this.recordArrival({ token });
+  }
+
+  async checkInAtDesk(participantId: string, edition: string, verifiedAge: 'adult' | 'minor') {
+    return this.recordArrival({ participantId, edition, verifiedAge });
+  }
+
+  private async recordArrival(identity: { token: string } | { participantId: string; edition: string; verifiedAge: 'adult' | 'minor' }) {
     this.connection.assertCanExecute();
     if (this.connection.isLive && this.connection.client) {
       const client = this.connection.client;
       const fields = 'id,name,email,checked_in_at,team_id,confirmation_status,age_category,under13_flagged_at,guardian_confirmation_status,guardian_verified_in_person_at,teams(team_name,status)';
-      const { data: candidate, error: candidateError } = await client
-        .from('participants')
-        .select(fields)
-        .eq('checkin_token', token)
-        .maybeSingle();
+      const column = 'token' in identity ? 'checkin_token' : 'id';
+      const key = 'token' in identity ? identity.token : identity.participantId;
+      const read = () => {
+        const query = client.from('participants').select(fields).eq(column, key);
+        return 'participantId' in identity ? query.eq('edition_slug', identity.edition).is('withdrawn_at', null) : query;
+      };
+      const { data: candidate, error: candidateError } = await read().maybeSingle();
       if (candidateError) throw new Error(`Database error validating check-in pass: ${candidateError.message}`);
       if (!candidate) return null;
       if (candidate.under13_flagged_at) return { participant: candidate, eligible: false, error: 'Under 13 - not eligible.' };
+      if ('verifiedAge' in identity && candidate.age_category !== identity.verifiedAge) {
+        return { participant: candidate, eligible: false, error: 'Age does not match the registration. Send this participant to the Onboarder desk.' };
+      }
       if (candidate.age_category === 'minor') {
         const { data: latestCall, error: guardianError } = await client
           .from('minor_guardian_calls')
@@ -137,30 +150,35 @@ export class CheckInService {
 
       if (candidate.checked_in_at) return { participant: candidate, eligible: true };
 
-      const { data, error } = await client
-        .from('participants')
-        .update({ checked_in_at: new Date().toISOString() })
-        .eq('checkin_token', token)
-        .is('checked_in_at', null)
+      const update = client.from('participants').update({ checked_in_at: new Date().toISOString() })
+        .eq(column, key).is('checked_in_at', null);
+      const target = 'participantId' in identity
+        ? update.eq('edition_slug', identity.edition).is('withdrawn_at', null)
+          .eq('age_category', identity.verifiedAge).is('under13_flagged_at', null)
+        : update;
+      const { data, error } = await target
         .select(fields)
         .maybeSingle();
       if (error) throw new Error('Unable to confirm check-in. Please retry.');
       if (data?.checked_in_at) return { participant: data, eligible: true };
 
       // A different desk may have recorded the arrival while this scan was in flight.
-      const { data: recorded, error: readError } = await client.from('participants').select(fields)
-        .eq('checkin_token', token).maybeSingle();
+      const { data: recorded, error: readError } = await read().maybeSingle();
       if (readError || (recorded && (!recorded.checked_in_at || recorded.under13_flagged_at
           || recorded.age_category !== candidate.age_category || !isCheckinEligibleTeamStatus((recorded.teams as any)?.status)))) {
         throw new Error('Unable to confirm check-in. Please retry.');
       }
       return recorded ? { participant: recorded, eligible: true } : null;
     }
-    const participant = mockStorage.participants.find((p: any) => p.checkin_token === token) as any;
+    const participant = mockStorage.participants.find((p: any) => 'token' in identity ? p.checkin_token === identity.token
+      : p.id === identity.participantId && p.edition_slug === identity.edition && !p.withdrawn_at) as any;
     if (!participant) return null;
     const team = mockStorage.teams.find((item: any) => item.id === participant.team_id) as any;
     const payload = { ...participant, teams: team ? { team_name: team.team_name, status: team.status, registration_plan: team.registration_plan } : null };
     if (participant.under13_flagged_at) return { participant: payload, eligible: false, error: 'Under 13 - not eligible.' };
+    if ('verifiedAge' in identity && participant.age_category !== identity.verifiedAge) {
+      return { participant: payload, eligible: false, error: 'Age does not match the registration. Send this participant to the Onboarder desk.' };
+    }
     if (participant.age_category === 'minor') {
       const calls = mockStorage.minorGuardianCalls
         .filter((c: any) => c.participant_id === participant.id);

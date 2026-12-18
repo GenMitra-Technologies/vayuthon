@@ -38,13 +38,15 @@ export class ConfirmationService {
     if (error) throw new Error("Unable to load member");
     return data;
   }
-  async list(teamId?: string) {
+  async list(teamId?: string, options?: { deskArrival?: boolean }) {
     let members: any[];
     if (this.client) {
       let query = this.client
         .from("participants")
         .select(
-          "id,team_id,edition_slug,name,email,college,age_category,under13_flagged_at,guardian_verified_in_person_at,confirmation_status,confirmed_at,same_device_as_captain,teams(team_name)",
+          options?.deskArrival
+            ? "id,team_id,edition_slug,name,email,college,age_category,under13_flagged_at,guardian_verified_in_person_at,confirmation_status,confirmed_at,same_device_as_captain,checked_in_at,withdrawn_at,teams(team_name,public_id,status)"
+            : "id,team_id,edition_slug,name,email,college,age_category,under13_flagged_at,guardian_verified_in_person_at,confirmation_status,confirmed_at,same_device_as_captain,teams(team_name)",
         );
       if (teamId) query = query.eq("team_id", teamId);
       const { data, error } = await query;
@@ -95,6 +97,12 @@ export class ConfirmationService {
           id: p.id,
           teamId: p.team_id,
           teamName: (p.teams as any)?.team_name || "Unassigned",
+          ...(options?.deskArrival ? {
+            squadCode: p.teams?.public_id || null,
+            teamStatus: p.teams?.status || null,
+            checkedInAt: p.checked_in_at || null,
+            withdrawn: Boolean(p.withdrawn_at),
+          } : {}),
           edition: p.edition_slug,
           name: p.name,
           email: p.email,
@@ -154,6 +162,12 @@ export class ConfirmationService {
           id: p.id,
           teamId: p.team_id,
           teamName: team?.team_name || (p as any).teamName || (p as any).teams?.team_name || "Unassigned",
+          ...(options?.deskArrival ? {
+            squadCode: (team as any)?.public_id || null,
+            teamStatus: team?.status || null,
+            checkedInAt: (p as any).checked_in_at || null,
+            withdrawn: Boolean((p as any).withdrawn_at),
+          } : {}),
           edition: p.edition_slug,
           name: p.name,
           email: p.email,

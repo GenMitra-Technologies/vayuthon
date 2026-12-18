@@ -855,6 +855,10 @@ export class DatabaseService {
     return this.checkInService.checkInWithToken(token);
   }
 
+  async checkInAtDesk(participantId: string, edition: string, verifiedAge: 'adult' | 'minor') {
+    return this.checkInService.checkInAtDesk(participantId, edition, verifiedAge);
+  }
+
   async checkInGuardianApproved(token: string) {
     return this.checkInService.checkInGuardianApproved(token);
   }

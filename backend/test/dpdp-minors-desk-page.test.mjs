@@ -169,3 +169,46 @@ test("Desk Consent: Approval from new page unblocks scanner", async () => {
   assert.equal(unblockedData.participant.id, minor.id);
   assert.ok(unblockedData.participant.checkedInAt);
 });
+
+test("No-QR desk check-in requires staff identity and preserves eligibility and repeat semantics", async () => {
+  const { team, minor } = await setupMinor();
+  const adult = {
+    ...minor, id: crypto.randomUUID(), age_category: "adult",
+    name: "Present Builder", checkin_token: null, confirmation_status: "pending",
+  };
+  mockStorage.participants.push(adult);
+  const staff = await setupTestUser("onboarder");
+  const volunteer = await setupTestUser("volunteer");
+  const request = (id, auth, body = { photoIdChecked: true, verifiedAge: "adult" }) =>
+    app.request(`/api/consent/desk/${id}/check-in`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...(auth ? { Authorization: `Bearer ${auth.session.access_token}` } : {}) },
+      body: JSON.stringify(body),
+    }, env);
+  assert.equal((await request(adult.id, null)).status, 401);
+  assert.equal((await request(adult.id, volunteer)).status, 403);
+  assert.equal((await request(adult.id, staff, { verifiedAge: "adult" })).status, 400);
+  assert.equal((await request(adult.id, staff, { photoIdChecked: true, verifiedAge: "under13" })).status, 400);
+  assert.equal((await request(minor.id, staff)).status, 409);
+  assert.equal((await request(minor.id, staff, { photoIdChecked: true, verifiedAge: "minor" })).status, 409);
+  team.status = "pending_payment";
+  assert.equal((await request(adult.id, staff)).status, 409);
+  team.status = "confirmed";
+  adult.edition_slug = "2025";
+  assert.equal((await request(adult.id, staff)).status, 404);
+  adult.edition_slug = "2026";
+  adult.withdrawn_at = new Date().toISOString();
+  assert.equal((await request(adult.id, staff)).status, 404);
+  adult.withdrawn_at = null;
+  adult.under13_flagged_at = new Date().toISOString();
+  assert.equal((await request(adult.id, staff)).status, 409);
+  adult.under13_flagged_at = null;
+  assert.equal(adult.checked_in_at, undefined);
+  const first = await request(adult.id, staff);
+  assert.equal(first.status, 200);
+  const result = await first.json();
+  assert.equal(result.checkedInAt, adult.checked_in_at);
+  assert.equal(result.confirmationStatus, "pending");
+  assert.equal(Object.keys(result).sort().join(","), "checkedInAt,confirmationStatus,success");
+  assert.deepEqual(await (await request(adult.id, staff)).json(), result);
+});
