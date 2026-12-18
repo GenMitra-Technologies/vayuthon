@@ -201,9 +201,16 @@ test('New Features: Full Lifecycle Suite', async (t) => {
       ranking_data: [{ teamId: squadId, teamName: 'AeroDrone Squad', rank: 1 }],
       prize_mappings: [{ teamId: squadId, rank: 1, prizeId: 'prz-1' }],
     };
+    const checkedIn = mockStorage.participants.find(row => row.team_id === squadId && row.email === 'rohan@aerodrone.io');
+    const priorCheckIn = checkedIn.checked_in_at;
+    checkedIn.checked_in_at = new Date().toISOString();
+    const project = { id: 'certificate-fixture-submission', team_id: squadId, edition_slug: '2026', status: 'submitted' };
+    mockStorage.submissions.push(project);
     mockStorage.podiumLocks.push(publishedPodium);
     t.after(() => {
       mockStorage.podiumLocks = mockStorage.podiumLocks.filter((lock) => lock !== publishedPodium);
+      mockStorage.submissions = mockStorage.submissions.filter(row => row !== project);
+      checkedIn.checked_in_at = priorCheckIn;
     });
     for (const kind of ['participant', 'winner']) {
       const scope = { kind };

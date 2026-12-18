@@ -32,6 +32,7 @@ test('certificate issuance requires a preview and confirmation and preserves oth
   await page.goto(origin + '/dashboard/#admin/credentials');
   const type = page.getByLabel('Certificate type', { exact: true });
   await type.selectOption('participant');
+  await expect(page.getByText(/own event check-in and a final project submission/)).toBeVisible();
   await page.getByRole('button', { name: 'Preview recipients' }).click();
   await page.getByRole('checkbox', { name: 'Fixture Builder' }).check();
   await page.getByRole('button', { name: 'Issue selected (1)' }).click();
@@ -41,6 +42,7 @@ test('certificate issuance requires a preview and confirmation and preserves oth
   await confirmation.getByRole('button', { name: 'Confirm and issue' }).click();
   await expect(page.getByText(/Issued 1 Participation/)).toBeVisible();
   await type.selectOption('winner');
+  await expect(page.getByText(/own event check-in and a final project submission/)).toHaveCount(0);
   await page.getByRole('button', { name: 'Preview recipients' }).click();
   await page.getByRole('button', { name: 'Issue all eligible (1)' }).click();
   await confirmation.getByRole('button', { name: 'Confirm and issue' }).click();
