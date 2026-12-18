@@ -133,6 +133,7 @@ export default function AdminCertificatesPanel({ apiBase, token }: { apiBase: st
           onChange={event => { setKind(event.target.value as Kind); resetPreview(); }}>
           {Object.entries(kindLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
         </select></div>
+        {kind === 'participant' && <p className="dashboard-panel-copy">Participation certificates require the builder’s own event check-in and a final project submission from their squad.</p>}
         {kind === 'special_award' && <>
           <label className="dashboard-field"><span>Special award</span><select className="dashboard-control" disabled={busy} value={prizeId} onChange={event => { setPrizeId(event.target.value); resetPreview(); }}>
             <option value="">Select a published special award</option>
@@ -172,7 +173,9 @@ export default function AdminCertificatesPanel({ apiBase, token }: { apiBase: st
             <button type="button" className="btn-builder-orange" disabled={!selection.length || busy} onClick={() => setConfirm('selected')}>Issue selected ({selection.length})</button>
             <button type="button" className="btn-builder-white" disabled={!eligible || busy} onClick={() => setConfirm('all')}>Issue all eligible ({eligible})</button>
           </div>
-        </> : <p>No confirmed adult builders with current event consent qualify for this batch.</p>}
+        </> : <p>{preview.scope.kind === 'participant'
+          ? 'No recipients qualify. Check individual attendance, final project submissions, and existing consent requirements.'
+          : 'No confirmed adult builders with current event consent qualify for this batch.'}</p>}
       </section>}
     </section>}
     {confirm && <ActionDialog title="Confirm certificate issuance" busy={busy} onClose={() => setConfirm(null)}

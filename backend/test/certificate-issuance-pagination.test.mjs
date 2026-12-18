@@ -11,9 +11,10 @@ function fixture({ failingPage = false } = {}) {
   }));
   const rows = {
     teams: teamRows,
+    submissions: [{ team_id: 'team-1000', edition_slug: edition, status: 'submitted' }],
     participants: teamRows.map((_, i) => ({
       id: `${String(i).padStart(8, '0')}-fixture`, name: 'Fixture builder',
-      email: `builder-${i}@example.test`, team_id: 'team-1000', age_category: 'adult',
+      email: `builder-${i}@example.test`, team_id: 'team-1000', age_category: 'adult', checked_in_at: i === 1000 ? '2026-12-19T03:00:00Z' : null,
       confirmation_status: (i === 1000 || (failingPage && i === 0)) ? 'confirmed' : 'pending',
     })),
     podium_locks: [{
@@ -29,10 +30,12 @@ function fixture({ failingPage = false } = {}) {
     const pool = rows[table];
     let ordered = false;
     let deleting = false;
+    let statuses = [];
+    let editionFilter;
     const query = {
       select: () => query,
-      eq(key, value) { if (key === 'edition_slug') assert.equal(value, edition); return query; },
-      in: () => query, neq: () => query,
+      eq(key, value) { if (key === 'edition_slug') { assert.equal(value, edition); editionFilter = value; } return query; },
+      in(key, values) { if (key === 'status') statuses = values; return query; }, neq: () => query,
       order(key) { ordered = key === 'id'; return query; },
       limit: () => query,
       maybeSingle: async () => ({ data: pool[0], error: null }),
@@ -42,7 +45,8 @@ function fixture({ failingPage = false } = {}) {
           return { data: null, count: null, error: { message: 'Fixture later page unavailable' } };
         }
         // Model a server response limit smaller than the requested page.
-        return { data: pool.slice(from, Math.min(to + 1, from + 180)), count: pool.length, error: null };
+        const matching = table === 'submissions' ? pool.filter(row => row.edition_slug === editionFilter && statuses.includes(row.status)) : pool;
+        return { data: matching.slice(from, Math.min(to + 1, from + 180)), count: matching.length, error: null };
       },
       delete() { deleting = true; return query; },
       upsert(values, options) {
@@ -59,7 +63,7 @@ function fixture({ failingPage = false } = {}) {
     };
     return query;
   } };
-  return { writes, service: new CredentialsService({ client, assertCanExecute() {} }, {
+  return { rows, writes, service: new CredentialsService({ client, assertCanExecute() {} }, {
     getEventConfig: async () => ({ status: 'RESULTS_PUBLISHED' }),
     getCurrentConsent: async (email, slug) => {
       assert.ok(email === 'builder-1000@example.test' || (failingPage && email === 'builder-0@example.test'));
@@ -118,4 +122,38 @@ test('legacy verification stays valid and revocation affects only the selected c
   } finally {
     mockStorage.verifiableCredentials.splice(-2);
   }
+});
+
+test('participation requires the builder’s own check-in and the squad’s final project for this edition', async () => {
+  const { service, rows, writes } = fixture();
+  const scope = { kind: 'participant' };
+  const builder = rows.participants.at(-1);
+  const checkIn = builder.checked_in_at;
+  const submission = rows.submissions[0];
+  const preview = () => service.previewCertificates(edition, scope);
+
+  builder.checked_in_at = null;
+  assert.deepEqual((await preview()).recipients, []);
+  assert.equal((await service.previewCertificates(edition, { kind: 'winner' })).recipients.length, 1);
+  builder.checked_in_at = checkIn;
+
+  submission.status = 'draft';
+  assert.deepEqual((await preview()).recipients, []);
+  submission.status = 'evaluated';
+  submission.edition_slug = 'different-edition';
+  assert.deepEqual((await preview()).recipients, []);
+  submission.edition_slug = edition;
+  const eligible = await preview();
+  assert.equal(eligible.recipients[0].status, 'eligible');
+
+  submission.status = 'draft';
+  await assert.rejects(service.generateVerifiableCredentials(edition, scope, eligible.digest, undefined, 'staff'), /preview changed/);
+  assert.deepEqual(writes, []);
+  submission.status = 'submitted';
+  const refreshed = await preview();
+  assert.equal((await service.generateVerifiableCredentials(edition, scope, refreshed.digest, undefined, 'staff')).issuedCount, 1);
+
+  builder.checked_in_at = null;
+  submission.status = 'draft';
+  assert.equal((await preview()).recipients[0].status, 'issued');
 });

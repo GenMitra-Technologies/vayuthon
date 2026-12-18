@@ -17,6 +17,7 @@ async function certificateDigest(value: unknown) {
 
 const revoked = (credential: any) => Boolean(credential?.metadata?.revoked_at);
 const certificateKind = (credential: any) => credential?.metadata?.certificate_type ?? credential?.role;
+const completedSubmissionStatuses = ['submitted', 'evaluated'];
 
 export class CredentialsService {
   private readonly connection: Pick<DatabaseConnection, 'assertCanExecute' | 'client'>;
@@ -90,7 +91,7 @@ export class CredentialsService {
     }
     const client = this.connection.client;
     const [participants, existing] = client ? await Promise.all([
-      readAllPages<any>((from, to) => client.from('participants').select('id,name,email,team_id,confirmation_status,age_category', { count: 'exact' })
+      readAllPages<any>((from, to) => client.from('participants').select('id,name,email,team_id,confirmation_status,age_category,checked_in_at', { count: 'exact' })
         .eq('edition_slug', edition).order('id').range(from, to), 'certificate recipients'),
       readAllPages<any>((from, to) => client.from('verifiable_credentials').select('id,recipient_name,recipient_email,role,metadata', { count: 'exact' })
         .eq('edition_slug', edition).order('id').range(from, to), 'issued certificates'),
@@ -98,6 +99,12 @@ export class CredentialsService {
       mockStorage.participants.filter((row: any) => row.edition_slug === edition),
       mockStorage.verifiableCredentials.filter((row: any) => row.edition_slug === edition),
     ];
+    // Only the final project counts, not a draft or the separate documentation phase.
+    const submittedTeams = scope.kind === 'participant' ? new Set((client
+      ? await readAllPages((from, to) => client.from('submissions').select('team_id', { count: 'exact' })
+        .eq('edition_slug', edition).in('status', completedSubmissionStatuses).order('id').range(from, to), 'certificate project submissions')
+      : mockStorage.submissions.filter(row => row.edition_slug === edition && completedSubmissionStatuses.includes(String(row.status))))
+      .map(row => row.team_id)) : null;
     const oldById = new Map(existing.map(row => [row.id, row]));
     const seen = new Set<string>();
     const records = [];
@@ -121,7 +128,6 @@ export class CredentialsService {
       const awardKey = scope.kind === 'winner' ? `rank-${winner!.rank}` : scope.kind === 'special_award' ? special.id : 'participation';
       const uniqueness = JSON.stringify([email, awardKey]);
       if (seen.has(uniqueness) || !permitted.has(email)) continue;
-      seen.add(uniqueness);
       const title = scope.kind === 'winner' ? winner!.title : scope.kind === 'special_award' ? special.rank_or_title : 'Official Participant & Solution Builder';
       const fingerprint = await certificateDigest([edition, scope.kind, awardKey, person.id]);
       const prefix = scope.kind === 'winner' ? 'W' : scope.kind === 'special_award' ? 'SA' : 'P';
@@ -131,6 +137,9 @@ export class CredentialsService {
         : scope.kind === 'winner' ? `VAYU-${edition}-W${winner!.rank}-${legacyCode}` : '';
       const legacy = oldById.get(legacyId);
       const old = oldById.get(id) ?? (legacy?.recipient_email?.trim().toLowerCase() === email && certificateKind(legacy) === scope.kind ? legacy : null);
+      // Apply the new rule to new issuance only; keep prior certificates manageable.
+      if (!old && submittedTeams && (!person.checked_in_at || !submittedTeams.has(person.team_id))) continue;
+      seen.add(uniqueness);
       const status = old ? revoked(old) ? 'revoked' as const : 'issued' as const : 'eligible' as const;
       records.push({
         credential: {
