@@ -347,3 +347,44 @@ test('Desk staff record a no-QR arrival only after ID and age verification', asy
   await expect(page.getByText('Already checked in')).toBeVisible();
   expect(writes).toEqual([{ photoIdChecked: true, verifiedAge: 'adult' }]);
 });
+
+test('Volunteer scanner opens no-QR check-in on demand and records a verified arrival', async ({ page }) => {
+  const user = { id: 'volunteer-demo', role: 'volunteer', profileComplete: true, fullName: 'Volunteer Demo', email: 'volunteer@example.test' };
+  const builder = { id: '11111111-1111-4111-8111-111111111111', name: 'Avery Builder', teamName: 'Squad Alpha', squadCode: 'VAYU26-SQ-0001', checkedInAt: null };
+  let rosterReads = 0;
+  let posted = null;
+  await page.addInitScript(staff => {
+    localStorage.setItem('vayuthon_token', 'test-token');
+    localStorage.setItem('vayuthon_user', JSON.stringify(staff));
+  }, user);
+  await page.route('**/api/**', async route => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === '/api/auth/me') return route.fulfill({ json: { success: true, user } });
+    if (path === '/api/volunteer/no-qr/roster') {
+      rosterReads++;
+      return route.fulfill({ json: { success: true, participants: [builder] } });
+    }
+    if (path === `/api/volunteer/no-qr/${builder.id}`) {
+      posted = route.request().postDataJSON();
+      return route.fulfill({ json: { success: true, checkedInAt: '2026-12-19T03:00:00Z', confirmationStatus: 'confirmed' } });
+    }
+    return route.fulfill({ json: { success: true } });
+  });
+  await page.goto(`${base}/dashboard#volunteerScan`);
+  const open = page.getByRole('button', { name: 'Check in without a QR' });
+  await expect(open).toBeVisible();
+  expect(rosterReads).toBe(0);
+  await open.click();
+  await page.getByLabel('Search builder by name, squad, or squad ID').fill(builder.squadCode);
+  await page.getByRole('button', { name: 'Check in Avery Builder from Squad Alpha' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Confirm in-person check-in' });
+  const submit = dialog.getByRole('button', { name: 'Confirm check-in' });
+  await expect(submit).toBeDisabled();
+  await dialog.getByRole('checkbox').check();
+  await dialog.getByLabel('Verified age').selectOption('adult');
+  await submit.click();
+  await expect(page.getByText('Check-in recorded for Avery Builder.')).toBeVisible();
+  await expect(page.getByText('Already checked in')).toBeVisible();
+  expect(posted).toEqual({ photoIdChecked: true, verifiedAge: 'adult' });
+  expect(rosterReads).toBe(1);
+});

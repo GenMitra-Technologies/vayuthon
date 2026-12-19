@@ -1,3 +1,4 @@
+import VolunteerNoQrCheckIn from './VolunteerNoQrCheckIn';
 import QrCameraFrame from '../QrCameraFrame';
 import { resolveApiBase } from '../../../utils/api-base';
 import "../../privacy/privacy.css";
@@ -200,6 +201,7 @@ export default function VolunteerScanner({ onCheckInToken, initialMode }: Volunt
         </div>
       )}
       {!selectedStation && <p role="status">Select a station before scanning.</p>}
+      {scanMode === 'checkin' && token && !camera.open && !pendingToken && <VolunteerNoQrCheckIn apiBase={apiBase} token={token} />}
       <div style={{ marginTop: '22px', paddingTop: '18px', borderTop: '1px solid #E2E8F0' }}>
         <button type="button" onClick={camera.open ? camera.close : startCamera} disabled={submittingScan || (!camera.open && (!selectedStation || Boolean(pendingToken)))} className="btn-builder" style={{ padding: '10px 18px', fontSize: '13px', cursor: 'pointer' }}>
           {camera.open ? 'Close scanner' : `Open QR scanner${selectedStation ? ` (${selectedStation.label})` : ''}`}

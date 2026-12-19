@@ -212,3 +212,45 @@ test("No-QR desk check-in requires staff identity and preserves eligibility and 
   assert.equal(Object.keys(result).sort().join(","), "checkedInAt,confirmationStatus,success");
   assert.deepEqual(await (await request(adult.id, staff)).json(), result);
 });
+
+test("Volunteer scanner adds only no-QR arrival tools with the existing eligibility guards", async () => {
+  const { team, minor } = await setupMinor();
+  const adult = { ...minor, id: crypto.randomUUID(), age_category: "adult", checkin_token: null };
+  const withdrawn = { ...adult, id: crypto.randomUUID(), withdrawn_at: new Date().toISOString() };
+  mockStorage.participants.push(adult, withdrawn);
+  const volunteer = await setupTestUser("volunteer");
+  const participant = await setupTestUser("participant");
+  const request = (path, user, body) => app.request(path, {
+    method: body ? "POST" : "GET",
+    headers: { "Content-Type": "application/json", ...(user ? { Authorization: `Bearer ${user.session.access_token}` } : {}) },
+    body: body ? JSON.stringify(body) : undefined,
+  }, env);
+  const roster = "/api/volunteer/no-qr/roster";
+  const post = (id) => `/api/volunteer/no-qr/${id}`;
+  const adultCheck = { photoIdChecked: true, verifiedAge: "adult" };
+  assert.equal((await request(roster)).status, 401);
+  assert.equal((await request(roster, participant)).status, 403);
+  assert.equal((await request(post(adult.id), participant, adultCheck)).status, 403);
+  assert.equal((await request("/api/consent/desk/members", volunteer)).status, 403);
+  assert.equal((await request(`/api/consent/desk/${minor.id}/parent-approval`, volunteer, { method: "paper" })).status, 403);
+  const list = await request(roster, volunteer);
+  assert.equal(list.status, 200);
+  assert.match(list.headers.get("cache-control"), /no-store/);
+  const rows = (await list.json()).participants;
+  const row = rows.find(row => row.id === adult.id);
+  assert.deepEqual(Object.keys(row).sort(), ["checkedInAt", "id", "name", "squadCode", "teamName"]);
+  assert.equal(rows.some(row => row.id === withdrawn.id), false);
+  assert.equal((await request(post(adult.id), volunteer, { verifiedAge: "adult" })).status, 400);
+  assert.equal((await request(post(minor.id), volunteer, { ...adultCheck, verifiedAge: "minor" })).status, 409);
+  assert.equal((await request(post(minor.id), volunteer, adultCheck)).status, 409);
+  team.status = "pending_payment";
+  assert.equal((await request(post(adult.id), volunteer, adultCheck)).status, 409);
+  assert.equal((await (await request(roster, volunteer)).json()).participants.some(row => row.id === adult.id), false);
+  team.status = "confirmed";
+  assert.equal((await request(post(withdrawn.id), volunteer, adultCheck)).status, 404);
+  const first = await request(post(adult.id), volunteer, adultCheck);
+  assert.equal(first.status, 200);
+  const body = await first.json();
+  assert.equal(body.checkedInAt, adult.checked_in_at);
+  assert.deepEqual(await (await request(post(adult.id), volunteer, adultCheck)).json(), body);
+});
