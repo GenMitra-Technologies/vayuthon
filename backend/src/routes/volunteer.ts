@@ -50,6 +50,41 @@ volunteerRouter.get('/roster', async (c) => {
   }
 });
 
+// Only the arrival tools are shared with volunteers, not Desk Consent or guardian approval.
+volunteerRouter.use('/no-qr/*', async (c, next) => {
+  c.header('Cache-Control', 'private, no-store');
+  if (c.get('user').impersonation) return c.json({ success: false, error: 'Sign in directly to record arrivals.' }, 403);
+  await next();
+});
+
+volunteerRouter.get('/no-qr/roster', async (c) => {
+  try {
+    const participants = await new DatabaseService(c.env).listNoQrRoster(c.env.EDITION_SLUG || '2026');
+    return c.json({ success: true, participants });
+  } catch {
+    return c.json({ success: false, error: 'Could not load the check-in roster. Try again.' }, 500);
+  }
+});
+
+volunteerRouter.post('/no-qr/:id', async (c) => {
+  const id = c.req.param('id') || '';
+  const body = await c.req.json().catch(() => null);
+  if (!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id)
+    || body?.photoIdChecked !== true || !['adult', 'minor'].includes(body?.verifiedAge)) {
+    return c.json({ success: false, error: 'Match the photo ID and verify age before check-in.' }, 400);
+  }
+  try {
+    const result = await new DatabaseService(c.env).checkInAtDesk(id, c.env.EDITION_SLUG || '2026', body.verifiedAge);
+    if (!result) return c.json({ success: false, error: 'Active participant not found for this edition.' }, 404);
+    if (!result.eligible) return c.json({
+      success: false, error: result.error || 'Squad is not confirmed. Send them to the onboarding payment desk.',
+    }, 409);
+    return c.json({ success: true, checkedInAt: result.participant.checked_in_at, confirmationStatus: result.participant.confirmation_status || 'pending' });
+  } catch {
+    return c.json({ success: false, error: 'Unable to confirm check-in. Retry before admitting.' }, 500);
+  }
+});
+
 /**
  * Scan/paste a builder's opaque QR payload. The QR contains only a random
  * participant token; no PII is exposed to the scanner.

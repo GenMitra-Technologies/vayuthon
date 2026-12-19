@@ -843,6 +843,10 @@ export class DatabaseService {
     return this.checkInService.listParticipantsForVolunteer();
   }
 
+  async listNoQrRoster(edition: string) {
+    return this.checkInService.listNoQrRoster(edition);
+  }
+
   async getVolunteerCheckInSummary() {
     return this.checkInService.getVolunteerCheckInSummary();
   }

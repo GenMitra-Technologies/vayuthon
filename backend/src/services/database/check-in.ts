@@ -50,6 +50,27 @@ export class CheckInService {
     });
   }
 
+  async listNoQrRoster(edition: string) {
+    this.connection.assertCanExecute();
+    const map = (p: any, team: any) => ({
+      id: p.id, name: p.name, teamName: team.team_name,
+      squadCode: team.public_id || null, checkedInAt: p.checked_in_at || null,
+    });
+    if (this.connection.isLive && this.connection.client) {
+      const client = this.connection.client;
+      const rows = await readAllPages<any>((from, to) => client.from('participants')
+        .select('id,name,checked_in_at,teams!inner(team_name,public_id,status,edition_slug)')
+        .eq('edition_slug', edition).is('withdrawn_at', null)
+        .eq('teams.edition_slug', edition).in('teams.status', ['confirmed', 'checked_in'])
+        .order('name').order('id').range(from, to), 'no-QR check-in roster');
+      return rows.map(p => map(p, p.teams));
+    }
+    const squads = new Map(mockStorage.teams.filter(t => t.edition_slug === edition && isCheckinEligibleTeamStatus(t.status)).map(t => [t.id, t]));
+    return mockStorage.participants
+      .filter(p => p.edition_slug === edition && !p.withdrawn_at && squads.has(p.team_id))
+      .map(p => map(p, squads.get(p.team_id)));
+  }
+
   async getVolunteerCheckInSummary() {
     this.connection.assertCanExecute();
     if (this.connection.isLive && this.connection.client) {
